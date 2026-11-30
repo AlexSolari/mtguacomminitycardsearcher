@@ -63,7 +63,7 @@ export function CardListForm({
                 e.preventDefault();
                 onSearch();
             }}
-            className='flex flex-col gap-4 rounded-2xl border bg-card/60 p-5 shadow-2xl shadow-black/10 dark:shadow-black/30 backdrop-blur'
+            className='flex flex-col gap-4 rounded-2xl border bg-card p-5 shadow-2xl shadow-black/10 dark:shadow-black/30'
         >
             <div className='flex items-center justify-between gap-2'>
                 <label htmlFor='card-list' className='text-sm font-semibold'>
@@ -137,7 +137,7 @@ export function CardListForm({
             <Button
                 type='submit'
                 disabled={cardNames.length === 0 || tooMany}
-                className='h-11 font-semibold shadow-lg shadow-primary/20 transition hover:brightness-95 dark:bg-linear-to-r dark:from-primary dark:to-amber-500 dark:hover:brightness-110'
+                className='h-11 font-semibold'
             >
                 {/* still clickable while searching: it restarts the search with the edited list */}
                 {submitting ? <Loader2 className='animate-spin' /> : <Search />}
@@ -150,7 +150,7 @@ export function CardListForm({
 
 function DropOverlay() {
     return (
-        <div className='pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed border-primary bg-background/90 text-center backdrop-blur-sm animate-in fade-in duration-150'>
+        <div className='pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed border-primary bg-background text-center animate-in fade-in duration-150'>
             <Upload className='size-7 text-primary' />
             <p className='text-sm font-semibold'>
                 Відпустіть, щоб імпортувати колоду
@@ -209,7 +209,7 @@ function TooManyCardsNotice({ count }: { count: number }) {
 
 function Kbd({ children }: { children: string }) {
     return (
-        <kbd className='rounded border bg-muted px-1.5 py-0.5 font-sans text-[10px]'>
+        <kbd className='rounded border bg-muted px-1.5 py-0.5 font-sans text-xs'>
             {children}
         </kbd>
     );

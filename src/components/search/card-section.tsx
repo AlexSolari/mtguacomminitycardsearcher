@@ -94,14 +94,13 @@ function GroupDivider({
                 />
             )}
             <span>{label}</span>
-            <span className='rounded-full bg-muted px-2 py-0.5 tabular-nums normal-case tracking-normal'>
+            <span className='rounded-full bg-muted px-2 py-0.5 text-xs tabular-nums'>
                 {count}
             </span>
             <span className='h-px flex-1 bg-border' />
         </>
     );
-    const base =
-        'flex items-center gap-3 pt-2 text-xs uppercase tracking-wider text-muted-foreground';
+    const base = 'flex items-center gap-3 pt-2 text-sm text-muted-foreground';
     return onToggle ? (
         <button
             type='button'

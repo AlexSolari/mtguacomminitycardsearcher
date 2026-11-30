@@ -33,7 +33,7 @@ export function CardImage({
             alt={alt}
             onError={() => setFailed(true)}
             className={cn(
-                'size-full rounded-[4.75%/3.5%] object-cover transition duration-500 ease-out group-hover:scale-[1.04]',
+                'size-full rounded-[4.75%/3.5%] object-cover',
                 className
             )}
         />

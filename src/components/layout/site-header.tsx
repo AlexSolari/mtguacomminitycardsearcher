@@ -25,9 +25,9 @@ export function SiteHeader({ onTitleClick }: { onTitleClick?: () => void }) {
                     alt=''
                     onClick={easterEgg.play}
                     onPointerEnter={easterEgg.preload}
-                    className='relative -top-[3px] size-11 rounded-[22%] shadow-[0_0_14px] shadow-primary/25 motion-safe:hover:animate-shake'
+                    className='relative -top-0.5 size-11 rounded-[22%] shadow-[0_0_14px] shadow-primary/25 motion-safe:hover:animate-shake'
                 />
-                <h1 className='font-display text-2xl font-bold leading-tight tracking-wide sm:text-3xl lg:text-4xl'>
+                <h1 className='font-display text-2xl font-semibold leading-tight tracking-wide sm:text-3xl lg:text-4xl'>
                     {onTitleClick ? (
                         <button
                             type='button'

@@ -16,8 +16,7 @@ import {
 } from '@/lib/filters';
 import { SHOP_INFO, type ShopId } from '@/shared/shops';
 
-const group =
-    'inline-flex items-center rounded-lg border bg-card/60 p-0.5 backdrop-blur';
+const group = 'inline-flex items-center rounded-lg border bg-card p-0.5';
 
 // MTG players say "foil" in Ukrainian too; the tiles' badge reads FOIL
 const FOIL_OPTIONS: { value: FoilFilter; label: string }[] = [

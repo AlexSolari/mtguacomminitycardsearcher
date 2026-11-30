@@ -20,7 +20,7 @@ export function ThemeToggle({ className }: { className?: string }) {
             role='radiogroup'
             aria-label='Тема'
             className={cn(
-                'inline-flex rounded-lg border bg-card/60 p-0.5 backdrop-blur',
+                'inline-flex rounded-lg border bg-card p-0.5',
                 className
             )}
         >

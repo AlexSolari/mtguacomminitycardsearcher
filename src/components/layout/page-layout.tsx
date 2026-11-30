@@ -18,7 +18,7 @@ export function PageLayout({
             <SiteHeader />
             {/* grid-cols-1: a long link must wrap, not widen the page */}
             <main className='mx-auto grid w-full max-w-3xl grid-cols-1 content-start gap-5'>
-                <h2 className='font-display text-2xl font-bold tracking-wide'>
+                <h2 className='font-display text-2xl font-semibold tracking-wide'>
                     {title}
                 </h2>
                 {children}

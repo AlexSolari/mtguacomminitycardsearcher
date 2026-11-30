@@ -55,9 +55,6 @@
     --border: oklch(0.22 0.025 285 / 12%);
     --input: oklch(0.22 0.025 285 / 18%);
     --ring: oklch(0.52 0.1 68);
-    /* the two soft glows behind the page (see body) */
-    --glow-top: oklch(0.86 0.09 85 / 0.55);
-    --glow-corner: oklch(0.7 0.1 290 / 0.1);
     color-scheme: light;
 }
 
@@ -82,8 +79,6 @@
     --border: oklch(1 0 0 / 9%);
     --input: oklch(1 0 0 / 12%);
     --ring: oklch(0.82 0.14 80);
-    --glow-top: oklch(0.42 0.12 290 / 0.35);
-    --glow-corner: oklch(0.6 0.12 70 / 0.08);
     color-scheme: dark;
 }
 
@@ -103,7 +98,7 @@
             #fde68a
         );
         mix-blend-mode: soft-light;
-        animation: foil-tint 6s linear infinite;
+        animation: foil-tint 12s linear infinite;
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -155,18 +150,6 @@
 
     body {
         @apply min-w-[320px] min-h-screen m-0 bg-background text-foreground;
-        background-image:
-            radial-gradient(
-                ellipse 80% 50% at 50% -10%,
-                var(--glow-top),
-                transparent 70%
-            ),
-            radial-gradient(
-                ellipse 50% 40% at 100% 100%,
-                var(--glow-corner),
-                transparent 70%
-            );
-        background-attachment: fixed;
     }
 
     ::selection {

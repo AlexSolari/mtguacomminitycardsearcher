@@ -44,8 +44,8 @@ export const ResultTile = memo(function ResultTile({
                 price: link.price
             })}
             className={cn(
-                'group relative flex flex-col overflow-hidden rounded-xl border bg-card/60 backdrop-blur-sm transition duration-300 ease-out',
-                'hover:-translate-y-1 hover:border-primary/40 hover:bg-card hover:shadow-[0_18px_40px_-16px] hover:shadow-primary/25',
+                'group relative flex flex-col overflow-hidden rounded-xl border bg-card transition-[border-color,box-shadow,translate] duration-300 ease-out',
+                'motion-safe:hover:-translate-y-1 hover:border-primary/40 hover:shadow-md',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 best && 'border-primary/35 ring-1 ring-primary/20'
             )}
@@ -64,7 +64,7 @@ export const ResultTile = memo(function ResultTile({
                         </Badge>
                     )}
                     {link.auction && (
-                        <Badge className='bg-black/70 text-white backdrop-blur'>
+                        <Badge className='bg-black/70 text-white'>
                             <Gavel className='size-3' />
                             Аукціон
                         </Badge>
@@ -90,7 +90,7 @@ export const ResultTile = memo(function ResultTile({
                         )}
                     </div>
                 )}
-                <span className='absolute bottom-1.5 right-3.5 grid size-7 place-items-center rounded-full bg-black/60 text-white opacity-0 backdrop-blur transition group-hover:opacity-100'>
+                <span className='absolute bottom-1.5 right-3.5 grid size-7 place-items-center rounded-full bg-black/60 text-white opacity-0 transition-opacity group-hover:opacity-100'>
                     <ExternalLink className='size-3.5' />
                 </span>
             </div>
@@ -150,8 +150,8 @@ export function ManualCheckTile({
                 price: null
             })}
             className={cn(
-                'group relative flex flex-col overflow-hidden rounded-xl border border-dashed bg-card/40 backdrop-blur-sm transition duration-300 ease-out',
-                'hover:-translate-y-1 hover:border-primary/40 hover:bg-card',
+                'group relative flex flex-col overflow-hidden rounded-xl border border-dashed bg-card transition-[border-color,translate] duration-300 ease-out',
+                'motion-safe:hover:-translate-y-1 hover:border-primary/40',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
             )}
         >
@@ -169,7 +169,7 @@ export function ManualCheckTile({
                         Автоматичний пошук не вдався, перевірте вручну
                     </Badge>
                 </div>
-                <span className='absolute bottom-1.5 right-3.5 grid size-7 place-items-center rounded-full bg-black/60 text-white opacity-0 backdrop-blur transition group-hover:opacity-100'>
+                <span className='absolute bottom-1.5 right-3.5 grid size-7 place-items-center rounded-full bg-black/60 text-white opacity-0 transition-opacity group-hover:opacity-100'>
                     <ExternalLink className='size-3.5' />
                 </span>
             </div>

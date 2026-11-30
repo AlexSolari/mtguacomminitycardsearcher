@@ -168,10 +168,10 @@ export function ResultTable({
     group: OfferGroup;
 }) {
     return (
-        <div className='overflow-x-auto rounded-xl border bg-card/60 backdrop-blur-sm'>
+        <div className='overflow-x-auto rounded-xl border bg-card'>
             <table className='w-full min-w-160 text-sm'>
                 <thead>
-                    <tr className='border-b text-left text-xs uppercase tracking-wider text-muted-foreground'>
+                    <tr className='border-b text-left text-sm text-muted-foreground'>
                         <th className='w-14 py-2.5 pl-3 font-medium' />
                         <th className='px-3 py-2.5 font-medium'>Карта</th>
                         <th className='px-3 py-2.5 font-medium'>Деталі</th>

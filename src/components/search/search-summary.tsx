@@ -28,7 +28,7 @@ export function SearchSummary({
     const remaining = cards - finished;
 
     return (
-        <div className='flex flex-col gap-4 rounded-2xl border bg-card/60 p-5 backdrop-blur animate-in fade-in duration-500'>
+        <div className='flex flex-col gap-4 rounded-2xl border bg-card p-5 animate-in fade-in duration-500'>
             <div className='grid grid-cols-3 gap-4'>
                 <Stat label='Знайдено'>
                     {found} / {cards}

@@ -39,7 +39,7 @@ import { PriceBlock } from '@/components/search/offer-price';
 import { SellerDetails } from '@/components/search/offer-details';
 import { ShopBadge } from '@/components/shop-badge';
 
-const panel = 'rounded-2xl border bg-card/60 backdrop-blur';
+const panel = 'rounded-2xl border bg-card';
 const optionKey = (o: PlanOption) => [...o.shops].sort().join(',');
 
 // The order plan: which shop to buy each card from, among the shops ticked in the shop filter, which it shares
@@ -96,7 +96,7 @@ export function OrderPlanner({
                 <button
                     type='button'
                     onClick={onClose}
-                    className='inline-flex items-center gap-1.5 rounded-lg border bg-card/60 px-3 py-1.5 text-xs font-medium text-muted-foreground backdrop-blur transition hover:text-foreground'
+                    className='inline-flex items-center gap-1.5 rounded-lg border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:text-foreground'
                 >
                     <ArrowLeft className='size-3.5' />
                     До результатів
@@ -208,7 +208,7 @@ function OptionsTable({
                     Найдешевший план для кожної кількості магазинів
                 </caption>
                 <thead>
-                    <tr className='border-b text-left text-xs uppercase tracking-wider text-muted-foreground'>
+                    <tr className='border-b text-left text-sm text-muted-foreground'>
                         <th className='py-2.5 pl-4 font-medium'>
                             <span className='sr-only'>Вибрати</span>
                         </th>
@@ -394,9 +394,9 @@ function TradersBlock({
 }) {
     return (
         <section className='flex flex-col gap-3 pt-2'>
-            <div className='flex items-center gap-3 text-xs uppercase tracking-wider text-muted-foreground'>
+            <div className='flex items-center gap-3 text-sm text-muted-foreground'>
                 <span>Гравці</span>
-                <span className='rounded-full bg-muted px-2 py-0.5 tabular-nums normal-case tracking-normal'>
+                <span className='rounded-full bg-muted px-2 py-0.5 text-xs tabular-nums'>
                     {traders.length}
                 </span>
                 <span className='h-px flex-1 bg-border' />

@@ -14,9 +14,7 @@ export function Stat({
 }) {
     return (
         <div className='flex flex-col gap-0.5'>
-            <span className='text-xs uppercase tracking-wider text-muted-foreground'>
-                {label}
-            </span>
+            <span className='text-sm text-muted-foreground'>{label}</span>
             <span
                 className={cn(
                     'text-2xl font-semibold tabular-nums',

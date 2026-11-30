@@ -46,7 +46,7 @@ export function ViewToggle({
         <div
             role='radiogroup'
             aria-label='Вигляд результатів'
-            className='inline-flex rounded-lg border bg-card/60 p-0.5 backdrop-blur'
+            className='inline-flex rounded-lg border bg-card p-0.5'
         >
             {OPTIONS.map(({ value, label, icon: Icon }) => (
                 <button
