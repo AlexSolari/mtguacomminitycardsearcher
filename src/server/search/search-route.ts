@@ -24,7 +24,6 @@ import { VisitorIds } from '@/server/observability/visitor-id';
 // The frontend sends its whole list at once, in requests of up to this many cards.
 export const MAX_CARDS_PER_REQUEST = 100;
 
-// A long list logs only its first few names; `count` has the rest.
 const LOGGED_NAMES = 5;
 
 // The longest card name is 141 characters ("Our Market Research Shows That Players Like Really Long Card Names…").
@@ -99,7 +98,6 @@ export function searchHandler(
         maxPendingCards: MAX_PENDING_CARDS
     }
 ) {
-    // per client, the cards accepted and not yet finished; a client is dropped at 0
     const pending = new Map<string, number>();
     const release = (client: string, count: number) => {
         const left = (pending.get(client) ?? 0) - count;
@@ -158,7 +156,6 @@ export function searchHandler(
             cards?: unknown[];
         } | null;
         const entries = Array.isArray(body?.cards) ? body.cards : [];
-        // each card keeps its index in the request, which its lines carry
         const sent = entries.flatMap((c, index) =>
             typeof c === 'string' ? [{ card: c.trim(), index }] : []
         );
@@ -213,7 +210,6 @@ export function searchHandler(
         const encoder = new TextEncoder();
         const stream = new ReadableStream<Uint8Array>({
             async start(controller) {
-                // the cards are pending until the search ends, finished or cancelled
                 try {
                     await streamResults(controller);
                 } finally {

@@ -20,7 +20,6 @@ export const NIGHT_TICK = `*/5 ${NIGHT.from}-${NIGHT.to - 1} * * *`;
 // after another far apart, and gives the first 300 lists 300 different minutes.
 export const slotMinute = (listId: number) => (listId * 97) % NIGHT_MINUTES;
 
-// The first time the list's slot comes round after `after`.
 export function nextSlot(listId: number, after: number): number {
     const m = slotMinute(listId);
     const hour = NIGHT.from + Math.floor(m / 60);

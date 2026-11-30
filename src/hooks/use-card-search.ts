@@ -104,7 +104,6 @@ export function useCardSearch() {
     function search(cards: CardEntry[]) {
         if (cards.length === 0 || cards.length > MAX_SEARCH_CARDS) return false;
 
-        // cancel the previous search: its pending requests, and any responses still on their way
         searchRef.current?.abort();
         const controller = new AbortController();
         searchRef.current = controller;

@@ -1,5 +1,3 @@
-// CartonCardSearcher on answers from a fake client: lookups batched as aliases, next pages and full offer lists,
-// and fallbacks when they fail.
 import { describe, expect, test } from 'bun:test';
 import {
     HttpError,
@@ -98,7 +96,6 @@ describe('CartonCardSearcher', () => {
             }))
         }
     });
-    // a search page, naming the next page's cursor when there is one
     const page = (nodes: object[], endCursor: string | null = null) => ({
         pageInfo: { hasNextPage: endCursor !== null, endCursor },
         nodes
@@ -135,7 +132,6 @@ describe('CartonCardSearcher', () => {
         const offers = complexity({ search: 'Opt', expansion: 'm21' });
         expect(5 + 13 * (7 + 6 * 5)).toBe(486);
         expect([firstPage, nextPage, offers]).toEqual([80, 405, 486]);
-        // six first pages to a request, and a next page leaves room for one
         expect(6 * firstPage).toBeLessThanOrEqual(MAX_COMPLEXITY);
         expect(nextPage + firstPage).toBeLessThanOrEqual(MAX_COMPLEXITY);
         expect(offers).toBeLessThanOrEqual(MAX_COMPLEXITY);

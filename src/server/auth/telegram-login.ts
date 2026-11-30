@@ -21,7 +21,6 @@ export type TelegramIdentity = {
     displayName: string;
 };
 
-// The site's public origin: PUBLIC_URL, else Railway's own domain, else the local dev server.
 export function publicOrigin(
     env: Record<string, string | undefined> = process.env
 ): string {
@@ -33,8 +32,6 @@ export function publicOrigin(
     );
 }
 
-// From the environment: TELEGRAM_CLIENT_ID and TELEGRAM_CLIENT_SECRET, and the site's public URL (publicOrigin) for
-// the redirect. null (sign-in off) without the bot's details.
 export function telegramLoginConfig(
     env: Record<string, string | undefined> = process.env
 ): TelegramLoginConfig | null {
@@ -72,7 +69,6 @@ export class TelegramLogin {
         });
     }
 
-    // Trades the code Telegram sent back for the ID token, and reads the user from it once it checks out.
     async identify(
         code: string,
         codeVerifier: string,

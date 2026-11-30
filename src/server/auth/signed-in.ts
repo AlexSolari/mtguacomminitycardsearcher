@@ -7,7 +7,6 @@ export type SessionAuth = {
     isAdmin: (user: User) => boolean;
 };
 
-// Wraps a route: it runs `handle` for the signed-in user (a moderator, with `admin`), or answers 401/403.
 export function sessionGuard(auth: SessionAuth) {
     return <A extends unknown[]>(
             handle: (

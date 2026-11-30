@@ -223,7 +223,7 @@ describe('ListStore', () => {
         expect(lists.refreshNow([a.id], 1000)).toEqual([]);
         expect(lists.get(a.id)?.nextFetchAt).not.toBe(1000);
         expect(lists.dueList(b.id, 1000)?.id).toBe(b.id);
-        expect(lists.dueList(b.id, 999)).toBeNull(); // not due yet
+        expect(lists.dueList(b.id, 999)).toBeNull();
         expect(lists.dueList(a.id, Number.MAX_SAFE_INTEGER)).toBeNull();
         users.setBanned(alice.id, false);
         expect(lists.dueList(a.id, Number.MAX_SAFE_INTEGER)?.id).toBe(a.id);

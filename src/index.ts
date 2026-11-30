@@ -47,7 +47,6 @@ import { ListRefresher } from '@/server/lists/list-refresher';
 // sent a card per request, so no shop gets more of a client's requests at once than before.
 const CARDS_PER_SHOP = 6;
 
-// Traders, their sessions and lists (see server/db/).
 const db = openDatabase(databasePath());
 const listStore = new ListStore(db);
 
@@ -96,7 +95,6 @@ const search = searchHandler(
 );
 const click = clickHandler(visitors);
 
-// Sign-in is off until the Telegram bot's details are set.
 const loginConfig = telegramLoginConfig();
 if (!loginConfig)
     logger.info('telegram sign-in is off', {
@@ -109,7 +107,6 @@ const auth = authHandlers(
     loginConfig && new TelegramLogin(loginConfig),
     admins
 );
-// Moderators hear about new lists in Telegram, once the bot's API token is set.
 const notifierConfig = adminNotifierConfig(admins, publicOrigin());
 if (!notifierConfig)
     logger.info('admin notifications are off', {
@@ -143,10 +140,9 @@ const server = serve({
     maxRequestBodySize: 1024 * 1024,
 
     routes: {
-        // Serve index.html for all unmatched routes.
         '/*': index,
 
-        // ...except API paths, where a typo should fail loudly instead of returning the page
+        // API paths that match no route answer 404, so a typo fails loudly instead of returning the page
         '/api/*': () => Response.json({ error: 'Not found' }, { status: 404 }),
 
         // the link preview image that index.html's og:image points at
@@ -211,10 +207,7 @@ const server = serve({
     },
 
     development: process.env.NODE_ENV !== 'production' && {
-        // Enable browser hot reloading in development
         hmr: true,
-
-        // Echo console logs from the browser to the server
         console: true
     }
 });

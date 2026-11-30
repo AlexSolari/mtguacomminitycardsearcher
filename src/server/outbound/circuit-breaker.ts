@@ -38,7 +38,6 @@ export class CircuitBreaker {
         return this.controller.signal;
     }
 
-    // Throws while the circuit is open. Once OPEN_MS has passed, admits one request as the probe.
     admit(): void {
         if (this.openUntil === null) return;
         if (this.probing || this.now() < this.openUntil)

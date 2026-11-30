@@ -7,7 +7,7 @@ export type CardResult = {
     url: string;
     image: string | null;
     price: number | null; // UAH; null for traders' offers, which are priced in USD (usdPrice)
-    artSeries?: boolean; // set by parsers that know the set/layout (CartOn, MTGin); otherwise inferred from the name
+    artSeries?: boolean; // set by parsers that know the set/layout; otherwise inferred from the name
     auction?: AuctionInfo; // auction lot rather than a fixed-price offer (PayToWin) — `price` is the current/starting bid
 
     // Optional details — each shop fills in what it exposes (see the parsers).

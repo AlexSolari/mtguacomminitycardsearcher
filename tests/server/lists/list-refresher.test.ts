@@ -296,7 +296,7 @@ describe('ListRefresher', () => {
     test('a list read at night before its slot waits for tomorrow night', async () => {
         const id = approve(goldfish);
         pages.set('1', () => ({ cards: [] }));
-        now = NIGHT; // 03:00
+        now = NIGHT;
         await refresher.run([id]);
         const next = lists.get(id)!.nextFetchAt!;
         expect(next - NIGHT).toBeGreaterThanOrEqual(MIN_GAP_MS);
@@ -313,7 +313,7 @@ describe('ListRefresher', () => {
             void refresher.run([b]); // asked for while the failing pass runs
             throw new Error('database is locked');
         };
-        await refresher.run(); // resolves
+        await refresher.run();
         expect(read).toEqual(['abc']);
         expect(logs).toContainEqual(
             expect.objectContaining({

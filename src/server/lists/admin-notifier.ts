@@ -33,11 +33,9 @@ const escapeHtml = (text: string) =>
 export type AdminNotifierConfig = {
     botToken: string;
     adminChatIds: number[]; // the moderators' Telegram ids, which are also their chats with the bot
-    adminUrl: string; // the moderation page
+    adminUrl: string;
 };
 
-// From the environment: TELEGRAM_BOT_TOKEN, the moderators (ADMIN_TELEGRAM_IDS, as `adminIds` reads them) and the
-// site's public URL. null (notifications off) without a token or a moderator.
 export function adminNotifierConfig(
     admins: Set<number>,
     publicOrigin: string,
@@ -83,7 +81,6 @@ export function submittedMessage(
     ].join('\n');
 }
 
-// A trader's lists waiting for their cooldown to end: the first MAX_ROWS, and how many more.
 type Held = { user: User; lists: TraderList[]; more: number; pending: number };
 
 // Runs `run` after `ms`, without keeping the process alive for it; a parameter for tests. A one-off timer, so a

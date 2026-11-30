@@ -140,7 +140,6 @@ export function migrate(db: Database, migrations = MIGRATIONS) {
     }
 }
 
-// `path` is a file, or ':memory:' for tests.
 export function openDatabase(path: string, migrations = MIGRATIONS): Database {
     if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
     const db = new Database(path, { create: true, strict: true });
@@ -152,7 +151,6 @@ export function openDatabase(path: string, migrations = MIGRATIONS): Database {
     return db;
 }
 
-// DB_PATH in production (a file on the Railway volume); a git-ignored file in the project otherwise.
 export function databasePath(
     env: Record<string, string | undefined> = process.env
 ) {

@@ -20,7 +20,6 @@ export class WindowBudget {
         private readonly now = () => Date.now()
     ) {}
 
-    // Runs `fn` once `cost` fits in the window.
     async run<T>(
         cost: number,
         fn: () => Promise<T>,

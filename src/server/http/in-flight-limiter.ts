@@ -10,7 +10,6 @@ export class InFlightLimiter {
 
     constructor(private readonly max: number) {}
 
-    // Runs `fn` once `client` has a free slot; the slot is freed when it settles or `signal` aborts.
     run<T>(
         client: string,
         fn: () => Promise<T>,

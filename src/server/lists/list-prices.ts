@@ -170,7 +170,6 @@ export class ListPrices {
         });
     }
 
-    // Drops cached prices too old to use.
     purge(now = Date.now()) {
         this.cache.purge(now);
     }

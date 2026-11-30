@@ -181,7 +181,6 @@ export function OrderPlanner({
     );
 }
 
-// How many of the list's cards a shop has, for the shop menu.
 const cardsAt = (cards: PlanCard[], shop: ShopId) =>
     cards.filter((c) => c.offers.some((o) => o.shop === shop)).length;
 

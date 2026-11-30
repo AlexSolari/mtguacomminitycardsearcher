@@ -1,6 +1,5 @@
 // What the account routes answer: types only. Shared between server and frontend — keep free of server-only imports.
 
-// The signed-in user, as the page shows them.
 export type CurrentUser = {
     username: string; // Telegram username, without the @
     displayName: string;
@@ -23,13 +22,11 @@ export type LoginFailure =
     | 'banned'
     | 'busy'; // too many sign-ins from this address in a short time (SIGN_IN_BUCKETS)
 
-// Where a list is kept.
 export type ListSource = 'mtggoldfish' | 'manabox' | 'moxfield';
 
 // Every list waits for a moderator; only approved ones are read and shown in search.
 export type ListStatus = 'pending' | 'approved' | 'rejected';
 
-// A trader's list, as its owner sees it.
 export type MyList = {
     id: number;
     source: ListSource;
@@ -39,7 +36,7 @@ export type MyList = {
     createdAt: number;
     fetchedAt: number | null; // its last successful refresh
     cardCount: number; // copies, from that refresh
-    lastError: ListRefreshError | null; // why the last refresh failed, when it did
+    lastError: ListRefreshError | null;
     usdRate: number | null; // UAH per USD for this list's prices; null: the owner's default (MyLists.usdRate)
 };
 

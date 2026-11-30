@@ -32,7 +32,6 @@ export type CitadelItem = {
     condition?: string | null;
 };
 
-// The page's Server Components data, decoded and joined.
 export function nextFlightData(html: string): string {
     return [
         ...html.matchAll(/self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)/g)

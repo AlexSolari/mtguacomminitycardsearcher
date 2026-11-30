@@ -9,7 +9,7 @@ import {
     type Span
 } from '@opentelemetry/api';
 
-// A no-op until instrumentation.ts registers an SDK (production with OTEL_EXPORTER_OTLP_ENDPOINT set).
+// A no-op until instrumentation.ts registers an SDK.
 export const tracer = trace.getTracer('searcher');
 
 // The context carried by the request's W3C `traceparent` header, which Railway's edge adds to a traced request.
@@ -47,7 +47,6 @@ export function endSpan(
     span.end();
 }
 
-// Runs `fn` inside a span that ends when it settles; a throw is recorded (see endSpan) and rethrown.
 export function withSpan<T>(
     name: string,
     kind: SpanKind,

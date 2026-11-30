@@ -31,6 +31,5 @@ export function captureSpans(): () => ReadableSpan[] {
     return () => exporter.getFinishedSpans();
 }
 
-// The span's parent, or undefined for a root span.
 export const parentOf = (span: ReadableSpan) => span.parentSpanContext?.spanId;
 export const idOf = (span: ReadableSpan) => span.spanContext().spanId;

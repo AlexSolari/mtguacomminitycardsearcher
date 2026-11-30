@@ -42,8 +42,7 @@ export function AccountBar({ user }: { user: CurrentUser }) {
     );
 }
 
-// What signing in stores, and how to remove it. The session cookie is the only cookie, and only signed-in
-// traders get it.
+// What signing in stores, and how to remove it.
 export function PrivacyNote({ signedIn = false }: { signedIn?: boolean }) {
     return (
         <p className='text-xs leading-relaxed text-muted-foreground'>

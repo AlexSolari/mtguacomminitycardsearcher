@@ -1,5 +1,3 @@
-// PayToWin is a single-request searcher: it asks for the right URL, passes the caller's signal on,
-// and parses the answer.
 import { describe, expect, test } from 'bun:test';
 import { PaytowinCardSearcher } from '@/server/shops/paytowin/paytowin-card-searcher';
 import { fakeClient, fixture } from '../fake-client';

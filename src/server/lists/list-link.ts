@@ -1,10 +1,7 @@
 import type { ListSource } from '@/shared/account';
 
-// The links traders submit for their lists, and where each list is read from.
-
 export type { ListSource };
 
-// A list, identified by its source and the source's own id for it.
 export type ListLink = { source: ListSource; ref: string };
 
 const GOLDFISH_DECK = /^\/deck\/(?:(?:arena_)?download\/)?(\d{1,12})\/?$/;
@@ -76,13 +73,13 @@ export const LIST_SOURCES: Record<
     ListSource,
     {
         label: string;
-        base: string; // the source's ShopClient base URL
+        base: string;
         page: (ref: string) => {
             path: string;
             params?: Record<string, string>;
         };
         link: (ref: string) => string; // the list as people open it, for the owner and the offers
-        headers?: Record<string, string>; // sent with every read
+        headers?: Record<string, string>;
     }
 > = {
     mtggoldfish: {

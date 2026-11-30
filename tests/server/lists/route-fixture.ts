@@ -93,7 +93,6 @@ export const request = (
     });
 export const submit = (user: User | null, text: unknown) =>
     routes.submit(request('/api/lists', user, { body: { text } }));
-// a list the user adds by its link
 export const add = async (user: User, link: string) =>
     ((await (await submit(user, link)).json()) as SubmittedLists).added[0]!;
 export const mine = async (user: User) =>

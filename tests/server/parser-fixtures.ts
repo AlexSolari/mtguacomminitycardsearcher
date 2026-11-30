@@ -10,7 +10,6 @@ const fixture = (name: string) =>
 export const html = (name: string) => fixture(name).text();
 export const json = (name: string) => fixture(name).json();
 
-// What every parsed offer must look like, whichever shop it came from.
 export function expectWellFormed(
     results: CardResult[],
     shop: CardResult['shop']

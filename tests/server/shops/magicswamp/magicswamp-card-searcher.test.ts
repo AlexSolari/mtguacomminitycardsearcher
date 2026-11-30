@@ -1,5 +1,3 @@
-// MagicswampCardSearcher on answers served by a fake client: its batches (searched by each card's full name), sorting
-// the printings back to their cards, and following the pages.
 import { describe, expect, test } from 'bun:test';
 import { ShopClient } from '@/server/outbound/shop-client';
 import {
@@ -68,7 +66,6 @@ const printing = (
 
 describe('MagicswampCardSearcher', () => {
     test('asks for the names in one request and gives each card its own printings', async () => {
-        // the saved page lists one printing each of these, among others
         const { data } = JSON.parse(await fixture('magicswamp-search.json'));
         const { client, requests } = fakeSwamp((names) => {
             const asked = names.map((n) => n.toLowerCase());

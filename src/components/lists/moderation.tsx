@@ -21,7 +21,6 @@ import {
 
 // The server's MAX_SEARCH_RESULTS: a search that fills it may have more.
 const MAX_RESULTS = 50;
-// Typing pauses this long before the search is sent.
 const SEARCH_DELAY_MS = 250;
 
 // An expired session (401) reloads the page, which then offers to sign in again, as /lists does; anything else is
@@ -33,7 +32,6 @@ function reloadIfSignedOut(err: unknown): boolean {
     return true;
 }
 
-// The lists in one state, or the sellers.
 type Tab = ListStatus | 'sellers';
 const TABS: { tab: Tab; label: string }[] = [
     { tab: 'pending', label: 'На перевірці' },

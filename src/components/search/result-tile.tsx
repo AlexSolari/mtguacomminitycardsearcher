@@ -17,7 +17,6 @@ import { discountOf } from '@/lib/results';
 import { PriceBlock } from '@/components/search/offer-price';
 import { ShopBadge } from '@/components/shop-badge';
 
-// Memoized: a section re-renders on every view switch, and its tiles' props rarely change.
 export const ResultTile = memo(function ResultTile({
     link,
     best,
@@ -55,7 +54,6 @@ export const ResultTile = memo(function ResultTile({
                     <CardImage src={link.image} alt={link.name} />
                     {link.foil && <div className='foil-shimmer' />}
                 </div>
-                {/* left: status + finish/discount badges, stacked */}
                 <div className='absolute left-3.5 top-3.5 flex flex-col items-start gap-1'>
                     {best && (
                         <Badge className='bg-primary-fill text-primary-foreground'>
@@ -76,7 +74,6 @@ export const ResultTile = memo(function ResultTile({
                         </Badge>
                     )}
                 </div>
-                {/* right: language + condition */}
                 {(link.language || link.condition) && (
                     <div className='absolute right-3.5 top-3.5 flex flex-col items-end gap-1'>
                         {link.language && (

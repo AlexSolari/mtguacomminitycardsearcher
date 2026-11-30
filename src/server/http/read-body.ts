@@ -26,7 +26,6 @@ export async function readText(
     return new TextDecoder().decode(Buffer.concat(chunks));
 }
 
-// The request's JSON object, or null when it isn't one (or isn't sent as JSON).
 export async function readJson(
     req: Request,
     maxBytes: number

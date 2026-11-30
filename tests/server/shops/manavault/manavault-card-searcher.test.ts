@@ -1,5 +1,3 @@
-// ManavaultCardSearcher on answers served by a fake client: its batches, the API's request budget, and names
-// the API rejects or doesn't answer.
 import { describe, expect, test } from 'bun:test';
 import { HttpError, ShopClient } from '@/server/outbound/shop-client';
 import { parseManavault } from '@/server/shops/manavault/manavault-parser';
@@ -67,7 +65,6 @@ describe('ManavaultCardSearcher', () => {
         expect(budget).toMatchObject({ capacity: 55, windowMs: 61_000 });
     });
 
-    // A budget that records what each request was charged.
     function recordingBudget() {
         const costs: number[] = [];
         let exhausted = false;

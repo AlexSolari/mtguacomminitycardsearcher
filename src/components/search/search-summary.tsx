@@ -13,7 +13,7 @@ export function SearchSummary({
     filtered
 }: {
     entries: SearchEntry[];
-    filtered?: boolean; // the filters are on
+    filtered?: boolean;
 }) {
     const {
         cards,

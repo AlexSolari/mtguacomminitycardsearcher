@@ -122,7 +122,6 @@ describe('admin routes', () => {
         expect(await search('lice')).toEqual([a.id]);
         expect(await search('ALI')).toEqual([a.id]);
         expect(await search('олена')).toEqual([c.id]);
-        // the list's title
         expect(await search('burn')).toEqual([a.id]);
         // its link, pasted however the source spells it, or a piece of it
         expect(

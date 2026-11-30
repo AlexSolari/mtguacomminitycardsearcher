@@ -5,7 +5,6 @@ import { toPrice } from '@/server/shops/parse-helpers';
 // Scryfall's finishes, which its prices follow (usd, usd_foil, usd_etched).
 export type Finish = 'nonfoil' | 'foil' | 'etched';
 
-// One printing in a list, as precisely as the source names it, and how many copies.
 export type ListCard = {
     name: string; // as the list spells it; resolved to the card's own name when the list is stored
     quantity: number;
@@ -29,7 +28,7 @@ export const toUsd = (value: unknown): number | undefined => {
 };
 
 export type ParsedList = {
-    title?: string; // the list's own name, when the source has one
+    title?: string;
     editedAt?: number; // ms since the epoch: when the owner last changed it, when the source says
     cards: ListCard[];
 };

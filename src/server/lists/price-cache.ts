@@ -10,8 +10,7 @@ export type CardPrice = {
 };
 
 // Scryfall's prices for the cards in traders' lists, so the daily refresh asks Scryfall only for those it hasn't
-// seen within `maxAgeMs` (Scryfall updates prices once a day). Keys say what was asked (see the refresh job):
-// "id:<scryfall id>", "set:<set>/<name key>" or "name:<name key>".
+// seen within `maxAgeMs` (Scryfall updates prices once a day).
 export class PriceCache {
     constructor(
         private readonly db: Database,
@@ -52,7 +51,6 @@ export class PriceCache {
         })();
     }
 
-    // Drops prices too old to use; returns how many.
     purge(now = Date.now()): number {
         return this.db.run('DELETE FROM card_prices WHERE fetched_at <= ?', [
             now - this.maxAgeMs

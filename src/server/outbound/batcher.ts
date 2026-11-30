@@ -28,9 +28,9 @@ export type SendBatch<T, R> = (
     signal: AbortSignal
 ) => Promise<(R | Error)[]>;
 
-// For APIs that take many lookups per request under a tight request budget (MTGin, Nerdik, CartOn): items that
-// arrive together go out as one request of up to `maxBatch`, and only one request is in flight at a time. Whatever
-// arrives meanwhile waits and goes out as the next batch.
+// For APIs that take many lookups per request under a tight request budget: items that arrive together go out as
+// one request of up to `maxBatch`, and only one request is in flight at a time. Whatever arrives meanwhile waits and
+// goes out as the next batch.
 // `maxBatch` caps the batch's total `weight`, one per item by default. An API that limits what a request costs
 // rather than how many lookups it holds (CartOn's query score) weighs each item by its cost; a batch then takes the
 // waiting items in order, skipping any that would push it over, so a smaller item behind them can fill the gap.

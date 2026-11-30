@@ -37,7 +37,6 @@ export const ResultsPanel = memo(function ResultsPanel({
     const [filters, setFilters] = useOfferFilters();
     const [planOpen, showPlan, hidePlan] = usePlanView();
 
-    // recounted when the results or the filters change, not when the view does
     const { filtered, languages, shops } = useMemo(() => {
         const results = entries.flatMap((e) => (e.result ? [e.result] : []));
         const filtered = entries.map((e) => {

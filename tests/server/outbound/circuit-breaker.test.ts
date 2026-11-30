@@ -4,7 +4,6 @@ import {
     ShopUnavailableError
 } from '@/server/outbound/circuit-breaker';
 
-// A breaker that opens after 3 failures for 1000 ms, on a clock the test moves.
 function breaker() {
     let now = 0;
     let opens = 0;

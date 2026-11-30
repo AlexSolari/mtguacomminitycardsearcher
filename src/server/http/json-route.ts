@@ -1,4 +1,3 @@
-// Answers and `:id` parsing shared by the JSON routes (traders' lists and their moderation).
 export const error = (message: string, status: number) =>
     Response.json({ error: message }, { status });
 export const noContent = () => new Response(null, { status: 204 });

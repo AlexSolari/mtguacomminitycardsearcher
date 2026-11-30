@@ -1,5 +1,3 @@
-// GinCardSearcher on saved pages served by a fake client: which requests it sends (MTGin's batching) and what it
-// does with the answers.
 import { describe, expect, test } from 'bun:test';
 import { BATCH_WINDOW_MS } from '@/server/outbound/batcher';
 import { HttpError, ShopClient } from '@/server/outbound/shop-client';
@@ -159,7 +157,7 @@ describe('GinCardSearcher', () => {
         await waitForBatch();
         const later = [gin.search('Sol Ring'), gin.search('Opt')];
         await waitForBatch();
-        expect(requests).toHaveLength(1); // only one request in flight
+        expect(requests).toHaveLength(1);
         release();
         await Promise.all([first, ...later]);
         expect(requests.map((r) => r.names)).toEqual([

@@ -120,7 +120,7 @@ function GroupDivider({
 }
 
 // Memoized: the page re-renders on every keystroke in the card list, and a big deck can have
-// thousands of tiles on screen. A section only needs to re-render when its result or the view changes.
+// thousands of tiles on screen. A section only needs to re-render when its result changes.
 // Both views are rendered, and the one not chosen is hidden by CSS (`data-view` on ResultsPanel), so switching
 // views re-renders nothing.
 export const CardSection = memo(function CardSection({

@@ -50,7 +50,6 @@ const isTransient = (err: unknown) =>
 // sending more meanwhile risks a block. So lookups stop for this long, and names are searched as typed.
 export const RATE_LIMIT_PAUSE_MS = 60_000;
 
-// A lookup skipped because Scryfall rate-limited us (see RATE_LIMIT_PAUSE_MS).
 class LookupsPaused extends Error {}
 
 // The subset of Scryfall's card object we read (GET /cards/named?fuzzy=…):
@@ -207,7 +206,6 @@ export class ScryfallNameResolver implements NameResolver {
     // One request's worth of names, into `found`. A whole request fails when Scryfall rejects its input (400/422),
     // so it's split in half and each half retried, as Batcher does: a bad name costs ~2·log₂(75) requests rather
     // than 75 single lookups. `splits` caps that, in case every name is rejected. A timeout or a 5xx is retried once.
-    // Whatever still fails falls back to `resolve`, name by name.
     private async lookupChunk(
         chunk: string[],
         found: Map<string, ScryfallCard>,
@@ -287,7 +285,6 @@ export class ScryfallNameResolver implements NameResolver {
     }
 }
 
-// The names to search `typed` under, given what `foundBy` found for it (null: nothing, so as typed).
 function resolveAs(
     typed: string,
     found: Lookup,

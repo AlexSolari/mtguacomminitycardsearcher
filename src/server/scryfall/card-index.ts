@@ -22,7 +22,6 @@ type Entry = {
 // Shorter queries aren't guessed at: "otp" or "sol" fit too many cards to pick one by.
 const MIN_FUZZY_LENGTH = 4;
 
-// Typos allowed, by query length (normalized): one in a short name, two in a longer one.
 const maxTypos = (length: number) => (length < 6 ? 1 : 2);
 
 // Letter counts per name, for ruling names out of the typo search cheaply (see `find`). Characters share
@@ -108,7 +107,7 @@ export class CardIndex {
         if (byWords.length) return pick(byWords);
         const byTypos = this.findByTypos(q);
         if (byTypos.length) return pick(byTypos);
-        // Not for one word: a piece of a word is in too many names ("fang": 69 cards, "ring": 626)
+        // Not for one word: a piece of a word is in too many names
         return words.length > 1 ? pick(this.findInWords(words)) : undefined;
     }
 
@@ -159,7 +158,6 @@ export class CardIndex {
         );
     }
 
-    // The names fewest edits away, if within maxTypos.
     private findByTypos(q: string): Entry[] {
         const qHist = new Uint8Array(HISTOGRAM_SIZE);
         histogram(q, qHist, 0);
@@ -205,7 +203,6 @@ function push<K, V>(map: Map<K, V[]>, key: K, value: V) {
     else map.set(key, [value]);
 }
 
-// The first index in `sorted` not before `value`
 function lowerBound<T extends string | number>(sorted: T[], value: T) {
     let [lo, hi] = [0, sorted.length];
     while (lo < hi) {
@@ -216,7 +213,6 @@ function lowerBound<T extends string | number>(sorted: T[], value: T) {
     return lo;
 }
 
-// Does each of `typed` fit (`fits`) a word of `name`, in order, skipping any words between?
 function inOrder(
     name: string[],
     typed: string[],

@@ -31,7 +31,6 @@ function Thumbnail({ src }: { src: string | null }) {
     );
 }
 
-// Memoized: a section re-renders on every view switch, and its rows' props rarely change.
 const ResultRow = memo(function ResultRow({
     link,
     best,

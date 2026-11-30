@@ -24,7 +24,6 @@ export type TraderList = {
     usdRate: number | null; // UAH per USD for this list, over its owner's (UserStore.usdRate)
 };
 
-// A list as moderators see it: with its owner.
 export type ReviewedList = TraderList & {
     username: string;
     displayName: string;
@@ -32,12 +31,10 @@ export type ReviewedList = TraderList & {
     ownerUsdRate: number | null; // the owner's default exchange rate (UserStore.usdRate)
 };
 
-// A card as the refresh stores it: the list's row, with the price it settled on.
 export type StoredCard = ListCard & {
     approxPrice?: boolean; // the price is for the card or its set, not necessarily the seller's printing
 };
 
-// One row of an approved list, with what the search shows about its list and seller.
 export type ListOffer = {
     listId: number;
     source: ListSource;
@@ -92,7 +89,6 @@ export class ListStore {
             .get(id);
     }
 
-    // A user's own lists, newest first.
     ofUser(userId: number): TraderList[] {
         return this.db
             .query<TraderList, [number]>(
@@ -101,7 +97,6 @@ export class ListStore {
             .all(userId);
     }
 
-    // Deletes a list, if it's this user's.
     remove(id: number, userId: number): boolean {
         return (
             this.db.run('DELETE FROM lists WHERE id = ? AND user_id = ?', [
@@ -194,7 +189,6 @@ export class ListStore {
             .all(now, JSON.stringify(except), limit);
     }
 
-    // A successful refresh: the list's cards are replaced as a whole. `nextFetchAt` schedules the next one.
     saveCards(
         id: number,
         list: Omit<ParsedList, 'cards'> & { cards: StoredCard[] },

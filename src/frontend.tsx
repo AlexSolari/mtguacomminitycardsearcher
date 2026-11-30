@@ -1,10 +1,3 @@
-/**
- * This file is the entry point for the React app, it sets up the root
- * element and renders the page for the current path to the DOM.
- *
- * It is included in `src/index.html`.
- */
-
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AdminPage } from '@/pages/admin-page';
@@ -32,6 +25,5 @@ if (import.meta.hot) {
     const root = (import.meta.hot.data.root ??= createRoot(elem));
     root.render(app);
 } else {
-    // The hot module reloading API is not available in production.
     createRoot(elem).render(app);
 }

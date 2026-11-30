@@ -8,5 +8,4 @@ const HOUR = new Intl.DateTimeFormat('en-GB', {
     hourCycle: 'h23'
 });
 
-// The hour, 0–23, on Kyiv's clock at `at` (ms since the epoch).
 export const kyivHour = (at: number) => Number(HOUR.format(at));

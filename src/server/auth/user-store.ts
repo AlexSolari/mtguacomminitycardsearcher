@@ -11,7 +11,6 @@ export type User = {
     banned: boolean;
 };
 
-// A user with their exchange rate and how many lists they have in each state (UserStore.sellers).
 export type SellerRow = User & {
     usdRate: number | null;
     pending: number;
@@ -19,7 +18,6 @@ export type SellerRow = User & {
     rejected: number;
 };
 
-// What Telegram's sign-in tells us about a user.
 export type TelegramProfile = {
     telegramId: number;
     username: string;
@@ -127,7 +125,6 @@ export class UserStore {
         );
     }
 
-    // The signed-in user, or null for an unknown, expired or banned session.
     sessionUser(tokenHash: string, now = Date.now()): User | null {
         return toUser(
             this.db
@@ -143,7 +140,6 @@ export class UserStore {
         this.db.run('DELETE FROM sessions WHERE token_hash = ?', [tokenHash]);
     }
 
-    // Drops expired sessions; returns how many.
     purgeSessions(now = Date.now()): number {
         return this.db.run('DELETE FROM sessions WHERE expires_at <= ?', [now])
             .changes;

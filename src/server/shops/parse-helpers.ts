@@ -11,10 +11,9 @@ export const decodeEntities = (s: string) =>
         .replace(/&gt;/g, '>')
         .replace(/&amp;/g, '&');
 
-// "Sol Ring — Commander Masters #1, Etched": a card's name with its edition after " — ", where isExactMatch cuts,
-// the shape every shop's listing takes. `set` and `number` make its first part ("Commander Masters #1"), and
-// `details` (finishes, treatments: "Etched", "Showcase") follow, comma-separated. Empty parts are left out; with no
-// edition at all, the name is as it is.
+// "Sol Ring — Commander Masters #1, Etched": a card's name with its edition after " — ", where isExactMatch cuts.
+// `set` and `number` make its first part ("Commander Masters #1"), and `details` (finishes, treatments: "Etched",
+// "Showcase") follow, comma-separated. Empty parts are left out; with no edition at all, the name is as it is.
 export function withEdition(
     name: string,
     set: string | null | undefined,
@@ -28,10 +27,8 @@ export function withEdition(
     return edition ? `${name} — ${edition}` : name;
 }
 
-// "etched" → "Etched", for finishes and treatments a shop gives in lower case
 export const capitalize = (s: string) => s && s[0]!.toUpperCase() + s.slice(1);
 
-// Whether a printing's set is an Art Series one (see isArtSeries), for a shop that gives the set's name.
 export const isArtSeriesSet = (setName: string | null | undefined) =>
     ART_SERIES.test(setName ?? '');
 
@@ -62,7 +59,6 @@ export function abs(base: string, path: string | undefined): string | null {
     }
 }
 
-// A field of a shop's JSON that should be a string: it, or undefined when it's anything else.
 export const asString = (value: unknown) =>
     typeof value === 'string' ? value : undefined;
 

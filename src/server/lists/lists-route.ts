@@ -22,7 +22,6 @@ import { readJson } from '@/server/http/read-body';
 // Everything needs a session. Writes take JSON only: with the session cookie SameSite=Lax, another site can't
 // send them with it, and a cross-site JSON POST would need a CORS preflight.
 
-// Lists one trader may have, in any state.
 export const MAX_LISTS_PER_USER = 25;
 // An exchange rate; anything bigger isn't from our frontend.
 const MAX_BODY_BYTES = 2048;

@@ -1,5 +1,3 @@
-// NerdikCardSearcher on answers served by a fake client: its batches, searched by each card's full name, and the
-// API key.
 import { describe, expect, test } from 'bun:test';
 import { ShopClient } from '@/server/outbound/shop-client';
 import { NerdikCardSearcher } from '@/server/shops/nerdik/nerdik-card-searcher';

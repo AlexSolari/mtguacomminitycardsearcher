@@ -33,7 +33,6 @@ const BATCH = 10;
 export const retryDelay = (failures: number) =>
     Math.min(FIRST_RETRY_MS * 2 ** (failures - 1), DAY_MS);
 
-// The in-process scheduler (Bun.cron), a parameter for tests.
 type Schedule = (
     cron: string,
     handler: () => unknown,

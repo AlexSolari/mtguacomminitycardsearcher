@@ -53,7 +53,6 @@ const redirect = (location: string, ...cookies: string[]) => {
     return new Response(null, { status: 302, headers });
 };
 
-// Telegram ids allowed to moderate: ADMIN_TELEGRAM_IDS, comma-separated.
 export function adminIds(
     env: Record<string, string | undefined> = process.env
 ) {

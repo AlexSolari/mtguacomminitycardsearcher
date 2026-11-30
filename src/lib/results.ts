@@ -127,7 +127,6 @@ export function mergeSameCard<
     return [...merged.values()];
 }
 
-// A card whose search has answered from every shop: it has a result with no shop still pending.
 export const isComplete = (entry: { result: SearchResult | null }) =>
     entry.result !== null && !entry.result.pending?.length;
 

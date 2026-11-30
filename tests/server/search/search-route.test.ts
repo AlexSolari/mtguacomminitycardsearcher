@@ -71,7 +71,6 @@ const post = (body: unknown, init: RequestInit = {}) =>
         ...init
     });
 
-// The streamed lines, parsed.
 async function updates(res: Response): Promise<SearchUpdate[]> {
     const text = await res.text();
     return text

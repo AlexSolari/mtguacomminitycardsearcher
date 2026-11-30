@@ -1,7 +1,7 @@
 // Re-downloads the shop pages the parser tests run against (tests/fixtures/).
 // Run it when a shop changes its markup: `bun scripts/update-fixtures.ts`, then `bun test` shows what broke,
 // and `bun test --update-snapshots` accepts the new output once the parsers are fixed.
-// About 10 requests, through ShopClient so they're spaced like the app's. CartOn, Nerdik and MTGin need their API keys
+// Requests go through ShopClient so they're spaced like the app's. CartOn, Nerdik and MTGin need their API keys
 // (CARTON_API_KEY, NERDIK_API_KEY, MTGIN_API_KEY in .env); without one, that shop's fixture is left as it is.
 import { mkdir } from 'node:fs/promises';
 import { LIST_SOURCES } from '@/server/lists/list-link';

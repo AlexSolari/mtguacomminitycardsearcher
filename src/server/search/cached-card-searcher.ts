@@ -8,7 +8,7 @@ type Entry = {
     expires: number;
     results: Promise<CardResult[]>;
     pending: boolean;
-    controller: AbortController; // aborts the shop search
+    controller: AbortController;
     waiters: number; // callers still waiting on a pending search; Infinity once one can't give up (no signal)
 };
 

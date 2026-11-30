@@ -79,7 +79,7 @@ export type ShopClientOptions = {
     intervalMs?: number; // minimum gap between request starts, e.g. 500 for a touchier shop
     timeoutMs?: number; // per request, counted from when it actually starts (after waiting for its slot)
     maxWaitMs?: number; // a request that would wait longer than this for its slot fails at once (see waitForSlot)
-    failuresToOpen?: number; // see CircuitBreaker
+    failuresToOpen?: number;
     openMs?: number;
     // A credential in the URL (Telegram's bot token goes in the path): shown as [secret] in spans and errors, so
     // it never reaches the logs, the traces or Sentry.
@@ -137,7 +137,6 @@ export class ShopClient {
         );
     }
 
-    // The text with the secret masked.
     private masked(text: string): string {
         return this.secret ? text.replaceAll(this.secret, '[secret]') : text;
     }

@@ -8,7 +8,6 @@ export type Bucket = { capacity: number; refillMs: number };
 
 export type Taken = { ok: true } | { ok: false; retryAfterMs: number };
 
-// How many takes pass between sweeps of the clients whose buckets have refilled.
 const SWEEP_EVERY = 1000;
 
 export class RateLimiter {
@@ -71,7 +70,6 @@ export class RateLimiter {
     }
 }
 
-// The response to a client over its limit. `Retry-After` is in whole seconds, rounded up.
 export function tooManyRequests(retryAfterMs: number, body?: object): Response {
     const headers = { 'Retry-After': String(Math.ceil(retryAfterMs / 1000)) };
     return body

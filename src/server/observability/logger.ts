@@ -224,7 +224,6 @@ function sentryAllows(message: string, now = Date.now()) {
     return ++window.count <= SENTRY_EVENTS_PER_MINUTE;
 }
 
-// Forgets the reports counted so far, so each test starts with a fresh allowance.
 export function resetSentryThrottle() {
     sentryWindows.clear();
 }

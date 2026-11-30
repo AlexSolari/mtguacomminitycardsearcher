@@ -9,7 +9,6 @@ import type { CardNameEntry } from '@/server/scryfall/card-index';
 // Scryfall rejects requests without these
 const HEADERS = { 'User-Agent': 'searcher/0.1', Accept: 'application/json' };
 
-// The subset of the bulk file's card objects we read.
 type BulkCard = {
     name: string;
     layout: string;
