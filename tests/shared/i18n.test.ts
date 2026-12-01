@@ -1,5 +1,12 @@
 import { expect, test } from 'bun:test';
-import { CARDS, FILES, plural, SHOPS, tooManySearches } from '@/shared/i18n';
+import {
+    CARDS,
+    FILES,
+    plural,
+    SHOPS,
+    SHOPS_LOCATIVE,
+    tooManySearches
+} from '@/shared/i18n';
 
 test.each([
     [1, '1 карта'],
@@ -33,4 +40,10 @@ test('SHOPS: "1 магазин", "3 магазини", "5 магазинів"', 
     expect(plural(1, SHOPS)).toBe('1 магазин');
     expect(plural(3, SHOPS)).toBe('3 магазини');
     expect(plural(5, SHOPS)).toBe('5 магазинів');
+});
+
+test('SHOPS_LOCATIVE: "в 1 магазині", "в 3 магазинах", "в 9 магазинах"', () => {
+    expect(plural(1, SHOPS_LOCATIVE)).toBe('1 магазині');
+    expect(plural(3, SHOPS_LOCATIVE)).toBe('3 магазинах');
+    expect(plural(9, SHOPS_LOCATIVE)).toBe('9 магазинах');
 });

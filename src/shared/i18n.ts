@@ -48,6 +48,12 @@ export const SHOPS: PluralForms = {
     few: 'магазини',
     many: 'магазинів'
 };
+// locative, as in "в 9 магазинах" / "в 1 магазині"
+export const SHOPS_LOCATIVE: PluralForms = {
+    one: 'магазині',
+    few: 'магазинах',
+    many: 'магазинах'
+};
 // genitive, as in "не більше 10 списків" / "не більше 1 списку"
 export const LISTS_GENITIVE: PluralForms = {
     one: 'списку',
