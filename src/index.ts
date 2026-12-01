@@ -14,6 +14,7 @@ import { GinCardSearcher } from '@/server/shops/gin/gin-card-searcher';
 import { KartotekaCardSearcher } from '@/server/shops/kartoteka/kartoteka-card-searcher';
 import { MagicswampCardSearcher } from '@/server/shops/magicswamp/magicswamp-card-searcher';
 import { ManavaultCardSearcher } from '@/server/shops/manavault/manavault-card-searcher';
+import { MwsinglesCardSearcher } from '@/server/shops/mwsingles/mwsingles-card-searcher';
 import { NerdikCardSearcher } from '@/server/shops/nerdik/nerdik-card-searcher';
 import { PaytowinCardSearcher } from '@/server/shops/paytowin/paytowin-card-searcher';
 import { clickHandler } from '@/server/search/click-route';
@@ -61,7 +62,8 @@ const cardSearch = new CardSearchService([
         new KartotekaCardSearcher(),
         new PaytowinCardSearcher(),
         new MagicswampCardSearcher(),
-        new CitadelCardSearcher()
+        new CitadelCardSearcher(),
+        new MwsinglesCardSearcher()
     ].map((searcher) => new CachedCardSearcher(searcher)),
     new TraderListSearcher(listStore)
 ]);

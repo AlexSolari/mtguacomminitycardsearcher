@@ -1,0 +1,224 @@
+{
+  "lines": [
+    {
+      "line_number": 1,
+      "name": "Counterspell",
+      "status": "available",
+      "candidates": [
+        {
+          "name": "Counterspell",
+          "image_url": "https://cards.scryfall.io/normal/front/6/e/6e3e7b0e-90b3-4f29-b5a6-a6e9ce443f64.jpg?1783042894",
+          "variants": [
+            {
+              "card_id": "43854f8c-815f-4900-8356-95bfe27f0b85",
+              "printing_id": "b536118c-cd2d-4168-a4f4-2f8a427d86e9",
+              "name": "Counterspell",
+              "set_name": "Mercadian Masques",
+              "collector_number": "69",
+              "language": "de",
+              "finish": "nonfoil",
+              "condition": "NM",
+              "image_url": "https://cards.scryfall.io/normal/front/6/e/6e3e7b0e-90b3-4f29-b5a6-a6e9ce443f64.jpg?1783042894",
+              "price_minor": 15000,
+              "available": 1
+            },
+            {
+              "card_id": "43854f8c-815f-4900-8356-95bfe27f0b85",
+              "printing_id": "2cb7c659-b726-4095-9a05-1912d5ade90b",
+              "name": "Counterspell",
+              "set_name": "Seventh Edition",
+              "collector_number": "67",
+              "language": "en",
+              "finish": "nonfoil",
+              "condition": "NM",
+              "image_url": "https://cards.scryfall.io/normal/front/2/9/29bb1b85-9444-4bfa-b622-092a6873631c.jpg?1783945552",
+              "price_minor": 18000,
+              "available": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "line_number": 2,
+      "name": "Lightning Helix",
+      "status": "available",
+      "candidates": [
+        {
+          "name": "Lightning Helix",
+          "image_url": "https://cards.scryfall.io/normal/front/7/e/7e478972-27a6-4a89-a8d7-cb1abdd9f0d9.jpg?1783912765",
+          "variants": [
+            {
+              "card_id": "d909773a-0360-4cb8-8b34-20e30a38c003",
+              "printing_id": "25b666f9-a8f2-45e2-b14b-cb1f6118a15d",
+              "name": "Lightning Helix",
+              "set_name": "Murders at Karlov Manor",
+              "collector_number": "426",
+              "language": "en",
+              "finish": "nonfoil",
+              "condition": "NM",
+              "image_url": "https://cards.scryfall.io/normal/front/7/e/7e478972-27a6-4a89-a8d7-cb1abdd9f0d9.jpg?1783912765",
+              "price_minor": 2000,
+              "available": 2
+            },
+            {
+              "card_id": "d909773a-0360-4cb8-8b34-20e30a38c003",
+              "printing_id": "d58445c2-ca0c-43c9-90de-068663b7ad5d",
+              "name": "Lightning Helix",
+              "set_name": "Murders at Karlov Manor",
+              "collector_number": "218",
+              "language": "en",
+              "finish": "foil",
+              "condition": "NM",
+              "image_url": "https://cards.scryfall.io/normal/front/4/1/4101e3fe-b0e7-4f0f-b9ac-9b61a4d628b3.jpg?1783912843",
+              "price_minor": 2000,
+              "available": 2
+            },
+            {
+              "card_id": "d909773a-0360-4cb8-8b34-20e30a38c003",
+              "printing_id": "96a788b2-cedf-539b-a1e4-13882544a8d6",
+              "name": "Lightning Helix",
+              "set_name": "Strixhaven Mystical Archive",
+              "collector_number": "62",
+              "language": "ru",
+              "finish": "nonfoil",
+              "condition": "NM",
+              "image_url": "https://cards.scryfall.io/normal/front/2/2/227ac87a-7196-40d0-ab00-98ebafcca09a.jpg?1783927422",
+              "price_minor": 4000,
+              "available": 1
+            },
+            {
+              "card_id": "d909773a-0360-4cb8-8b34-20e30a38c003",
+              "printing_id": "e1fed8de-6d64-4a16-9859-bc34fbdebdcb",
+              "name": "Lightning Helix",
+              "set_name": "Ravnica: City of Guilds",
+              "collector_number": "213",
+              "language": "en",
+              "finish": "nonfoil",
+              "condition": "NM",
+              "image_url": "https://cards.scryfall.io/normal/front/1/b/1b2ecf55-c1cc-4b28-b7ce-e1b25305155e.jpg?1783943619",
+              "price_minor": 5000,
+              "available": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "line_number": 3,
+      "name": "Egon, God of Death // Throne of Death",
+      "status": "available",
+      "candidates": [
+        {
+          "name": "Egon, God of Death // Throne of Death",
+          "image_url": "https://cards.scryfall.io/normal/front/d/d/ddfef9b6-4c78-49ac-b97c-5ddbbd8be7ef.jpg?1783928156",
+          "variants": [
+            {
+              "card_id": "968cd72c-cd02-44d9-aa6c-3ef6f35fd3e8",
+              "printing_id": "2a869699-fdc8-4e80-82d5-df466fa42c68",
+              "name": "Egon, God of Death // Throne of Death",
+              "set_name": "Kaldheim",
+              "collector_number": "306",
+              "language": "en",
+              "finish": "nonfoil",
+              "condition": "NM",
+              "image_url": "https://cards.scryfall.io/normal/front/d/d/ddfef9b6-4c78-49ac-b97c-5ddbbd8be7ef.jpg?1783928156",
+              "price_minor": 2000,
+              "available": 2
+            },
+            {
+              "card_id": "968cd72c-cd02-44d9-aa6c-3ef6f35fd3e8",
+              "printing_id": "2a869699-fdc8-4e80-82d5-df466fa42c68",
+              "name": "Egon, God of Death // Throne of Death",
+              "set_name": "Kaldheim",
+              "collector_number": "306",
+              "language": "en",
+              "finish": "foil",
+              "condition": "NM",
+              "image_url": "https://cards.scryfall.io/normal/front/d/d/ddfef9b6-4c78-49ac-b97c-5ddbbd8be7ef.jpg?1783928156",
+              "price_minor": 2500,
+              "available": 1
+            },
+            {
+              "card_id": "968cd72c-cd02-44d9-aa6c-3ef6f35fd3e8",
+              "printing_id": "64f34e5d-1111-5c40-b6b6-7c8d992cafef",
+              "name": "Egon, God of Death // Throne of Death",
+              "set_name": "Kaldheim",
+              "collector_number": "92",
+              "language": "ru",
+              "finish": "nonfoil",
+              "condition": "NM",
+              "image_url": "https://cards.scryfall.io/normal/front/9/d/9dfdb73d-b001-4a59-b79e-8c8c1baea116.jpg?1783928254",
+              "price_minor": 2500,
+              "available": 1
+            },
+            {
+              "card_id": "968cd72c-cd02-44d9-aa6c-3ef6f35fd3e8",
+              "printing_id": "64f34e5d-1111-5c40-b6b6-7c8d992cafef",
+              "name": "Egon, God of Death // Throne of Death",
+              "set_name": "Kaldheim",
+              "collector_number": "92",
+              "language": "ru",
+              "finish": "foil",
+              "condition": "NM",
+              "image_url": "https://cards.scryfall.io/normal/front/9/d/9dfdb73d-b001-4a59-b79e-8c8c1baea116.jpg?1783928254",
+              "price_minor": 2500,
+              "available": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "line_number": 4,
+      "name": "Ondu Skyruins",
+      "status": "unresolved",
+      "candidates": [
+        {
+          "name": "Ondu Inversion // Ondu Skyruins",
+          "image_url": "https://cards.scryfall.io/normal/front/b/6/b6e6be8c-41c3-4348-a8dd-b40ceb24e9b4.jpg?1783929416",
+          "variants": [
+            {
+              "card_id": "6ea47a16-7742-455d-8456-379aadfa1096",
+              "printing_id": "dd71b30e-4cd3-581f-aed9-379e27efe79a",
+              "name": "Ondu Inversion // Ondu Skyruins",
+              "set_name": "Zendikar Rising",
+              "collector_number": "30",
+              "language": "ru",
+              "finish": "nonfoil",
+              "condition": "NM",
+              "image_url": "https://cards.scryfall.io/normal/front/b/6/b6e6be8c-41c3-4348-a8dd-b40ceb24e9b4.jpg?1783929416",
+              "price_minor": 5500,
+              "available": 1
+            },
+            {
+              "card_id": "6ea47a16-7742-455d-8456-379aadfa1096",
+              "printing_id": "dd71b30e-4cd3-581f-aed9-379e27efe79a",
+              "name": "Ondu Inversion // Ondu Skyruins",
+              "set_name": "Zendikar Rising",
+              "collector_number": "30",
+              "language": "ru",
+              "finish": "foil",
+              "condition": "NM",
+              "image_url": "https://cards.scryfall.io/normal/front/b/6/b6e6be8c-41c3-4348-a8dd-b40ceb24e9b4.jpg?1783929416",
+              "price_minor": 7500,
+              "available": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "line_number": 5,
+      "name": "Black Lotus",
+      "status": "unavailable",
+      "candidates": [
+        {
+          "name": "Black Lotus",
+          "image_url": "https://cards.scryfall.io/normal/front/3/a/3a10650e-58f7-4a99-a77d-3f42d61ecf93.jpg?1783919447",
+          "variants": []
+        }
+      ]
+    }
+  ]
+}

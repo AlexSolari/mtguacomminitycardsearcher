@@ -13,6 +13,7 @@ import {
     NEXT_PAGE_PRODUCTS
 } from '@/server/shops/carton/carton-card-searcher';
 import { manavaultSource } from '@/server/shops/manavault/manavault-card-searcher';
+import { openSession } from '@/server/shops/mwsingles/mwsingles-card-searcher';
 import { ShopClient } from '@/server/outbound/shop-client';
 
 const dir = new URL('../tests/fixtures/', import.meta.url);
@@ -273,6 +274,63 @@ const citadelPage = (
 );
 if (!citadelItems) throw new Error('Citadel: no items in the search page');
 await save('citadel-search.html', citadelPage);
+
+// Magic World's decklist check, for a few cards: many printings, a double-faced card by its full name and by its back
+// face, and one out of stock. Only the fields parseMwsingles reads are kept (no rules text, legalities or card
+// presentation); the answer has no customer data.
+const MWSINGLES_CARD_FIELDS = ['name', 'image_url'];
+const MWSINGLES_VARIANT_FIELDS = [
+    'card_id',
+    'printing_id',
+    'name',
+    'set_name',
+    'collector_number',
+    'language',
+    'finish',
+    'condition',
+    'image_url',
+    'price_minor',
+    'available'
+];
+const mwsingles = new ShopClient('https://mwsingles.com', { intervalMs: 500 });
+const mwSession = await openSession(mwsingles);
+const mwReview = await mwsingles.fetchJson<{ lines?: any[] }>(
+    mwsingles.url('/api/list/review'),
+    {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            Cookie: mwSession.cookie,
+            'X-CSRF-Token': mwSession.csrf
+        },
+        body: JSON.stringify({
+            game: 'mtg',
+            text: [
+                CARD,
+                'Lightning Helix',
+                'Egon, God of Death // Throne of Death',
+                'Ondu Skyruins',
+                'Black Lotus'
+            ]
+                .map((name) => `1 ${name}`)
+                .join('\n')
+        })
+    }
+);
+await save(
+    'mwsingles-review.json',
+    json({
+        lines: (mwReview.lines ?? []).map((l) => ({
+            ...pick(l, ['line_number', 'name', 'status']),
+            candidates: (l.candidates ?? []).map((c: any) => ({
+                ...pick(c, MWSINGLES_CARD_FIELDS),
+                variants: (c.variants ?? []).map((v: any) =>
+                    pick(v, MWSINGLES_VARIANT_FIELDS)
+                )
+            }))
+        }))
+    })
+);
 
 // Traders' lists (src/server/lists/): a public MTGGoldfish deck with printings, promos and foils, and a ManaBox
 // sell list. Only the list itself is kept: Goldfish's deck field, and ManaBox's island cut down to the fields

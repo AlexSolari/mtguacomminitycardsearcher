@@ -10,6 +10,7 @@ export type ShopId =
     | 'paytowin'
     | 'magicswamp'
     | 'citadel'
+    | 'mwsingles'
     | 'traders'; // traders' own lists (server/lists/trader-list-searcher.ts), not a shop
 
 // lucide's "users" icon, grey so it reads in both themes (an <img> can't take the text colour)
@@ -67,6 +68,11 @@ export const SHOP_INFO: Record<
         label: 'Citadel',
         homepage: 'https://citadel.kyiv.ua',
         icon: 'https://citadel.kyiv.ua/citadelTower3.svg'
+    },
+    mwsingles: {
+        label: 'Magic World',
+        homepage: 'https://mwsingles.com/?game=mtg',
+        icon: 'https://mwsingles.com/brand/favicon.svg'
     },
     traders: {
         label: 'Гравці',

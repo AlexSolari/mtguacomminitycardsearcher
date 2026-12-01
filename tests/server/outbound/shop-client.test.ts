@@ -24,6 +24,11 @@ const server = Bun.serve({
             return new Response('x'.repeat(10_000), { status: 500 });
         if (path === '/json')
             return Response.json({ key: req.headers.get('x-api-key') });
+        if (path === '/session')
+            return Response.json(
+                { ok: true },
+                { headers: { 'Set-Cookie': 'session=abc; HttpOnly' } }
+            );
         if (path === '/stalled-body')
             // headers at once, then a body that never ends
             return new Response(
@@ -134,6 +139,14 @@ describe('ShopClient', () => {
         expect(
             await client.fetchJson('/json', { headers: { 'X-API-Key': 'k' } })
         ).toEqual({ key: 'k' });
+    });
+
+    test('fetchJsonWithHeaders gives the response headers with the JSON', async () => {
+        const { json, headers } = await new ShopClient(
+            base
+        ).fetchJsonWithHeaders('/session');
+        expect(json).toEqual({ ok: true });
+        expect(headers.getSetCookie()).toEqual(['session=abc; HttpOnly']);
     });
 
     test('an aborted request leaves the queue and is never sent', async () => {

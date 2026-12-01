@@ -258,6 +258,14 @@ export class ShopClient {
 
     // Parsed from the text, not with res.json(), so a body that isn't JSON can be shown in the error (ADR 0003).
     async fetchJson<T = unknown>(url: string, init?: RequestInit): Promise<T> {
+        return (await this.fetchJsonWithHeaders<T>(url, init)).json;
+    }
+
+    // fetchJson, with the response's headers, for an API whose session cookie the next requests send back.
+    async fetchJsonWithHeaders<T = unknown>(
+        url: string,
+        init?: RequestInit
+    ): Promise<{ json: T; headers: Headers }> {
         const { res, text } = await this.fetch(url, init);
         const details = () => ({
             ...responseDetails(res, init?.method, this.secret),
@@ -265,7 +273,7 @@ export class ShopClient {
         });
         if (!res.ok) throw new HttpError(res.status, details());
         try {
-            return JSON.parse(text) as T;
+            return { json: JSON.parse(text) as T, headers: res.headers };
         } catch (err) {
             const type = res.headers.get('content-type')?.split(';')[0];
             throw new InvalidJsonError(

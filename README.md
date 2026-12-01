@@ -17,9 +17,10 @@ The UI is in Ukrainian.
 | PayToWin (auctions) | [paytowin.club](https://paytowin.club)           |
 | Magic Swamp         | [magicswamp.com.ua](https://magicswamp.com.ua)   |
 | Citadel             | [citadel.kyiv.ua](https://citadel.kyiv.ua)       |
+| Magic World         | [mwsingles.com](https://mwsingles.com)           |
 
-MTGin, CartOn, Mana Vault, Nerdik, PayToWin (auctions) and Magic Swamp are read from their APIs; the other shops (Kartoteka, Citadel) don't offer one, so prices are scraped from their pages.
-MTGin's and Nerdik's APIs match card names exactly, so they never contribute fuzzy "other matches".
+MTGin, CartOn, Mana Vault, Nerdik, PayToWin (auctions), Magic Swamp and Magic World are read from their APIs; the other shops (Kartoteka, Citadel) don't offer one, so prices are scraped from their pages.
+MTGin's, Nerdik's and Magic World's APIs match card names exactly, so they never contribute fuzzy "other matches".
 A shop redesign can break its parser. If one shop stops returning results, that's the likely cause.
 
 ## Features
