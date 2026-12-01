@@ -8,6 +8,7 @@ import {
     RequestTimeoutError,
     ShopClient
 } from '@/server/outbound/shop-client';
+import { serializeError } from '@/server/observability/logger';
 import { captureLogs } from '../capture-logs';
 import { captureSpans } from '../capture-spans';
 
@@ -19,6 +20,11 @@ const server = Bun.serve({
         hits.push({ path, at: Date.now() });
         if (path === '/slow') await Bun.sleep(1000);
         if (path === '/missing') return new Response('nope', { status: 404 });
+        if (path === '/busy')
+            return new Response('', {
+                status: 429,
+                headers: { 'Retry-After': '30' }
+            });
         if (path === '/down') return new Response('down', { status: 503 });
         if (path === '/huge-error')
             return new Response('x'.repeat(10_000), { status: 500 });
@@ -123,6 +129,19 @@ describe('ShopClient', () => {
                 body: 'nope'
             });
         }
+    });
+
+    test("HTTP errors keep the response's headers, which aren't logged", async () => {
+        const client = new ShopClient(base);
+        for (const fetchPage of [client.fetchHtml, client.fetchJson]) {
+            const err = (await fetchPage
+                .call(client, '/busy')
+                .catch((e) => e)) as HttpError;
+            expect(err.status).toBe(429);
+            expect(err.headers?.get('retry-after')).toBe('30');
+        }
+        const err = await client.fetchJson('/busy').catch((e: Error) => e);
+        expect(serializeError(err as Error)).not.toHaveProperty('headers');
     });
 
     test("HTTP errors keep the request's method and cut a long body short", async () => {

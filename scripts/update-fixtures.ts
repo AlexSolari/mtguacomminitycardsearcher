@@ -1,8 +1,9 @@
 // Re-downloads the shop pages the parser tests run against (tests/fixtures/).
 // Run it when a shop changes its markup: `bun scripts/update-fixtures.ts`, then `bun test` shows what broke,
 // and `bun test --update-snapshots` accepts the new output once the parsers are fixed.
-// Requests go through ShopClient so they're spaced like the app's. CartOn, Nerdik and MTGin need their API keys
-// (CARTON_API_KEY, NERDIK_API_KEY, MTGIN_API_KEY in .env); without one, that shop's fixture is left as it is.
+// Requests go through ShopClient so they're spaced like the app's. CartOn, Nerdik, MTGin and Magic World need their
+// API keys (CARTON_API_KEY, NERDIK_API_KEY, MTGIN_API_KEY, MWSHOP_API_KEY in .env); without one, that shop's fixture
+// is left as it is.
 import { mkdir } from 'node:fs/promises';
 import { LIST_SOURCES } from '@/server/lists/list-link';
 import { manaboxProps } from '@/server/lists/parsers/manabox';
@@ -13,7 +14,10 @@ import {
     NEXT_PAGE_PRODUCTS
 } from '@/server/shops/carton/carton-card-searcher';
 import { manavaultSource } from '@/server/shops/manavault/manavault-card-searcher';
-import { openSession } from '@/server/shops/mwsingles/mwsingles-card-searcher';
+import {
+    snapshotOffers,
+    type MwsinglesOffer
+} from '@/server/shops/mwsingles/mwsingles-parser';
 import { ShopClient } from '@/server/outbound/shop-client';
 
 const dir = new URL('../tests/fixtures/', import.meta.url);
@@ -275,62 +279,56 @@ const citadelPage = (
 if (!citadelItems) throw new Error('Citadel: no items in the search page');
 await save('citadel-search.html', citadelPage);
 
-// Magic World's decklist check, for a few cards: many printings, a double-faced card by its full name and by its back
-// face, and one out of stock. Only the fields parseMwsingles reads are kept (no rules text, legalities or card
-// presentation); the answer has no customer data.
-const MWSINGLES_CARD_FIELDS = ['name', 'image_url'];
-const MWSINGLES_VARIANT_FIELDS = [
+// Magic World's partner inventory, cut down to a sample: Counterspell, a double-faced card, and the first etched,
+// foil and Russian offers. Only the fields parseMwsingles reads are kept; the feed has no customer data. The
+// inventory allows 12 requests an hour per key, shared with the running server.
+const MWSINGLES_OFFER_FIELDS = [
+    'stock_id',
     'card_id',
     'printing_id',
+    'game',
     'name',
+    'is_token',
     'set_name',
     'collector_number',
     'language',
     'finish',
     'condition',
-    'image_url',
+    'available_quantity',
     'price_minor',
-    'available'
+    'currency',
+    'image_url',
+    'product_url'
 ];
-const mwsingles = new ShopClient('https://mwsingles.com', { intervalMs: 500 });
-const mwSession = await openSession(mwsingles);
-const mwReview = await mwsingles.fetchJson<{ lines?: any[] }>(
-    mwsingles.url('/api/list/review'),
-    {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            Cookie: mwSession.cookie,
-            'X-CSRF-Token': mwSession.csrf
-        },
-        body: JSON.stringify({
-            game: 'mtg',
-            text: [
-                CARD,
-                'Lightning Helix',
-                'Egon, God of Death // Throne of Death',
-                'Ondu Skyruins',
-                'Black Lotus'
-            ]
-                .map((name) => `1 ${name}`)
-                .join('\n')
+const mwKey = process.env.MWSHOP_API_KEY;
+if (mwKey) {
+    const mwsingles = new ShopClient('https://mwsingles.com', {
+        timeoutMs: 60_000
+    });
+    const offers = snapshotOffers(
+        await mwsingles.fetchJson(mwsingles.url('/api/partner/v1/inventory'), {
+            headers: { 'X-API-Key': mwKey }
         })
-    }
-);
-await save(
-    'mwsingles-review.json',
-    json({
-        lines: (mwReview.lines ?? []).map((l) => ({
-            ...pick(l, ['line_number', 'name', 'status']),
-            candidates: (l.candidates ?? []).map((c: any) => ({
-                ...pick(c, MWSINGLES_CARD_FIELDS),
-                variants: (c.variants ?? []).map((v: any) =>
-                    pick(v, MWSINGLES_VARIANT_FIELDS)
-                )
-            }))
-        }))
-    })
-);
+    );
+    const dfc = offers.find((o) => o.name?.includes(' // '))?.name;
+    const wanted: ((o: MwsinglesOffer) => boolean)[] = [
+        (o) => o.finish === 'etched',
+        (o) => o.finish === 'foil',
+        (o) => o.language === 'ru'
+    ];
+    const sample = new Set([
+        ...offers.filter((o) => o.name === CARD || o.name === dfc),
+        ...wanted.flatMap((w) => offers.find(w) ?? [])
+    ]);
+    const kept = [...sample].map((o) => pick(o, MWSINGLES_OFFER_FIELDS));
+    await save(
+        'mwsingles-inventory.json',
+        json({ schema_version: 1, offer_count: kept.length, offers: kept })
+    );
+} else
+    console.warn(
+        'MWSHOP_API_KEY is not set, mwsingles-inventory.json not updated'
+    );
 
 // Traders' lists (src/server/lists/): a public MTGGoldfish deck with printings, promos and foils, and a ManaBox
 // sell list. Only the list itself is kept: Goldfish's deck field, and ManaBox's island cut down to the fields

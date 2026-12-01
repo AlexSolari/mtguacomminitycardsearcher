@@ -39,15 +39,18 @@ export class ShopRequestError extends Error {
     }
 }
 
-// Keeps the status so callers can tell a block (403) from other failures.
+// Keeps the status so callers can tell a block (403) from other failures, and the response's headers for an API whose
+// statuses carry more (Retry-After, or a 304's ETag). The headers aren't logged (serializeError leaves them out).
 export class HttpError extends ShopRequestError {
     override readonly name = 'HttpError';
+    readonly headers?: Headers;
 
     constructor(
         readonly status: number,
-        details?: RequestDetails
+        { headers, ...details }: RequestDetails & { headers?: Headers } = {}
     ) {
         super(`HTTP ${status}`, details);
+        this.headers = headers;
     }
 }
 
@@ -251,7 +254,8 @@ export class ShopClient {
         if (!res.ok)
             throw new HttpError(res.status, {
                 ...responseDetails(res, init?.method, this.secret),
-                body: bodySnippet(text)
+                body: bodySnippet(text),
+                headers: res.headers
             });
         return text;
     }
@@ -271,7 +275,12 @@ export class ShopClient {
             ...responseDetails(res, init?.method, this.secret),
             body: bodySnippet(text)
         });
-        if (!res.ok) throw new HttpError(res.status, details());
+        // a 304 too: the caller asked with If-None-Match, and tells it apart by its status
+        if (!res.ok)
+            throw new HttpError(res.status, {
+                ...details(),
+                headers: res.headers
+            });
         try {
             return { json: JSON.parse(text) as T, headers: res.headers };
         } catch (err) {

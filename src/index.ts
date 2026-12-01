@@ -15,6 +15,10 @@ import { KartotekaCardSearcher } from '@/server/shops/kartoteka/kartoteka-card-s
 import { MagicswampCardSearcher } from '@/server/shops/magicswamp/magicswamp-card-searcher';
 import { ManavaultCardSearcher } from '@/server/shops/manavault/manavault-card-searcher';
 import { MwsinglesCardSearcher } from '@/server/shops/mwsingles/mwsingles-card-searcher';
+import {
+    inventoryPath,
+    MwsinglesInventory
+} from '@/server/shops/mwsingles/mwsingles-inventory';
 import { NerdikCardSearcher } from '@/server/shops/nerdik/nerdik-card-searcher';
 import { PaytowinCardSearcher } from '@/server/shops/paytowin/paytowin-card-searcher';
 import { clickHandler } from '@/server/search/click-route';
@@ -48,11 +52,17 @@ import { ListRefresher } from '@/server/lists/list-refresher';
 // sent a card per request, so no shop gets more of a client's requests at once than before.
 const CARDS_PER_SHOP = 6;
 
-const db = openDatabase(databasePath());
+const dbPath = databasePath();
+const db = openDatabase(dbPath);
 const listStore = new ListStore(db);
 
-// Each shop searcher creates its own ShopClient, so each shop has its own rate limit and request queue. Traders'
-// lists come from the database, fresh on every search: no client, no cache.
+// Magic World's stock, synced hourly from its partner API; the last snapshot is loaded before the first search.
+const mwsingles = new MwsinglesInventory(inventoryPath(dbPath));
+await mwsingles.load();
+mwsingles.start();
+
+// Each shop searcher creates its own ShopClient, so each shop has its own rate limit and request queue. Magic World
+// and traders' lists are read from what's already here (the synced inventory, the database): no client, no cache.
 const cardSearch = new CardSearchService([
     ...[
         new GinCardSearcher(),
@@ -62,9 +72,9 @@ const cardSearch = new CardSearchService([
         new KartotekaCardSearcher(),
         new PaytowinCardSearcher(),
         new MagicswampCardSearcher(),
-        new CitadelCardSearcher(),
-        new MwsinglesCardSearcher()
+        new CitadelCardSearcher()
     ].map((searcher) => new CachedCardSearcher(searcher)),
+    new MwsinglesCardSearcher(mwsingles),
     new TraderListSearcher(listStore)
 ]);
 // Card names known without asking Scryfall (scripts/update-card-names.ts); the rest are looked up on its API.

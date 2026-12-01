@@ -1,37 +1,42 @@
 import { describe, expect, test } from 'bun:test';
 import {
     parseMwsingles,
-    type MwsinglesLine,
-    type MwsinglesReview,
-    type MwsinglesVariant
+    snapshotOffers,
+    type MwsinglesOffer,
+    type MwsinglesSnapshot
 } from '@/server/shops/mwsingles/mwsingles-parser';
 import { isExactMatch } from '@/shared/matching';
 import { expectWellFormed, json } from '../../parser-fixtures';
 
 const base = 'https://mwsingles.com';
 
-const lines = async () =>
-    ((await json('mwsingles-review.json')) as MwsinglesReview).lines!;
+const offers = async () =>
+    snapshotOffers(
+        (await json('mwsingles-inventory.json')) as MwsinglesSnapshot
+    );
 
-const variant: MwsinglesVariant = {
+const offer: MwsinglesOffer = {
+    stock_id: 's1',
     card_id: 'c1',
     printing_id: 'p1',
+    game: 'mtg',
     name: 'Sol Ring',
+    is_token: false,
     set_name: 'Commander Masters',
     collector_number: '395',
     language: 'ja',
     finish: 'etched',
     condition: 'LP',
-    image_url: 'https://cards.scryfall.io/normal/front/x.jpg',
+    available_quantity: 2,
     price_minor: 35550,
-    available: 2
+    currency: 'UAH',
+    image_url: 'https://mwsingles.com/api/media/x.webp',
+    product_url: 'https://mwsingles.com/cards/c1?printing=p1&finish=etched'
 };
 
 describe('mwsingles', () => {
-    test('decklist check: one result per in-stock variant, linked to its printing and finish', async () => {
-        const results = (await lines()).flatMap((line) =>
-            parseMwsingles(line, base)
-        );
+    test('inventory: one result per offer, linked to its product page', async () => {
+        const results = parseMwsingles(await offers(), base);
         expectWellFormed(results, 'mwsingles');
         for (const r of results) {
             expect(r.url).toMatch(
@@ -42,63 +47,36 @@ describe('mwsingles', () => {
         expect(results).toMatchSnapshot();
     });
 
-    // the line names one face; the candidate is the whole card
-    test('a double-faced card found by either face matches the face searched', async () => {
-        const [, , egon, ondu] = await lines();
-        for (const [line, face] of [
-            [egon, 'Egon, God of Death'],
-            [ondu, 'Ondu Skyruins']
-        ] as const) {
-            const results = parseMwsingles(line!, base);
-            expect(results.length).toBeGreaterThan(0);
-            expect(results.every((r) => isExactMatch(r.name, face))).toBe(true);
-        }
+    test('a double-faced card matches either face', async () => {
+        const dfc = (await offers()).find((o) => o.name?.includes(' // '))!;
+        const [front, back] = dfc.name!.split(' // ') as [string, string];
+        const [result] = parseMwsingles([dfc], base);
+        expect(isExactMatch(result!.name, front)).toBe(true);
+        expect(isExactMatch(result!.name, back)).toBe(true);
     });
 
-    test('a card out of stock gives no results', async () => {
-        const lotus = (await lines()).find((l) => l.name === 'Black Lotus')!;
-        expect(parseMwsingles(lotus, base)).toEqual([]);
-    });
-
-    // A response without the shape the parser expects must give [], not throw and fail the whole shop.
-    test('unexpected response → []', () => {
-        expect(parseMwsingles({}, base)).toEqual([]);
-        expect(parseMwsingles(null as unknown as MwsinglesLine, base)).toEqual(
-            []
-        );
-    });
-
-    test('names a special finish; price is in kopiyky; skips sold-out variants', () => {
+    test('names a special finish, keeps the card language, price in kopiyky', () => {
         expect(
             parseMwsingles(
-                {
-                    candidates: [
-                        {
-                            name: 'Sol Ring',
-                            image_url: null,
-                            variants: [
-                                variant,
-                                {
-                                    ...variant,
-                                    printing_id: 'p2',
-                                    finish: 'nonfoil',
-                                    price_minor: null,
-                                    language: null,
-                                    condition: '',
-                                    collector_number: null,
-                                    image_url: null,
-                                    name: null
-                                },
-                                { ...variant, printing_id: 'p3', available: 0 },
-                                {
-                                    ...variant,
-                                    printing_id: 'p4',
-                                    price_minor: 0
-                                }
-                            ]
-                        }
-                    ]
-                },
+                [
+                    offer,
+                    {
+                        ...offer,
+                        stock_id: 's2',
+                        finish: 'nonfoil',
+                        price_minor: null,
+                        language: null,
+                        condition: '',
+                        collector_number: null,
+                        image_url: null,
+                        product_url:
+                            'https://mwsingles.com/cards/c1?printing=p1&finish=nonfoil'
+                    },
+                    // 0 is unknown, never a price that wins
+                    { ...offer, stock_id: 's3', price_minor: 0 },
+                    // a price in another currency isn't read as hryvnias
+                    { ...offer, stock_id: 's4', currency: 'USD' }
+                ],
                 base
             )
         ).toEqual([
@@ -106,7 +84,7 @@ describe('mwsingles', () => {
                 shop: 'mwsingles',
                 name: 'Sol Ring — Commander Masters #395, Etched',
                 url: 'https://mwsingles.com/cards/c1?printing=p1&finish=etched',
-                image: 'https://cards.scryfall.io/normal/front/x.jpg',
+                image: 'https://mwsingles.com/api/media/x.webp',
                 price: 355.5,
                 artSeries: false,
                 stock: 2,
@@ -117,7 +95,7 @@ describe('mwsingles', () => {
             {
                 shop: 'mwsingles',
                 name: 'Sol Ring — Commander Masters',
-                url: 'https://mwsingles.com/cards/c1?printing=p2&finish=nonfoil',
+                url: 'https://mwsingles.com/cards/c1?printing=p1&finish=nonfoil',
                 image: null,
                 price: null,
                 artSeries: false,
@@ -126,45 +104,76 @@ describe('mwsingles', () => {
                 language: undefined,
                 condition: undefined
             },
-            {
-                shop: 'mwsingles',
-                name: 'Sol Ring — Commander Masters #395, Etched',
-                url: 'https://mwsingles.com/cards/c1?printing=p4&finish=etched',
-                image: 'https://cards.scryfall.io/normal/front/x.jpg',
-                // 0 is unknown, never a price that wins
-                price: null,
-                artSeries: false,
-                stock: 2,
-                foil: true,
-                language: 'JA',
-                condition: 'LP'
-            }
+            expect.objectContaining({ price: null }),
+            expect.objectContaining({ price: null })
         ]);
     });
 
-    test('a variant with no finish is non-foil; one without a card or printing id is skipped', () => {
-        const results = parseMwsingles(
-            {
-                candidates: [
-                    {
-                        name: 'Opt',
-                        image_url: 'https://cards.scryfall.io/opt.jpg',
-                        variants: [
-                            { ...variant, finish: null, image_url: null },
-                            { ...variant, card_id: '' },
-                            { ...variant, printing_id: '' }
-                        ]
-                    },
-                    { name: '', variants: [variant] }
-                ]
-            },
+    test('skips tokens, other games, sold-out offers and ones without a name', () => {
+        expect(
+            parseMwsingles(
+                [
+                    { ...offer, is_token: true },
+                    { ...offer, game: 'lorcana' },
+                    { ...offer, available_quantity: 0 },
+                    { ...offer, available_quantity: undefined },
+                    { ...offer, name: '' }
+                ],
+                base
+            )
+        ).toEqual([]);
+    });
+
+    test("a link that's missing or leaves the shop is built from the ids", () => {
+        const urls = parseMwsingles(
+            [
+                { ...offer, finish: null, product_url: null },
+                { ...offer, product_url: 'https://evil.example/cards/c1' },
+                { ...offer, printing_id: undefined, product_url: null },
+                { ...offer, card_id: undefined, product_url: null }
+            ],
             base
-        );
-        expect(results).toHaveLength(1);
-        expect(results[0]).toMatchObject({
-            foil: false,
-            image: 'https://cards.scryfall.io/opt.jpg',
-            url: 'https://mwsingles.com/cards/c1?printing=p1&finish=nonfoil'
-        });
+        ).map((r) => r.url);
+        expect(urls).toEqual([
+            'https://mwsingles.com/cards/c1?printing=p1&finish=nonfoil',
+            'https://mwsingles.com/cards/c1?printing=p1&finish=etched',
+            'https://mwsingles.com/cards/c1?finish=etched'
+        ]);
+    });
+
+    test('unexpected offers → []', () => {
+        expect(parseMwsingles([], base)).toEqual([]);
+        expect(
+            parseMwsingles(null as unknown as MwsinglesOffer[], base)
+        ).toEqual([]);
+        expect(
+            parseMwsingles([null as unknown as MwsinglesOffer], base)
+        ).toEqual([]);
+    });
+});
+
+describe('snapshotOffers', () => {
+    test('an empty snapshot is an empty shop', () => {
+        expect(
+            snapshotOffers({ schema_version: 1, offer_count: 0, offers: [] })
+        ).toEqual([]);
+    });
+
+    test('refuses another schema, a body without offers, or one cut short', () => {
+        for (const [snapshot, message] of [
+            [
+                { schema_version: 2, offers: [] },
+                'unsupported inventory schema 2'
+            ],
+            [null, 'unsupported inventory schema undefined'],
+            [{ schema_version: 1 }, 'inventory without offers'],
+            [
+                { schema_version: 1, offer_count: 3, offers: [offer] },
+                'inventory has 1 offers of 3'
+            ]
+        ] as const)
+            expect(() => snapshotOffers(snapshot as MwsinglesSnapshot)).toThrow(
+                message
+            );
     });
 });

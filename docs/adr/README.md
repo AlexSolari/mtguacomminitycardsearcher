@@ -18,6 +18,7 @@ A comment that relies on one ends with `(ADR NNNN)`.
 | [0010](0010-how-offers-become-results.md)         | How offers become results: one per offer, grouping, best price, keys                       |
 | [0011](0011-order-planner.md)                     | Order planner: no delivery cost, trying every shop combination, merging lines              |
 | [0012](0012-frontend-state-and-urls.md)           | Frontend state and URLs: query string, `#plan`, filters, sessions, imports, lazy loading   |
+| [0013](0013-magic-world-inventory-sync.md)        | Magic World: hourly inventory sync, local search, keeping the last good snapshot           |
 
 ## Adding one
 
