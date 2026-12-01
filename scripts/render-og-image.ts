@@ -4,7 +4,7 @@
 import { existsSync } from 'fs';
 import { rm } from 'fs/promises';
 import path from 'path';
-import { SHOP_INFO } from '@/shared/shops';
+import { SHOP_IDS, SHOP_INFO } from '@/shared/shops';
 
 const candidates = [
     process.env.CHROME_PATH,
@@ -19,7 +19,24 @@ if (!chrome) throw new Error('Chrome not found; set CHROME_PATH');
 
 const escape = (s: string) =>
     s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const shops = Object.values(SHOP_INFO);
+// The shops proper: the traders' lists ("Гравці") are no shop, so they're neither a badge nor in the count.
+const shops = SHOP_IDS.map((id) => SHOP_INFO[id]);
+
+// Badges that fit the template's 640px-wide row, with the longest labels side by side.
+const MAX_PER_ROW = 4;
+
+// As few rows as fit, each about the same size, the longer ones first: 9 → 3, 3, 3; 10 → 4, 3, 3.
+// Plain wrapping would leave a lone badge on the last row (4, 4, 1).
+function evenRows<T>(items: T[], maxPerRow: number): T[][] {
+    const count = Math.ceil(items.length / maxPerRow);
+    const rows: T[][] = [];
+    for (let r = 0, start = 0; r < count; r++) {
+        const size = Math.ceil((items.length - start) / (count - r));
+        rows.push(items.slice(start, start + size));
+        start += size;
+    }
+    return rows;
+}
 
 // Each shop's favicon, inlined as a data URI: Chrome would render a failed download as a broken image, this fails loudly
 async function iconDataUri(url: string) {
@@ -34,15 +51,15 @@ const icons = await Promise.all(shops.map((s) => iconDataUri(s.icon)));
 const template = await Bun.file(
     path.join(import.meta.dir, 'og-image.html')
 ).text();
+const badges = shops.map(
+    (s, i) => `<span><img src="${icons[i]}" alt="" />${escape(s.label)}</span>`
+);
 const html = template
     .replaceAll('{{SHOP_COUNT}}', String(shops.length))
     .replace(
         '{{SHOPS}}',
-        shops
-            .map(
-                (s, i) =>
-                    `<span><img src="${icons[i]}" alt="" />${escape(s.label)}</span>`
-            )
+        evenRows(badges, MAX_PER_ROW)
+            .map((row) => `<div>${row.join('')}</div>`)
             .join('')
     );
 

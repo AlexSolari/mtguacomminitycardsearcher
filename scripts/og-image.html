@@ -84,7 +84,12 @@
                 bottom: 48px;
                 width: 640px;
                 display: flex;
-                flex-wrap: wrap;
+                flex-direction: column;
+                gap: 10px;
+            }
+            /* a row of badges; the script splits the shops into rows of about the same size */
+            .shops div {
+                display: flex;
                 gap: 10px;
             }
             .shops span {
@@ -217,30 +222,10 @@
                             stroke-width="1.5"
                         >
                             <circle cx="40" cy="18" r="7" fill="#f8f3d6" />
-                            <circle
-                                cx="60.92"
-                                cy="33.2"
-                                r="7"
-                                fill="#1f7ad1"
-                            />
-                            <circle
-                                cx="52.93"
-                                cy="57.8"
-                                r="7"
-                                fill="#4a4060"
-                            />
-                            <circle
-                                cx="27.07"
-                                cy="57.8"
-                                r="7"
-                                fill="#d8332b"
-                            />
-                            <circle
-                                cx="19.08"
-                                cy="33.2"
-                                r="7"
-                                fill="#1f8f4e"
-                            />
+                            <circle cx="60.92" cy="33.2" r="7" fill="#1f7ad1" />
+                            <circle cx="52.93" cy="57.8" r="7" fill="#4a4060" />
+                            <circle cx="27.07" cy="57.8" r="7" fill="#d8332b" />
+                            <circle cx="19.08" cy="33.2" r="7" fill="#1f8f4e" />
                         </g>
                     </svg>
                 </div>
