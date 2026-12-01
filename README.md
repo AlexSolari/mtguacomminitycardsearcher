@@ -20,7 +20,7 @@ The UI is in Ukrainian.
 | Magic World         | [mwsingles.com](https://mwsingles.com)           |
 
 MTGin, CartOn, Mana Vault, Nerdik, PayToWin (auctions), Magic Swamp and Magic World are read from their APIs (Magic World's whole stock is synced hourly and searched locally); the other shops (Kartoteka, Citadel) don't offer one, so prices are scraped from their pages.
-MTGin's, Nerdik's and Magic World's APIs match card names exactly, so they never contribute fuzzy "other matches".
+MTGin's, Nerdik's, Magic Swamp's and Magic World's APIs match card names exactly, so they never contribute fuzzy "other matches".
 A shop redesign can break its parser. If one shop stops returning results, that's the likely cause.
 
 ## Features
@@ -62,8 +62,9 @@ bun test       # offline test suite; parsers run against saved shop pages
 
 Set `PORT` to use another port, e.g. `PORT=4000 bun dev`.
 
-The MTGin, CartOn and Nerdik APIs need keys: set `MTGIN_API_KEY`, `CARTON_API_KEY` and `NERDIK_API_KEY`, e.g. in a `.env` file (Bun loads it; it's gitignored).
+The MTGin, CartOn, Nerdik and Magic World APIs need keys: set `MTGIN_API_KEY`, `CARTON_API_KEY`, `NERDIK_API_KEY` and `MWSHOP_API_KEY`, e.g. in a `.env` file (Bun loads it; it's gitignored).
 Without a key, that shop's searches fail with "… is not set" and the other shops still work.
+Magic World's API allows 12 inventory downloads an hour per key, so the server saves the last one beside `DB_PATH` (`mwsingles-inventory.json`) and a restart doesn't download it again until it's due; deleting the file costs a download.
 
 Traders' lists are stored in SQLite at `DB_PATH` (default `data/cardsearcher.db`, gitignored), created on first start.
 Signing in needs a Telegram bot with Login Widget set up in @BotFather, with `<site URL>/api/auth/callback` as a redirect URI:
@@ -74,7 +75,7 @@ Signing in needs a Telegram bot with Login Widget set up in @BotFather, with `<s
 | `ADMIN_TELEGRAM_IDS`                           | comma-separated numeric Telegram ids of the moderators                                           |
 | `TELEGRAM_BOT_TOKEN`                           | the bot's API token; the bot then messages each moderator when a trader submits lists            |
 | `PUBLIC_URL`                                   | the site's address for the redirect; defaults to Railway's domain, else `http://localhost:$PORT` |
-| `DB_PATH`                                      | the database file                                                                                |
+| `DB_PATH`                                      | the database file; Magic World's saved inventory goes in the same folder                         |
 
 Telegram may not accept a `localhost` redirect; a tunnel (VS Code's port forwarding, for one) gives an `https` address to use as `PUBLIC_URL`.
 For the messages, each moderator presses Start in the bot once: a bot can't write to someone who hasn't.
@@ -103,7 +104,7 @@ browser ──POST /api/search {cards:[…]}──▶ Bun server
                                                │  every shop, in parallel; a failing shop is reported, not fatal
                                                │  streams the card's result (NDJSON) each time a shop finishes
                                                ▼
-                         CachedCardSearcher (10 min per shop + card)
+                         CachedCardSearcher (10 min per shop + card; not Magic World or traders' lists, read locally)
                                                ▼
                          <Shop>CardSearcher ──▶ ShopClient, one per shop (≥200 ms between requests, 15 s timeout, ≤30 s queue)
                                                ▼
@@ -112,7 +113,8 @@ browser ──POST /api/search {cards:[…]}──▶ Bun server
 
 - **Rate limiting:** a deck fans out to (cards × shops) requests. Each searcher's own `ShopClient` spaces out its shop's requests so the shops don't rate-limit us (HTTP 429).
   The queues are shared by every user, so a request that would wait more than 30 s fails as "server busy", and each client has at most 6 cards at a time at each shop.
-  Each shop goes through a list at its own pace, so a slow shop doesn't hold back the others; the batched APIs (MTGin, Nerdik, Mana Vault, CartOn) get the whole list at once.
+  Each shop goes through a list at its own pace, so a slow shop doesn't hold back the others; the batched APIs (MTGin, Nerdik, Mana Vault, Magic Swamp, CartOn) get the whole list at once.
+- **Magic World:** its partner API gives the whole stock as one snapshot, so the server downloads it about hourly (sending its ETag, so an unchanged stock costs no download) and searches read it in memory, sending the shop nothing. Only a whole, valid download replaces the copy.
 - **Streaming:** `/api/search` answers in NDJSON, a line per card each time one of its shops finishes, so a slow shop (Kartoteka) doesn't hold back the others; the card shows which shops are still searching.
 - **Filtering:** the server keeps only listings whose name contains the searched card. Shop search is fuzzy, so "Sol Ring" also matches "Soldier of the Grey Host".
 - **Grouping:** the browser groups the results.
@@ -164,11 +166,12 @@ src/
     shops/                  one folder per shop (MTGin is gin/)
       <shop>/<shop>-card-searcher.ts  which URLs to fetch
       <shop>/<shop>-parser.ts         turns a response (JSON API or HTML page) into CardResult[]
+      mwsingles/mwsingles-inventory.ts  Magic World's hourly stock sync, which its searcher reads
       parse-helpers.ts      shared by the parsers: prices, entities, links, languages
     outbound/               requests we send
       shop-client.ts        rate-limited fetch with timeout, one per shop
       circuit-breaker.ts    stops calling a shop that keeps failing, for 60 s
-      batcher.ts            many cards per request for the batched APIs (MTGin, Nerdik, Mana Vault, CartOn)
+      batcher.ts            many cards per request for the batched APIs (MTGin, Nerdik, Mana Vault, Magic Swamp, CartOn)
       window-budget.ts      Mana Vault's 60-requests-a-minute budget
     http/                   requests we receive: client ids, per-client limits, body reading, JSON answers
     observability/          structured logs, spans, Sentry, unique visitor counts
