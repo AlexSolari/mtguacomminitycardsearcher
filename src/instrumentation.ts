@@ -14,14 +14,10 @@ import { sentryOtlpTraces } from '@/server/observability/sentry-otlp';
 
 // Loaded with `bun --preload` (see the start script). Each part starts only when its environment variable is set,
 // so dev and tests are unaffected: with neither, no SDK starts and the spans created in the code are no-ops.
-// No auto-instrumentations: they patch node:http and undici, which Bun's server and fetch don't use.
+// No auto-instrumentations: Bun doesn't use what they patch (ADR 0005).
 
-// The code's spans go to every backend that's configured, each through its own batch processor:
-// - Railway, when tracing is enabled for the service (it sets OTEL_EXPORTER_OTLP_*). OTLP over http/protobuf,
-//   which is what Railway's receiver expects (OTEL_EXPORTER_OTLP_PROTOCOL).
-// - Sentry, when SENTRY_DSN is set, at the project's OTLP endpoint. Every span is kept: traffic is low, and the
-//   offer-click spans are counts that sampling would skew. The exporter also sends any OTEL_EXPORTER_OTLP_HEADERS,
-//   so a credential for Railway's receiver must not go there.
+// Every span goes to every configured backend, unsampled (ADR 0005): Railway (OTEL_EXPORTER_OTLP_*) and Sentry
+// (SENTRY_DSN). The Sentry exporter also sends any OTEL_EXPORTER_OTLP_HEADERS, so no Railway credential goes there.
 const spanProcessors: SpanProcessor[] = [];
 if (process.env.OTEL_EXPORTER_OTLP_ENDPOINT)
     spanProcessors.push(
@@ -43,8 +39,7 @@ const environment =
     'development';
 const release = process.env.RAILWAY_GIT_COMMIT_SHA;
 
-// OTLP has no environment or release of its own; they're resource attributes. Sentry's OTLP ingestion sets the
-// span's environment from them, but not (yet) its release, which errors still carry.
+// OTLP has no environment or release of its own; they're resource attributes (ADR 0005).
 const otel = spanProcessors.length
     ? new NodeSDK({
           serviceName: process.env.RAILWAY_SERVICE_NAME ?? 'searcher',
@@ -73,8 +68,8 @@ if (process.env.SENTRY_DSN) {
     });
 }
 
-// Spans and events go out in batches every few seconds, so a redeploy's SIGTERM would drop the last ones. Flush them
-// first. Handling the signal replaces the default exit, so the handler has to exit itself.
+// Flush the last batches before a redeploy's exit (ADR 0005). Handling SIGTERM replaces the default exit, so the
+// handler has to exit itself.
 if (otel || Sentry.isInitialized()) {
     process.once('SIGTERM', () => {
         Promise.allSettled([otel?.shutdown(), Sentry.close(2000)]).finally(() =>

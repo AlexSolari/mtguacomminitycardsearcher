@@ -51,7 +51,7 @@ const MAGIC_SINGLES =
 const OFFER_FIELDS = 'amount price attributes { key value }';
 
 // Lookup i is the alias `c{i}`, with its own variables (`s{i}` its search, `a{i}` a page's cursor, `e{i}` a
-// printing's set), so names never go into the query text.
+// printing's set), so names never go into the query text (ADR 0009).
 export function cartonQuery(lookups: CartonLookup[]) {
     const params: string[] = [];
     const fields: string[] = [];

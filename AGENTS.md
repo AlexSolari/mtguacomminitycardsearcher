@@ -43,6 +43,7 @@ TypeScript isn't a dependency: don't use `bunx tsc`, which fetches an unrelated 
     - match the surrounding density: a short comment above anything non-obvious, explaining _why_
     - parsers show the markup they expect, as an example in the comment
     - no comments that just restate the code
+    - a decision's full reasoning goes in an ADR in [docs/adr/](docs/adr/README.md), not a long comment; a comment at the line it guards keeps the short version and ends with `(ADR NNNN)`. A new decision gets a new ADR; AGENTS.md keeps the rules every change must follow
 - **UI text is Ukrainian; code and comments are English.**
     - counts go through `plural(n, FORMS)` in `src/shared/i18n.ts`; never hand-write "карт/карти"
     - add new plural forms there

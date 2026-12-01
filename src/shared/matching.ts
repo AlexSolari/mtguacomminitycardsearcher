@@ -23,7 +23,7 @@ export function isExactMatch(listing: string, query: string) {
     return [name, ...name.split(' // ')].some((n) => normalize(n) === q);
 }
 
-// Art Series cards are collectible art cards, not playable copies — grouped separately and kept out of pricing.
+// Art Series cards are art cards, not playable copies (ADR 0010).
 // Their set is "<Set> Art Series" ("Modern Horizons 3 Art Series"), and the name a shop lists carries it.
 export const ART_SERIES = /\bart series\b/i;
 export const isArtSeries = (l: CardResult) =>

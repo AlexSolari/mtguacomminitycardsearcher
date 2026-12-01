@@ -66,7 +66,7 @@ const LIST_COLUMNS = `
 export class ListStore {
     constructor(private readonly db: Database) {}
 
-    // A new list waits for review. null when this list was submitted before, by anyone: one list, one owner.
+    // A new list waits for review. null when this list was submitted before, by anyone (ADR 0008).
     submit(
         userId: number,
         link: ListLink,

@@ -8,8 +8,7 @@ export type IdTokenClaims = Record<string, unknown>;
 
 export class IdTokenError extends Error {}
 
-// The algorithms Telegram signs with by default (RS256) or can be set to in @BotFather that WebCrypto verifies.
-// EdDSA and ES256K are left out; a bot set to those fails sign-in with "unsupported algorithm".
+// Telegram's algorithms that WebCrypto verifies; a bot set to EdDSA or ES256K fails sign-in (ADR 0007).
 const ALGORITHMS: Record<
     string,
     {

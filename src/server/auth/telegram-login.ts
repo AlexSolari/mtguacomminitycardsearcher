@@ -56,7 +56,7 @@ export class TelegramLogin {
         private readonly jwks = new Jwks(client, '/.well-known/jwks.json')
     ) {}
 
-    // Where to send the user's browser. Only the profile is asked for: the name and username shown to buyers.
+    // Where to send the user's browser. Only the profile is asked for (ADR 0007).
     authorizeUrl(state: string, codeChallenge: string): string {
         return this.client.url('/auth', {
             client_id: this.config.clientId,
@@ -104,7 +104,7 @@ export class TelegramLogin {
     }
 }
 
-// Telegram's user id is the `id` claim (`sub` is another identifier), a number or a string of digits.
+// Telegram's user id is the `id` claim, not `sub`: a number or a string of digits (ADR 0007).
 function identity(claims: Record<string, unknown>): TelegramIdentity {
     const { id } = claims;
     const telegramId =

@@ -193,7 +193,7 @@ describe('ManavaultCardSearcher', () => {
         expect(logs).toEqual([]);
     });
 
-    // not [], which would read as "not in stock" (and be cached as such); see pairAnswers
+    // an error, not []: [] would read as "not in stock" and be cached (ADR 0002)
     test("a name the API didn't answer fails, the rest keep their answers", async () => {
         const { client } = fakeManavault((cards) => answers(cards.slice(1)));
         const mv = new ManavaultCardSearcher(client, 'test');

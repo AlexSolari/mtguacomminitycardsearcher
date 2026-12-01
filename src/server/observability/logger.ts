@@ -73,7 +73,7 @@ const isSerializedError = (value: unknown): value is SerializedError =>
     'name' in value &&
     'message' in value;
 
-// Logging must never throw. A field that can't be serialized (a cycle, a BigInt) loses its fields, not the entry.
+// Logging must never throw: unserializable fields (a cycle, a BigInt) lose the fields, not the entry (ADR 0005).
 export function formatJson(record: LogRecord): string {
     try {
         return JSON.stringify(record);
@@ -196,7 +196,7 @@ function reportToSentry(message: string, fields: LogFields) {
             Object.entries(fields).filter(([, value]) => value !== error)
         )
     };
-    // Sentry records only an error's name, message and stack; its other fields go along as their own context
+    // Sentry records only an error's name, message and stack; its other fields go as their own context (ADR 0005)
     if (error) {
         const details = errorDetails(error as Error);
         captureException(error, {

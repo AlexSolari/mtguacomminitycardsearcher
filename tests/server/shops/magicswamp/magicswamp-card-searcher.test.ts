@@ -229,7 +229,6 @@ describe('MagicswampCardSearcher', () => {
         expect(opt.status).toBe('fulfilled');
     });
 
-    // the API allows 300 requests a minute for all our users together
     test('stays under 300 requests a minute', () => {
         const { client } = new MagicswampCardSearcher() as unknown as {
             client: { baseUrl: string; intervalMs: number };

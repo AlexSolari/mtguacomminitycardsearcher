@@ -13,8 +13,7 @@ import {
 //       "offers":[{"price_uah":"183.00","available_quantity":1,"nerdik_url":"…"}, …]}, …],
 //     "next_cursor":null}, …], "currency":"UAH", …}
 // parseNerdik reads one of those results.
-// A printing can have several offers at different prices; each becomes its own result so the total uses each
-// price for its own stock.
+// A printing can have several offers at different prices; each becomes its own result (ADR 0010).
 type NerdikCard = {
     name: string;
     game: string;
@@ -31,7 +30,7 @@ type NerdikCard = {
     }[];
 };
 
-// `name` echoes the name as sent (the searcher pairs results with names by it, see pairAnswers)
+// `name` echoes the name as sent; results are paired with names by it (ADR 0002)
 export type NerdikResult = { name?: string; cards?: NerdikCard[] };
 export type NerdikBatchResponse = { results?: NerdikResult[] };
 

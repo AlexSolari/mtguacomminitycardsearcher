@@ -1,6 +1,6 @@
 import { ShopClient } from '@/server/outbound/shop-client';
 
-// Scryfall rejects requests without these
+// Scryfall rejects requests without these (ADR 0001)
 export const SCRYFALL_HEADERS = {
     'User-Agent': 'searcher/0.1',
     Accept: 'application/json'

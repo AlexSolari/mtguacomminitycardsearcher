@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 
-// The order planner is a view of the search page, not a page of its own (that would have to search again), marked
-// by `#plan` in the address: Back returns to the results, and a shared `?q=…#plan` link opens on the plan.
+// The order planner is a view of the search page, marked by `#plan` in the address (ADR 0012).
 const HASH = '#plan';
 
 export function usePlanView() {

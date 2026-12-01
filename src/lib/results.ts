@@ -3,9 +3,7 @@ import { isArtSeries, isExactMatch, normalize } from '@/shared/matching';
 import type { CardResult, SearchResult } from '@/shared/search-result';
 import type { ShopId } from '@/shared/shops';
 
-// React key for an offer. The URL alone isn't unique: Nerdik lists one printing's offers at different
-// prices, and CartOn's offers of different conditions or languages, all sharing the printing's URL. A trader's
-// offers all share their Telegram link; the list and printing tell them apart.
+// React key for an offer: the URL alone isn't unique (ADR 0010).
 export const offerKey = (l: CardResult) =>
     `${l.url}|${l.price}|${l.foil}|${l.language}|${l.condition}` +
     (l.seller ? `|${l.seller.list}|${l.name}|${l.seller.printing}` : '');
@@ -34,11 +32,8 @@ const minPrice = (links: CardResult[]) =>
     );
 
 // Groups, each sorted by price: exact matches → auctions → traders → other (fuzzy) matches → Art Series.
-// A card's "best price" / "from" use the first non-empty of exact → other → art, so neither "School Daze"
-// (for "Daze") nor a 16 ₴ Art Series card (for "Sol Ring") wins "Best price". Auction bids aren't fixed
-// prices, so auctions never count toward pricing; nor do traders' offers, priced from Scryfall in USD.
-// A result object never changes (a streamed card gets a new object per update), so the split is computed once per result object and shared by
-// CardSection and SearchSummary.
+// A card's "best price" / "from" use the first non-empty of exact → other → art (ADR 0010).
+// Computed once per result object (results never change) and shared by CardSection and SearchSummary.
 export type Split = {
     exact: CardResult[];
     auctions: CardResult[];
@@ -47,8 +42,7 @@ export type Split = {
     other: CardResult[];
     pricing: Set<CardResult>;
     min: number | null;
-    // The "best price" badge: the cheapest of `pricing`, only when it has two priced offers or more. A lone offer has
-    // nothing to beat; auctions, traders and the groups that don't set the price aren't competitors.
+    // The "best price" badge: the cheapest of `pricing`, only when it has two priced offers or more (ADR 0010).
     best: Set<CardResult>;
 };
 const splits = new WeakMap<SearchResult, Split>();
@@ -98,11 +92,9 @@ export function cheapestCopies(offers: CardResult[], count: number) {
     return { cost, copies };
 }
 
-// A list's entries with those for the same card merged, their counts added up. Two lines can name one card
-// ("Bonecrusher Giant" and "Bonecrusher Giant // Stomp" both resolve to it), and buying for each on its own would
-// count the same copies twice. An entry is keyed by the card its search found, or its name as typed until then. The
-// merged entry keeps the first one's fields and result, unless that result is still pending and a later one isn't
-// (they're the same card's offers either way). Entries keep their order, at their first line.
+// A list's entries with those for the same card merged, their counts added up (ADR 0011). Keyed by the card its
+// search found, else the name as typed; the first entry's fields and result win, unless its result is still pending
+// and a later one's isn't. Entries keep their order, at their first line.
 export function mergeSameCard<
     T extends { card: string; count: number; result: SearchResult | null }
 >(entries: T[]): T[] {

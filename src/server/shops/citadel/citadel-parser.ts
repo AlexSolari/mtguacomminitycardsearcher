@@ -15,7 +15,7 @@ import {
 //   {"scryfall_id":"7a3f8bc2-…","name":"Bad Deal","set":"m21","set_name":"Core Set 2021","variant":"regular",
 //    "foilType":"nonfoil","isFoil":false,"faces":[{"side":"front","images":{"normal":"https://cards.scryfall.io/…"}}],
 //    "prices":15,"quantity":13,"availableQty":13,"lang":"ru","condition":"NM", …}
-// The rendered tiles show only name, condition, language, stock and price, so the data is read instead.
+// The rendered tiles lack most of these fields, so the data is read instead (ADR 0009).
 export type CitadelItem = {
     scryfall_id: string;
     name: string;

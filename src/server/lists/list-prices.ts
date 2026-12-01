@@ -66,7 +66,7 @@ const words = (text: string) =>
         .map((w) => (w.length > 3 && w.endsWith('s') ? w.slice(0, -1) : w))
         .filter((w) => w && !STOP_WORDS.has(w));
 
-// Cached for a row Scryfall doesn't have, so it isn't asked again every day.
+// Cached for a row Scryfall doesn't have (ADR 0008).
 const NOT_FOUND: CardPrice = {
     usd: null,
     usdFoil: null,

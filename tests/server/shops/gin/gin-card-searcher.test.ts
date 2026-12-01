@@ -123,7 +123,6 @@ describe('GinCardSearcher', () => {
         expect(sol!.map((r) => r.name)).toEqual(['Sol Ring — Nemesis #2']);
     });
 
-    // paired by the name each answer echoes, not by position (see pairAnswers)
     test('answers out of order still reach their own searches', async () => {
         const { client } = fakeGin((names) => {
             const answer = offers(names);

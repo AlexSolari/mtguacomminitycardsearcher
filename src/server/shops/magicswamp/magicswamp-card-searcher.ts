@@ -31,14 +31,14 @@ export class MagicswampCardSearcher implements CardSearcher {
     );
 
     constructor(
-        // The API allows 300 requests a minute (`ratelimit-policy: 300;w=60`), shared by every user. The default
-        // 200 ms gap would be exactly 300, so leave some room for requests that arrive bunched up.
+        // The API allows 300 requests a minute (`ratelimit-policy: 300;w=60`), shared by every user; the default
+        // 200 ms would be exactly that (ADR 0009).
         private readonly client = new ShopClient('https://magicswamp.com.ua', {
             intervalMs: 220
         })
     ) {}
 
-    // Parsed here rather than for the whole batch, so a printing the parser chokes on fails only its own card.
+    // Parsed per card, not for the whole batch, so a bad printing fails only its own card (ADR 0002).
     async search(
         card: string,
         signal?: AbortSignal,

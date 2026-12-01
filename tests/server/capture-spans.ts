@@ -8,8 +8,8 @@ import {
     type ReadableSpan
 } from '@opentelemetry/sdk-trace';
 
-// The API's provider and context manager are process-wide and can be set only once, so the first call registers
-// them for every test file that runs after it. That's harmless: elsewhere spans just collect, unread.
+// The API's provider and context manager are set once per process, so the first call registers them for every
+// later test file; harmless, spans there just collect unread (ADR 0005).
 const exporter = new InMemorySpanExporter();
 let registered = false;
 

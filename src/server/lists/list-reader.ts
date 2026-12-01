@@ -11,8 +11,7 @@ import { parseManabox } from '@/server/lists/parsers/manabox';
 import { parseMoxfield } from '@/server/lists/parsers/moxfield';
 import { parseMtggoldfish } from '@/server/lists/parsers/mtggoldfish';
 
-// Rows a list may have. A trader's whole collection can run to thousands; past this, the owner is asked to split it.
-// Each 75 rows without a price cost one Scryfall request (see list-prices.ts).
+// Rows a list may have; each 75 without a price cost a Scryfall request (ADR 0008).
 export const MAX_LIST_ROWS = 2000;
 
 // A list is read once a day, so its source gets one request every few seconds at most, however many lists are due.

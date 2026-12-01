@@ -74,7 +74,8 @@ export const MIGRATIONS = [
         fetched_at INTEGER NOT NULL
     ) STRICT;
     `,
-    // Moxfield lists. SQLite can't change a CHECK in place, so the table is rebuilt, same columns in the same order.
+    // Moxfield lists. SQLite can't change a CHECK in place, so the table is rebuilt, same columns in the same order
+    // (ADR 0006).
     `
     CREATE TABLE lists_new (
         id INTEGER PRIMARY KEY,
@@ -111,14 +112,13 @@ export function migrate(db: Database, migrations = MIGRATIONS) {
     const { user_version: version } = db
         .query<{ user_version: number }, []>('PRAGMA user_version')
         .get()!;
-    // an older build against a newer file would read columns it doesn't know about wrongly, or drop them
+    // an older build refuses a newer file (ADR 0006)
     if (version > migrations.length)
         throw new Error(
             `Database schema is version ${version}, newer than this build's ${migrations.length}`
         );
-    // A migration that rebuilds a table drops the old one, and with foreign keys on that drop would delete every row
-    // referring to it (ON DELETE CASCADE). So they run with foreign keys off, as SQLite's own procedure for
-    // rebuilding a table says, and are checked before they commit. The pragma can't change inside a transaction.
+    // Foreign keys off, or a rebuild's DROP TABLE would cascade; checked before each commit (ADR 0006).
+    // The pragma can't change inside a transaction.
     const { foreign_keys: foreignKeys } = db
         .query<{ foreign_keys: number }, []>('PRAGMA foreign_keys')
         .get()!;
@@ -143,7 +143,6 @@ export function migrate(db: Database, migrations = MIGRATIONS) {
 export function openDatabase(path: string, migrations = MIGRATIONS): Database {
     if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
     const db = new Database(path, { create: true, strict: true });
-    // the writer doesn't block readers (searches read while the refresh job writes)
     db.run('PRAGMA journal_mode = WAL');
     db.run('PRAGMA foreign_keys = ON');
     db.run('PRAGMA busy_timeout = 5000');

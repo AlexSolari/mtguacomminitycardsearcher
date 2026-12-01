@@ -29,7 +29,7 @@ export type GinOffer = {
     imageUrl: string | null;
 };
 
-// `query` echoes the lookup as sent (the searcher pairs answers with names by it, see pairAnswers)
+// `query` echoes the lookup as sent; answers are paired with names by it (ADR 0002)
 export type GinLookupResult = {
     query?: { name?: string };
     offers?: GinOffer[];

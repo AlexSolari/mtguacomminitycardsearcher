@@ -11,7 +11,6 @@ import {
 } from '@/server/http/rate-limiter';
 import { readText } from '@/server/http/read-body';
 
-// A click is a few short fields; anything bigger isn't from our frontend.
 export const MAX_CLICK_BYTES = 1024;
 const MAX_CARD_LENGTH = 200;
 

@@ -31,7 +31,7 @@ export class GinCardSearcher implements CardSearcher {
         private readonly apiKey = process.env.MTGIN_API_KEY
     ) {}
 
-    // Parsed here rather than for the whole batch, so an answer the parser chokes on fails only its own card.
+    // Parsed per card, not for the whole batch, so a bad answer fails only its own card (ADR 0002).
     async search(
         card: string,
         signal?: AbortSignal,

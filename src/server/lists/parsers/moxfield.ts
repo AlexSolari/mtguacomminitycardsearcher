@@ -90,7 +90,6 @@ export function parseMoxfield(text: string): ParsedList | null {
                 ? entry.printingData
                 : [entry]
         )
-        // a malformed row is skipped, not the whole list
         .flatMap((row) => toCard(row) ?? []);
     const { name, lastUpdatedAtUtc } = deck as Record<string, unknown>;
     const editedAt = Date.parse(String(lastUpdatedAtUtc));

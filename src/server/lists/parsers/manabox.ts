@@ -89,7 +89,6 @@ function toCard(c: any): ListCard | null {
 export function parseManabox(html: string): ParsedList | null {
     const deck = manaboxProps(html)?.deck;
     if (!deck || !Array.isArray(deck.cards)) return null;
-    // a malformed row is skipped, not the whole list
     const cards = deck.cards.flatMap((c: unknown) => toCard(c) ?? []);
     return {
         ...(typeof deck.name === 'string' &&

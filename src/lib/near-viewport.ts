@@ -1,7 +1,5 @@
 // Calls `onNear` once, when `el` comes within NEAR_VIEWPORT_MARGIN of the viewport.
-// Native `loading='lazy'` starts 1250–2500 px early in Chrome, which on a results page means nearly every image
-// loads at once; this waits until the image is about to scroll into view.
-// One observer serves every element: a results page can hold hundreds of images.
+// Used instead of native `loading='lazy'`, which starts too early; one observer serves every element (ADR 0012).
 export const NEAR_VIEWPORT_MARGIN = '500px 0px';
 
 type Callback = () => void;

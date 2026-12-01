@@ -23,9 +23,8 @@ import {
 const MAX_RESULTS = 50;
 const SEARCH_DELAY_MS = 250;
 
-// An expired session (401) reloads the page, which then offers to sign in again, as /lists does; anything else is
-// the server's fault, for the caller to show. Only a 401: on a 403 /me would still say "moderator", and the reload
-// would loop.
+// An expired session (401) reloads the page to sign in again; anything else is for the caller to show. Only a 401:
+// a 403 would reload in a loop (ADR 0012).
 function reloadIfSignedOut(err: unknown): boolean {
     if (!(err instanceof ApiError && err.status === 401)) return false;
     location.reload();

@@ -22,9 +22,8 @@ export type RequestDetails = {
     cause?: unknown;
 };
 
-// A failed shop request, with what the logs need to tell why: the request, and the response's type and the start of
-// its body (an API's 400, or the HTML page a JSON API served instead, usually says what went wrong). The logger
-// keeps these fields (serializeError). The message stays short, since it's shown to users (SearchError.message).
+// A failed shop request, with the request and the start of the response for the logs (serializeError keeps these
+// fields). The message is shown to users (SearchError.message), so it stays short (ADR 0003).
 export class ShopRequestError extends Error {
     readonly url?: string;
     readonly method?: string;
@@ -97,8 +96,8 @@ export class ShopClient {
     private readonly timeoutMs: number;
     private readonly maxWaitMs: number;
     private readonly host: string;
-    // Only the starts are queued (see waitForSlot), one per `intervalMs`. `strict` counts actual start times in a
-    // sliding window, so two requests can't start back to back at a window boundary.
+    // Only the starts are queued (see waitForSlot), one per `intervalMs`; `strict` keeps two from starting back to
+    // back at a window boundary (ADR 0003).
     private readonly queue: PQueue;
     private readonly breaker: CircuitBreaker;
     private readonly secret: string | undefined;
@@ -190,11 +189,8 @@ export class ShopClient {
         judge: (verdict: Verdict) => void
     ): Promise<Fetched> {
         const { signal, ...rest } = init;
-        // Bun's fetch isn't auto-instrumented, so each shop request gets its own client span by hand. It starts
-        // before the wait for a slot: the queue is often most of a request's time, and "server busy" happens there.
-        // The query (the card name) goes in `url.query`, not `url.full`: Sentry builds the span's description from
-        // `url.full`, and a scrubbed one turns every shop's span into the same "GET [Filtered]". The shops are
-        // searched in parallel, so identical descriptions get flagged as an N+1 API call.
+        // A client span by hand (Bun's fetch isn't auto-instrumented), started before the wait for a slot. The query
+        // goes in `url.query`, never in `url.full` (ADR 0003).
         return withSpan(
             `${rest.method ?? 'GET'} ${this.host}`,
             SpanKind.CLIENT,
@@ -260,7 +256,7 @@ export class ShopClient {
         return text;
     }
 
-    // Parsed from the text rather than with res.json(), so a body that isn't JSON can be shown in the error.
+    // Parsed from the text, not with res.json(), so a body that isn't JSON can be shown in the error (ADR 0003).
     async fetchJson<T = unknown>(url: string, init?: RequestInit): Promise<T> {
         const { res, text } = await this.fetch(url, init);
         const details = () => ({

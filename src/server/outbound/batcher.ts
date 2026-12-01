@@ -96,7 +96,7 @@ export class Batcher<T, R> {
         }, this.windowMs);
     }
 
-    // The first waiting item always goes, even one heavier than `maxBatch`, so nothing waits forever.
+    // The first waiting item always goes, even one heavier than `maxBatch`, so nothing waits forever (ADR 0002).
     private take() {
         const taken: Entry<T, R>[] = [];
         let total = 0;
@@ -128,10 +128,8 @@ export class Batcher<T, R> {
         }
     }
 
-    // A batch holds different users' items, so when the API rejects its input (one junk name makes the whole
-    // request a 400), the batch is split in half and each half retried: only the bad item's own request fails.
-    // That's about 2·log₂(n) extra requests per bad item. A 429 or timeout isn't the input's fault, and fails the
-    // whole batch; each card shows the shop as failed.
+    // A batch the API rejects for its input (see rejectsInput) is split in half and each half retried, so only the
+    // bad item fails; any other error fails the whole batch (ADR 0002).
     private async sendEntries(entries: Entry<T, R>[], signal: AbortSignal) {
         try {
             const results = await this.sendBatch(
@@ -153,17 +151,15 @@ export class Batcher<T, R> {
     }
 }
 
-// 400 Bad Request, 413 Content Too Large, 422 Unprocessable Content. Not 401/403: a bad key or a block fails every
-// request, so splitting would only spend the budget.
+// 400, 413, 422. Not 401/403: a bad key or a block fails every request, so splitting would only spend the budget
+// (ADR 0002).
 export function rejectsInput(err: unknown) {
     return err instanceof HttpError && [400, 413, 422].includes(err.status);
 }
 
-// A batch API answers its names in request order, but pairing by position alone would put every card after a
-// dropped or reordered answer on another card's offers: wrong prices, shown without an error and cached. All three
-// APIs echo each answer's name as sent (MTGin `query.name`, Mana Vault `query`, Nerdik `name`), so each name gets the
-// answer echoing it: in its own place, or anywhere in the batch when the answers are out of order. An answer with
-// no echo is taken by position only when there's one per name. A name left without an answer fails on its own.
+// Each name gets the answer echoing it (`echoOf`), in its own place or anywhere in the batch, never one by position
+// alone: an answer with no echo is taken by position only when there's one per name. A name left without an answer
+// fails on its own (ADR 0002).
 export function pairAnswers<A>(
     shop: ShopId,
     names: string[],
@@ -172,7 +168,7 @@ export function pairAnswers<A>(
 ): (A | Error)[] {
     const list = (Array.isArray(answers) ? answers : []).map((answer) => ({
         answer,
-        // anything but a string isn't an echo; normalize() would throw on it and fail the whole batch
+        // anything but a string isn't an echo; normalize() would throw on it and fail the whole batch (ADR 0002)
         echo: answer == null ? undefined : asString(echoOf(answer))
     }));
     const onePerName = list.length === names.length;

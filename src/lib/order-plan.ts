@@ -1,6 +1,5 @@
 // The order planner: which shop to buy each card from, for the shops the user would order from. Browser-only, pure.
-// No delivery cost yet, so the cheapest plan simply takes each card's cheapest copies; what weighs against spreading
-// an order over many shops is shown instead as the best plan for each number of shops (planOptions).
+// No delivery cost yet, so planOptions shows the best plan for each number of shops instead (ADR 0011).
 import { allocateCopies, mergeSameCard, splitMatches } from '@/lib/results';
 import type { CardResult, SearchResult } from '@/shared/search-result';
 import type { ShopId } from '@/shared/shops';
@@ -9,7 +8,6 @@ import type { ShopId } from '@/shared/shops';
 // total (auctions and traders' offers never count).
 export type PlanCard = { card: string; count: number; offers: CardResult[] };
 
-// One per card: entries for the same card are merged (mergeSameCard), so its offers' stock is shared out once.
 export function planCards(
     entries: { count: number; result: SearchResult | null; card: string }[]
 ): PlanCard[] {
@@ -78,7 +76,7 @@ export function planOrder(
 }
 
 // Copies and cost of the cheapest plan from `allowed`, and the shops it actually buys from: planOrder without
-// building the lines, as planOptions runs it for every combination of shops.
+// building the lines. Keep the two in step (ADR 0011).
 function score(cards: PlanCard[], allowed: ReadonlySet<ShopId>) {
     let copies = 0;
     let total = 0;
@@ -105,9 +103,8 @@ const better = (
 
 export type PlanOption = { shops: ShopId[]; copies: number; total: number };
 
-// The best plan for each number of shops: more copies first, then the lower total. Every combination of
-// `candidates` is tried (at most 2^8 for the shops there are), so each row is the true best for its count. A row is
-// kept only if it beats the one before: a fourth shop that saves nothing isn't an option.
+// The best plan for each number of shops: more copies first, then the lower total. Tries every combination of
+// `candidates` (ADR 0011); a row is kept only if it beats the one before.
 export function planOptions(
     cards: PlanCard[],
     candidates: ShopId[]
@@ -116,7 +113,7 @@ export function planOptions(
     for (let mask = 1; mask < 1 << candidates.length; mask++) {
         const allowed = new Set(candidates.filter((_, i) => mask & (1 << i)));
         const s = score(cards, allowed);
-        // judged by the shops it uses: a combination with an idle shop is a smaller one, tried on its own
+        // a combination with an idle shop is a smaller one, tried on its own (ADR 0011)
         if (s.used.size !== allowed.size) continue;
         const k = allowed.size;
         if (!best[k] || better(s, best[k]!))
@@ -155,7 +152,6 @@ export function traderMatches(
     entries: { count: number; result: SearchResult | null; card: string }[]
 ): TraderMatch[] {
     const traders = new Map<string, TraderMatch>();
-    // each card once, so a card on two lines of the list doesn't list its offers twice
     for (const { result } of mergeSameCard(entries)) {
         if (!result) continue;
         for (const offer of splitMatches(result).traders) {

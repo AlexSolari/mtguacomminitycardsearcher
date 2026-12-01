@@ -14,9 +14,8 @@ export const NO_LINKS =
     'Тут немає посилань на списки MTGGoldfish, ManaBox або Moxfield. Скопіюйте адресу сторінки зі списком або все повідомлення з посиланнями.';
 
 // A trader's own lists (/lists), loaded once, and the changes they can make to them. Each change applies to the
-// latest state, not the one it started from, so requests that finish out of order can't undo each other (two
-// deletes in a row mustn't bring the first list back). An expired session (401) starts over from the sign-in; any
-// other failure is the server's, and shows as `error` until the next change.
+// latest state (functional updates), and only a 401 reloads the page (ADR 0012); any other failure shows as `error`
+// until the next change.
 export function useMyLists() {
     // undefined while loading, null if loading failed
     const [data, setData] = useState<MyLists | null>();

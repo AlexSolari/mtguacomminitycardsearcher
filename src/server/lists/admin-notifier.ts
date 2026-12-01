@@ -54,7 +54,7 @@ export function adminNotifierConfig(
 // held, and go in one message when it ends. Someone adding lists one at a time, or a script adding and deleting them
 // in a loop, sends each moderator a message per window rather than one per submission, and no list goes unannounced.
 export const COOLDOWN_MS = 10 * 60_000;
-// The most lists one message links; the rest are counted. Telegram's limit is 4096 characters, about 40 rows.
+// The most lists one message links; the rest are counted. Telegram's limit is 4096 characters (ADR 0008).
 export const MAX_ROWS = 20;
 
 // The message about `lists` (and `more` not linked), just submitted by `user`; `pending` is the whole queue, these
@@ -92,7 +92,7 @@ export class AdminNotifier {
     constructor(
         private readonly config: AdminNotifierConfig,
         private readonly client = new ShopClient(TELEGRAM_API, {
-            // Telegram allows a bot about 30 messages a second; a message per moderator needs far fewer
+            // Telegram allows a bot about 30 messages a second (ADR 0008)
             intervalMs: 100,
             timeoutMs: 10_000,
             secret: config.botToken
@@ -163,7 +163,7 @@ export class AdminNotifier {
         more: number
     ) {
         const text = submittedMessage(user, lists, pending, more);
-        // Telegram rejects a button that links to localhost, so in dev the link goes in the text instead
+        // Telegram rejects a button that links to localhost, so in dev the link goes in the text (ADR 0008)
         const button = this.config.adminUrl.startsWith('https://');
         const body = {
             text: button ? text : `${text}\n${this.config.adminUrl}`,

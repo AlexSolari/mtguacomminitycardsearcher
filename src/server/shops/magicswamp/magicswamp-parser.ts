@@ -41,7 +41,7 @@ export type MagicswampResponse = {
     totalPages?: number;
 };
 
-// The badges the site itself shows for each condition, so ours match what the user finds on the listing.
+// The badges the site itself shows for each condition (ADR 0009).
 const CONDITIONS: Record<string, string> = {
     mint: 'NM',
     near_mint: 'NM',
@@ -52,7 +52,7 @@ const CONDITIONS: Record<string, string> = {
     poor: 'DMG'
 };
 
-// One result per seller's offer, linked to that listing (/mtg/listing/<id>), like MTGin's per-offer results.
+// One result per seller's offer, linked to that listing (/mtg/listing/<id>) (ADR 0010).
 export function parseMagicswamp(
     json: MagicswampResponse,
     base: string

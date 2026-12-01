@@ -36,7 +36,7 @@ type ManavaultRow = {
 };
 
 export type ManavaultAnswer = {
-    query?: string; // the name as sent (the searcher pairs answers with names by it, see pairAnswers)
+    query?: string; // the name as sent; answers are paired with names by it (ADR 0002)
     match?: 'exact' | 'partial' | 'none';
     results?: ManavaultRow[];
     error?: string;

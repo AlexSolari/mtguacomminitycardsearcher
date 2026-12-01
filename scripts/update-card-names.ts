@@ -5,9 +5,7 @@
 //   bun scripts/update-card-names.ts <file.json[l]>   reads a downloaded copy (JSON array or one card per line)
 // Run it after each set release: until then, the new set's names fall back to Scryfall's API.
 import type { CardNameEntry } from '@/server/scryfall/card-index';
-
-// Scryfall rejects requests without these
-const HEADERS = { 'User-Agent': 'searcher/0.1', Accept: 'application/json' };
+import { SCRYFALL_HEADERS as HEADERS } from '@/server/scryfall/scryfall-client';
 
 type BulkCard = {
     name: string;
@@ -16,8 +14,7 @@ type BulkCard = {
     card_faces?: { name: string }[];
 };
 
-// Not cards anyone buys singles of by these names: art cards ("Ragavan // Ragavan"), tokens and emblems, whose
-// names ("Demon", "Treasure") would shadow real cards'.
+// Art cards, tokens and emblems: nobody buys singles by these names, and they'd shadow real cards' (ADR 0001).
 const SKIP_LAYOUTS = new Set([
     'art_series',
     'token',
@@ -25,8 +22,7 @@ const SKIP_LAYOUTS = new Set([
     'emblem'
 ]);
 
-// Arena-only designs and rebalanced copies ("A-Ragavan, Nimble Pilferer"): never on paper, and they'd make the
-// paper card's name ambiguous. Not every card whose listed printing is digital: Tundra's is an MTGO one.
+// Arena-only cards, by set type rather than by digital printing: Tundra's listed printing is an MTGO one (ADR 0001).
 const SKIP_SET_TYPES = new Set(['alchemy']);
 
 async function download(): Promise<{ text: string; source: string }> {

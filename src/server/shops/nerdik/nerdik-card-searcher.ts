@@ -28,7 +28,7 @@ export class NerdikCardSearcher implements CardSearcher {
         private readonly apiKey = process.env.NERDIK_API_KEY
     ) {}
 
-    // Parsed here rather than for the whole batch, so a result the parser chokes on fails only its own card.
+    // Parsed per card, not for the whole batch, so a bad result fails only its own card (ADR 0002).
     async search(
         card: string,
         signal?: AbortSignal,
@@ -50,9 +50,9 @@ export class NerdikCardSearcher implements CardSearcher {
                 },
                 body: JSON.stringify({
                     game: 'mtg',
-                    // 60 is the API's maximum per name; it covers every printing of all but the basic lands
+                    // the API's maximum per name (ADR 0009)
                     limit: 60,
-                    // quantity is required; the list's own quantity doesn't change what's returned
+                    // quantity is required but doesn't change what's returned (ADR 0009)
                     cards: names.map((name) => ({ name, quantity: 1 }))
                 }),
                 signal

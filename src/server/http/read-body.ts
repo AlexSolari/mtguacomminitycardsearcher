@@ -1,5 +1,5 @@
-// The request's body as text, or null when it's over `maxBytes` (or the read fails). It stops reading there:
-// a chunked body has no Content-Length to check first, and a client can send a header that lies.
+// The request's body as text, or null when it's over `maxBytes` (or the read fails). Bytes are counted as they're
+// read, since Content-Length can be missing or lie (ADR 0004).
 export async function readText(
     req: Request,
     maxBytes: number

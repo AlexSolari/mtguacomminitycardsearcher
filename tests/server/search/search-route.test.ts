@@ -10,6 +10,7 @@ import { RateLimiter } from '@/server/http/rate-limiter';
 import {
     MAX_CARDS_PER_REQUEST,
     MAX_NAME_LENGTH,
+    MAX_SEARCH_BYTES,
     searchHandler
 } from '@/server/search/search-route';
 import { withSpan } from '@/server/observability/tracing';
@@ -177,6 +178,47 @@ describe('searchHandler', () => {
             error: `Too many cards (max ${MAX_CARDS_PER_REQUEST})`
         });
         expect(cardSearch.searched).toEqual([]);
+    });
+
+    test('a body over MAX_SEARCH_BYTES is a 413, and nothing is searched', async () => {
+        const cardSearch = fakeSearch();
+        const handle = searchHandler(cardSearch, limits());
+        const res = await handle(
+            post({ cards: ['Sol Ring', 'x'.repeat(MAX_SEARCH_BYTES)] }),
+            'a'
+        );
+        expect(res.status).toBe(413);
+        expect(cardSearch.searched).toEqual([]);
+    });
+
+    test('a full request of the longest names fits', async () => {
+        const cardSearch = fakeSearch();
+        const handle = searchHandler(cardSearch, limits());
+        const cards = Array.from({ length: MAX_CARDS_PER_REQUEST }, (_, i) =>
+            `${i}`.padEnd(MAX_NAME_LENGTH, 'ж')
+        );
+        const res = await handle(post({ cards }), 'a');
+        expect(res.status).toBe(200);
+        await res.text();
+    });
+
+    test('a JSON body is read whatever its content type (curl -d sends a form type)', async () => {
+        const cardSearch = fakeSearch();
+        const handle = searchHandler(cardSearch, limits());
+        const res = await handle(
+            post(
+                { cards: ['Sol Ring'] },
+                {
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded'
+                    }
+                }
+            ),
+            'a'
+        );
+        expect(res.status).toBe(200);
+        await res.text();
+        expect(cardSearch.searched).toEqual(['Sol Ring']);
     });
 
     test('names that would be skipped still count toward the limit', async () => {
@@ -627,9 +669,9 @@ describe('searchHandler spans', () => {
     test('a handler that throws ends the span as an error', async () => {
         const handle = searchHandler(fakeSearch(), limits());
         const req = post({ cards: ['Sol Ring'] });
-        // a body that isn't JSON rejects, which is caught; json() throwing outright stands in for an unexpected failure
-        Object.defineProperty(req, 'json', {
-            value: () => {
+        // a failed read is caught (readText gives null); `body` throwing outright stands in for an unexpected failure
+        Object.defineProperty(req, 'body', {
+            get: () => {
                 throw new Error('broken');
             }
         });

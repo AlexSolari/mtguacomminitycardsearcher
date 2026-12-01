@@ -1,5 +1,6 @@
 import { SpanKind, SpanStatusCode, type Span } from '@opentelemetry/api';
 import { normalize } from '@/shared/matching';
+import { readText } from '@/server/http/read-body';
 import type { SearchResult, SearchUpdate } from '@/shared/search-result';
 import type { ShopLimit } from '@/server/search/card-search-service';
 import type { InFlightLimiter } from '@/server/http/in-flight-limiter';
@@ -26,13 +27,15 @@ export const MAX_CARDS_PER_REQUEST = 100;
 
 const LOGGED_NAMES = 5;
 
-// The longest card name is 141 characters ("Our Market Research Shows That Players Like Really Long Card Names…").
+// The longest card name is 141 characters (ADR 0004).
 export const MAX_NAME_LENGTH = 150;
-// No card name uses these; they turn up in scanners' injection probes (`{"$ne": null}`, `<machineKey …>`).
+// A full request is at most MAX_CARDS_PER_REQUEST names of MAX_NAME_LENGTH characters, 4 UTF-8 bytes each at worst,
+// plus the JSON around them (ADR 0004).
+export const MAX_SEARCH_BYTES = 64 * 1024;
+// No card name uses these; injection probes do (ADR 0004).
 const NOT_IN_NAMES = /[{}<>$=]/;
 
-// Whether a name could be a card. Anything else is dropped before it reaches the shops: in a batched API (MTGin,
-// Nerdik) a name the shop rejects costs extra requests to isolate (see Batcher).
+// Whether a name could be a card; anything else never reaches the shops (ADR 0004).
 // `normalize` leaves nothing of a name with nothing searchable ("!!!" would otherwise match every listing).
 export function isSearchableName(name: string) {
     return (
@@ -124,9 +127,7 @@ export function searchHandler(
             const { name, fullName, foundBy } = await resolved;
             const withTyped = (result: SearchResult) =>
                 name === card ? result : { ...result, typed: card };
-            // separate messages, so how many corrections still cost a Scryfall request can be counted. The span
-            // counts them too, since a count of Scryfall's request spans would also take in the traders' list
-            // prices, lookups that found nothing, and collection requests that place many names at once.
+            // counted by source, in the log and on the span (ADR 0005)
             if (name !== card) {
                 countOnSpan(
                     span,
@@ -152,9 +153,20 @@ export function searchHandler(
                 )
             );
         };
-        const body = (await req.json().catch(() => null)) as {
-            cards?: unknown[];
-        } | null;
+        const text = await readText(req, MAX_SEARCH_BYTES);
+        if (text === null) {
+            endSpan(span, { status: 413 });
+            return Response.json(
+                { error: 'Request too large' },
+                { status: 413 }
+            );
+        }
+        let body: { cards?: unknown[] } | null = null;
+        try {
+            body = JSON.parse(text);
+        } catch {
+            // not JSON: no cards, answered below like any empty list
+        }
         const entries = Array.isArray(body?.cards) ? body.cards : [];
         const sent = entries.flatMap((c, index) =>
             typeof c === 'string' ? [{ card: c.trim(), index }] : []
@@ -167,15 +179,13 @@ export function searchHandler(
             cards: cards.slice(0, LOGGED_NAMES),
             count: cards.length
         });
-        // One string rather than an array attribute, so a Sentry table widget can show it as a column.
-        // Every name, unlike the log line; MAX_CARDS_PER_REQUEST × MAX_NAME_LENGTH bounds it at ~15 KB.
+        // One string, not an array, so Sentry's tables can show it; every name, at most ~15 KB (ADR 0005).
         span.setAttributes({
             'search.cards': cards.join('; '),
             'search.card_count': cards.length,
             'visitor.id': visitors.id(client, req.headers.get('user-agent'))
         });
-        // Counted before skipping: skipped names cost no tokens, so they'd otherwise make a request of any length.
-        // The frontend never sends more entries than this, searchable or not.
+        // Counted before skipping, or skipped names would let a request be any length (ADR 0004).
         if (entries.length > MAX_CARDS_PER_REQUEST) {
             endSpan(span, { status: 400 });
             return Response.json(
@@ -183,7 +193,7 @@ export function searchHandler(
                 { status: 400 }
             );
         }
-        // pending first: a request turned away for it shouldn't also spend the client's tokens
+        // pending first: a request turned away for it shouldn't also spend the client's tokens (ADR 0004)
         const busy = (pending.get(client) ?? 0) + cards.length;
         const taken =
             busy > clientLimits.maxPendingCards
@@ -285,9 +295,7 @@ export function searchHandler(
         }
     };
 
-    // The span covers the whole search, so it ends when the stream does (see `start` above), not when the Response
-    // is returned: the cards are searched inside the stream, after the status line has gone out. Spans the
-    // search starts (name resolution, shop requests) are its children, since the stream starts in its context.
+    // The span ends when the stream does (see `start` above), not when the Response is returned (ADR 0005).
     return (req: Request, client: string): Promise<Response> =>
         tracer.startActiveSpan(
             'POST /api/search',

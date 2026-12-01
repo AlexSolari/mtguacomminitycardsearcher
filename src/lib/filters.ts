@@ -1,5 +1,4 @@
-// The results' filters: finish, language and shop. Browser-only, pure. They run on the results the server sent,
-// so changing them never searches again.
+// The results' filters: finish, language and shop. Browser-only, pure; they never search again (ADR 0012).
 import type { CardResult, SearchResult } from '@/shared/search-result';
 import { SHOP_INFO, type ShopId } from '@/shared/shops';
 
@@ -7,7 +6,7 @@ export type FoilFilter = 'any' | 'nonfoil' | 'foil';
 
 export type OfferFilters = {
     foil: FoilFilter;
-    // Hidden rather than shown, so a shop added later, or a language a later search first finds, shows by default.
+    // Hidden rather than shown, so new shops and languages show by default (ADR 0012).
     hiddenLanguages: string[]; // upper-case codes
     hiddenShops: ShopId[];
 };
@@ -23,9 +22,8 @@ export const isFiltering = (f: OfferFilters) =>
     f.hiddenLanguages.length > 0 ||
     f.hiddenShops.length > 0;
 
-// An offer that doesn't say passes the filter on that detail: Kartoteka and traders' lists give no language,
-// and several shops leave `foil` out on regular cards, so "unknown" counts as non-foil and as any language.
-// Hiding them would drop whole shops from a filtered search without saying why.
+// An offer that doesn't state a detail passes the filter on it: unknown counts as non-foil and as any language
+// (ADR 0012).
 export function offerPasses(l: CardResult, f: OfferFilters) {
     if (f.foil === 'foil' && !l.foil) return false;
     if (f.foil === 'nonfoil' && l.foil) return false;

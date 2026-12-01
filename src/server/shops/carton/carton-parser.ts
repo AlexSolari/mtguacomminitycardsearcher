@@ -38,8 +38,7 @@ const FINISHES: Record<string, boolean> = { Foil: true, 'Non-foil': false };
 //    "imageUrl":"https://storage.carton.cards/…","expansion":{"name":"Secrets of Strixhaven Commander (SOC)",…},
 //    "offers":{"nodes":[{"amount":1,"price":666,"attributes":[{"key":"language","value":"Англійська"},
 //      {"key":"condition","value":"Ідеальний"},{"key":"version","value":"Foil"}]}]}}
-// Offers alike in finish, language, condition and price become one result with their stock added up, so no two
-// results share both the product's URL and a price for the same kind of copy.
+// Offers alike in finish, language, condition and price become one result with their stock added up (ADR 0010).
 export function parseCarton(products: unknown): CardResult[] {
     if (!Array.isArray(products)) return [];
     return products.flatMap((p: CartonProduct | null) => {

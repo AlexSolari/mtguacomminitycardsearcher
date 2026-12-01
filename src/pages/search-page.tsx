@@ -51,8 +51,7 @@ export function SearchPage() {
         );
     };
 
-    // Deferred a tick and cancelled on cleanup: StrictMode mounts, unmounts and remounts in development, and the
-    // unmount aborts a running search (useCardSearch), so only the final mount may start it.
+    // Deferred a tick and cancelled on cleanup, so StrictMode's remount doesn't abort it (ADR 0012).
     useEffect(() => {
         if (cards.length === 0) return;
         const timer = setTimeout(() => startSearch(cards));

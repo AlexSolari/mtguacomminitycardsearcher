@@ -28,8 +28,7 @@ const MAX_BODY_BYTES = 2048;
 // A trader's message with their links: a Telegram message is at most 4096 characters, a few more once in JSON.
 const MAX_MESSAGE_BYTES = 16384;
 
-// An exchange rate as sent: UAH per USD, to the kopiyka, or null for none. The bounds catch typos (4.3, 4300);
-// the hryvnia has been between 8 and 45 to the dollar since 2014.
+// An exchange rate as sent: UAH per USD, to the kopiyka, or null for none. The bounds catch gross typos (ADR 0008).
 export const MIN_USD_RATE = 1;
 export const MAX_USD_RATE = 1000;
 function usdRate(value: unknown): number | null | undefined {

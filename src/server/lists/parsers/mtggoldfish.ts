@@ -23,14 +23,13 @@ import {
 // (a redesign) is null; a deck with no cards is an empty list.
 export const DECK_FIELD =
     /<textarea\b[^>]*\bid="deck"[^>]*>([^<]*)<\/textarea>/;
-// The finish marker is any short upper-case code in brackets, so one we don't know yet ("(E)"?) doesn't end up in
-// the card's name; only the known ones set the finish. No card name ends that way ("B.F.M. (Big Furry Monster)").
+// The finish marker is any short upper-case code in parentheses, so an unknown one stays out of the card's name;
+// only FINISHES set the finish (ADR 0008).
 const LINE =
     /^(\d+)x?\s+(.+?)(?:\s+<([^<>]+)>)?(?:\s+\[([^[\]]+)\])?(?:\s+\(([A-Z]{1,3})\))?$/;
 const FINISHES: Record<string, Finish> = { F: 'foil', FE: 'etched' };
-// Goldfish's own id in place of a treatment's name, for some printings it hasn't named (seen on 2026 Special
-// Guests: "Splinter Twin <01a08234-d609-7a21-9f15-e4740bccab5c> [SPG] (F)"). It names nothing we can use, so it's
-// dropped, and the row is the set's printing.
+// Goldfish's own id in place of a treatment's name ("Splinter Twin <01a08234-…> [SPG] (F)"): dropped, so the row is
+// the set's printing (ADR 0008).
 const GOLDFISH_ID =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

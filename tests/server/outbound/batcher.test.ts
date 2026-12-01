@@ -227,7 +227,6 @@ describe('pairAnswers', () => {
         ]);
     });
 
-    // the bug this guards against: every answer after a dropped one landing on the card before it
     test('a dropped answer fails only its own name, not the names after it', () => {
         expect(
             pair(

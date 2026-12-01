@@ -3,8 +3,8 @@ import type { CardResult } from '@/shared/search-result';
 import { warnIfEmpty, type CardSearcher } from '@/server/search/card-searcher';
 import { ShopClient } from '@/server/outbound/shop-client';
 
-// The singles search page, rendered on the server. `q` matches part of the name; a page holds 24 items, which
-// covers every printing in stock of all but the basic lands, so only the first page is fetched.
+// The singles search page, rendered on the server. `q` matches part of the name; only the first page (24 items)
+// is fetched (ADR 0009).
 export class CitadelCardSearcher implements CardSearcher {
     readonly shop = 'citadel';
 

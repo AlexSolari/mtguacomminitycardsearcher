@@ -23,9 +23,8 @@ const CARDS_PER_REQUEST = 100;
 // batched shops first and the top of the list fills in sooner.
 const FIRST_REQUEST_CARDS = 2;
 
-// Cards in one search, as the server's MAX_CARDS_PER_REQUEST. A shared link fills in the list and searches it on
-// opening, so without a cap whoever writes the link decides how much work the opener's browser starts against the
-// shops; the cap also covers lists typed or pasted in.
+// Cards in one search: the server's MAX_CARDS_PER_REQUEST, copied by hand. It also bounds what a shared link
+// starts on opening (ADR 0004).
 export const MAX_SEARCH_CARDS = 100;
 
 // Reads the NDJSON lines of /api/search as they arrive, passing each update on. Resolves once the stream ends.

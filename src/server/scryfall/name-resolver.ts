@@ -9,8 +9,7 @@ import {
     scryfallClient
 } from '@/server/scryfall/scryfall-client';
 
-// Names already looked up, kept for the life of the process: card names don't change. Bounded so a stream of
-// junk input can't grow it forever; the oldest entries go first.
+// Names already looked up, kept for the life of the process; past this, the oldest go first (ADR 0001).
 const MAX_CACHED = 10_000;
 
 // `name` is what shops search for: the typed name when it already is the card or one of its faces, else the front
@@ -34,14 +33,13 @@ export type NameResolver = {
 // while the long one's collection request runs.
 const FUZZY_ONLY_MAX = 2;
 
-// Names per POST /cards/collection, Scryfall's maximum.
+// Names per POST /cards/collection, Scryfall's maximum (ADR 0001).
 const MAX_COLLECTION = 75;
 
-// Requests a rejected collection request may be split into (see lookupChunk). One bad name in 75 takes about 14;
-// past this, the rest of its names are looked up one by one.
+// Requests a rejected collection request may be split into before the rest of its names are looked up one by one
+// (ADR 0002).
 const SPLIT_REQUESTS = 16;
 
-// Worth one more try: Scryfall was slow or briefly failing, not refusing these names.
 const isTransient = (err: unknown) =>
     err instanceof RequestTimeoutError ||
     (err instanceof HttpError && err.status >= 500);
@@ -59,9 +57,8 @@ class LookupsPaused extends Error {}
 // An unknown or ambiguous name ("delver secrets" also fits "Delver of Secrets" and others) is a 404.
 type ScryfallCard = { name: string; card_faces?: { name: string }[] };
 
-// What the cache keeps for a name: the card Scryfall found, or null when it found none (searched as typed). Not the
-// ResolvedName: that depends on how this search typed the name (see pickName), and the cache is shared by every
-// search, so one user's "aether vial" would otherwise come back as another's "Aether Vial", corrected.
+// What the cache keeps for a name: the card Scryfall found, or null when it found none. Never the ResolvedName: the
+// cache is shared by every search, and that depends on how this one typed the name (ADR 0001).
 type Lookup = ScryfallCard | null;
 
 // Turns a typed name into the card's real English name before the shops are searched: "overlord balemurk" →
@@ -113,7 +110,6 @@ export class ScryfallNameResolver implements NameResolver {
         return this.lookup(card, signal);
     }
 
-    // `card` from GET /cards/named, or the cache. The index's answers aren't cached: they cost no request to find again.
     private async lookup(
         card: string,
         signal?: AbortSignal
@@ -147,8 +143,8 @@ export class ScryfallNameResolver implements NameResolver {
         return resolveAs(card, found, 'scryfall');
     }
 
-    // A list's names. What the index can't place goes to Scryfall a request per 75 rather than one per name, since an
-    // exact lookup (POST /cards/collection) takes many names at once; what that misses goes through `lookup`.
+    // A list's names. What the index can't place is looked up exactly, 75 names a request (POST /cards/collection);
+    // what that misses goes through `lookup` (ADR 0001).
     resolveAll(cards: string[], signal?: AbortSignal): Promise<ResolvedName>[] {
         const keys = cards.map(normalize);
         const local = cards.map((card) => this.index?.find(card));
@@ -192,8 +188,6 @@ export class ScryfallNameResolver implements NameResolver {
                 { left: SPLIT_REQUESTS },
                 signal
             );
-        // Each miss costs a lookup of its own, 500 ms apart: a list that mostly misses (names in another language, an
-        // export format the list parser doesn't know) shows up here rather than only as a burst of single lookups.
         const missed = cards.filter((c) => !found.has(normalize(c))).length;
         if (missed > 0)
             logger.info('bulk name lookup missed names', {
@@ -203,9 +197,10 @@ export class ScryfallNameResolver implements NameResolver {
         return found;
     }
 
-    // One request's worth of names, into `found`. A whole request fails when Scryfall rejects its input (400/422),
-    // so it's split in half and each half retried, as Batcher does: a bad name costs ~2·log₂(75) requests rather
-    // than 75 single lookups. `splits` caps that, in case every name is rejected. A timeout or a 5xx is retried once.
+    // One request's worth of names, into `found`. A whole request fails when Scryfall rejects its input (see
+    // rejectsInput), so it's split in half and each half retried, as Batcher does: a bad name costs ~2·log₂(75)
+    // requests rather than 75 single lookups. `splits` caps that, in case every name is rejected. A timeout or a 5xx is
+    // retried once (ADR 0002).
     private async lookupChunk(
         chunk: string[],
         found: Map<string, ScryfallCard>,
@@ -269,7 +264,7 @@ export class ScryfallNameResolver implements NameResolver {
                 found.set(normalize(name), card);
     }
 
-    // Only the names are kept: a Scryfall card object runs to kilobytes, and the cache holds thousands.
+    // Only the names are kept, not Scryfall's whole card object (ADR 0001).
     private remember(key: string, found: Lookup) {
         if (this.cache.size >= MAX_CACHED)
             this.cache.delete(this.cache.keys().next().value!);

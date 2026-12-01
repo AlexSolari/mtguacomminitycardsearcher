@@ -74,7 +74,7 @@ export class CardSearchService {
             };
         } catch (err) {
             if (signal?.aborted) throw err;
-            // a shop found down is logged once, when its client pauses it, not for every card it fails
+            // a shop found down is logged once, when its client pauses it, not for every card it fails (ADR 0005)
             if (!(err instanceof ShopUnavailableError))
                 logger.error('shop search failed', {
                     shop: searcher.shop,
@@ -100,7 +100,7 @@ export class CardSearchService {
         const pending: ShopId[] = this.searchers
             .filter((_, i) => !outcomes[i])
             .map((s) => s.shop);
-        // Shop searches are fuzzy (e.g. "sol ring" also hits "Soldier of the Grey Host") — keep only names containing the query.
+        // Shop searches are fuzzy: keep only names containing the query (ADR 0010).
         const query = normalize(card);
         return {
             card,

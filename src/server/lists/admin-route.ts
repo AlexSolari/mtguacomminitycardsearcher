@@ -181,7 +181,6 @@ export function adminHandlers(
             if (typeof banned !== 'boolean') return error('Bad request', 400);
             const target = userId ? users.get(userId) : null;
             if (!target) return error('Not found', 404);
-            // a moderator can't lock themselves or another moderator out
             if (auth.isAdmin(target))
                 return error('Moderators cannot be banned', 400);
             users.setBanned(target.id, banned);

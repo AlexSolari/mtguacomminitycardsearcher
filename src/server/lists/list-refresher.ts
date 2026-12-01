@@ -162,7 +162,6 @@ export class ListRefresher {
                 reason,
                 isNight(retry) ? retry : nextSlot(list.id, retry)
             );
-            // a known failure is the source's doing; anything else is a bug here
             (known ? logger.warn : logger.error)('list refresh failed', {
                 list: list.id,
                 source: list.source,
@@ -173,10 +172,8 @@ export class ListRefresher {
         }
     }
 
-    // The card's name as Scryfall spells it, when the index knows the card under exactly this name or one of its
-    // faces: "bonecrusher giant" → "Bonecrusher Giant // Stomp", which is what ListStore.offers matches against.
-    // The index's looser matches (typos, word pieces) are left out: a list names its cards in full, so a loose
-    // match is more likely a card newer than the index than a typo. Anything else is kept as the list has it.
+    // The card's name as Scryfall spells it ("bonecrusher giant" → "Bonecrusher Giant // Stomp", what ListStore.offers
+    // matches), only when the index knows exactly this name or one of its faces; else the list's own (ADR 0008).
     private cardName(name: string): string {
         const card = this.index?.find(name);
         if (!card) return name;

@@ -41,8 +41,7 @@ const decodeXml = (s: string) =>
         .replace(/&gt;/g, '>')
         .replace(/&amp;/g, '&');
 
-// Each card becomes a "4 Lightning Bolt" line for parseCardList: it dedupes (main + sideboard add up) and
-// applies the same cleanup as pasted lists.
+// Each card becomes a "4 Lightning Bolt" line for parseCardList (ADR 0012).
 const line = (name: string, quantity: string | undefined) =>
     quantity && /^\d+$/.test(quantity) ? `${quantity} ${name}` : name;
 
@@ -80,7 +79,7 @@ function fromCsv(text: string): CardEntry[] | null {
     return parseCardList(lines.join('\n')).cards;
 }
 
-// Minimal RFC 4180 row split: commas, "quoted, fields" and "" escapes. (Multi-line cells aren't a thing in deck exports.)
+// Minimal RFC 4180 row split: commas, "quoted, fields" and "" escapes; no multi-line cells (ADR 0012).
 function splitCsvRow(row: string): string[] {
     const cells: string[] = [];
     let cell = '';

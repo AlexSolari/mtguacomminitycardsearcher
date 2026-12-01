@@ -12,9 +12,8 @@ import {
 // A no-op until instrumentation.ts registers an SDK.
 export const tracer = trace.getTracer('searcher');
 
-// The context carried by the request's W3C `traceparent` header, which Railway's edge adds to a traced request.
-// A span started in it joins the edge's trace instead of starting its own. Bun.serve has no HTTP hooks for the SDK
-// to read the header, so server spans take it from here. No header gives the active context, i.e. a new trace.
+// The context in the request's `traceparent` header, so a server span joins Railway's edge trace; Bun.serve has no
+// hooks for the SDK to read it (ADR 0005). No header gives the active context, i.e. a new trace.
 export function requestContext(req: Request): Context {
     const carrier: Record<string, string> = {};
     req.headers.forEach((value, key) => (carrier[key] = value));
@@ -27,8 +26,7 @@ export type SpanOutcome = {
     signal?: AbortSignal; // the caller's: once it aborts, a failure is the caller giving up, not ours
 };
 
-// Records how the span's work ended, then ends it. A caller giving up (closed tab, a new search) is routine, so
-// it's an `aborted` event rather than an error; otherwise every abandoned search would count towards the error rate.
+// Records how the span's work ended, then ends it. A caller giving up is an `aborted` event, not an error (ADR 0005).
 export function endSpan(
     span: Span,
     { status, error, signal }: SpanOutcome = {}
@@ -72,8 +70,8 @@ export function withSpan<T>(
     });
 }
 
-// Running totals on the active span, e.g. a search's cache hits across all its shop lookups. An attribute can only
-// be set, not added to, so the counts are kept here, for as long as the span is.
+// Running totals on a span, e.g. a search's cache hits across all its shop lookups. An attribute can only be set,
+// not added to, so the counts are kept here (ADR 0005).
 const counts = new WeakMap<Span, Record<string, number>>();
 
 export function countOnActiveSpan(attribute: string): void {
