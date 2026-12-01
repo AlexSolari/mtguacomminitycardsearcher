@@ -1,8 +1,9 @@
 // Rebuilds src/server/scryfall/card-names.json, the card names the name resolver looks typed names up in before asking
 // Scryfall (src/server/scryfall/card-index.ts), from Scryfall's oracle-cards bulk file (one entry per card).
-//   bun scripts/update-card-names.ts                  downloads the latest (one API request, then a ~160 MB file
-//                                                     from data.scryfall.io, which isn't rate-limited)
-//   bun scripts/update-card-names.ts <file.json[l]>   reads a downloaded copy (JSON array or one card per line)
+//   bun scripts/update-card-names.ts                  downloads the latest (one API request, then a ~25 MB gzipped
+//                                                     file from data.scryfall.io, which isn't rate-limited)
+//   bun scripts/update-card-names.ts <file.json[l]>   reads a downloaded copy (JSON array or one card per line,
+//                                                     gzipped or not)
 // Run it after each set release: until then, the new set's names fall back to Scryfall's API.
 import type { CardNameEntry } from '@/server/scryfall/card-index';
 import { SCRYFALL_HEADERS as HEADERS } from '@/server/scryfall/scryfall-client';
@@ -30,19 +31,33 @@ async function download(): Promise<{ text: string; source: string }> {
         headers: HEADERS
     });
     if (!res.ok) throw new Error(`Scryfall bulk-data: HTTP ${res.status}`);
-    const { download_uri, updated_at } = (await res.json()) as {
-        download_uri: string;
-        updated_at: string;
-    };
-    console.log(`downloading ${download_uri}`);
-    const file = await fetch(download_uri, { headers: HEADERS });
+    // Scryfall once gave a JSON array (`download_uri`); now it gives gzipped JSONL (`jsonl_download_uri`) only.
+    const { download_uri, jsonl_download_uri, updated_at } =
+        (await res.json()) as {
+            download_uri?: string;
+            jsonl_download_uri?: string;
+            updated_at: string;
+        };
+    const uri = download_uri ?? jsonl_download_uri;
+    if (!uri) throw new Error('Scryfall bulk-data: no download link');
+    console.log(`downloading ${uri}`);
+    const file = await fetch(uri, { headers: HEADERS });
     if (!file.ok) throw new Error(`Scryfall bulk file: HTTP ${file.status}`);
-    return { text: await file.text(), source: `oracle-cards ${updated_at}` };
+    return {
+        text: textOf(new Uint8Array(await file.arrayBuffer())),
+        source: `oracle-cards ${updated_at}`
+    };
 }
 
 async function read(path: string): Promise<{ text: string; source: string }> {
     const name = path.split(/[\\/]/).pop()!;
-    return { text: await Bun.file(path).text(), source: name };
+    return { text: textOf(await Bun.file(path).bytes()), source: name };
+}
+
+// A gzipped file (it starts with gzip's magic bytes, 1f 8b) is unpacked; any other is read as UTF-8.
+function textOf(bytes: Uint8Array<ArrayBuffer>) {
+    const gzipped = bytes[0] === 0x1f && bytes[1] === 0x8b;
+    return new TextDecoder().decode(gzipped ? Bun.gunzipSync(bytes) : bytes);
 }
 
 const arg = process.argv[2];
