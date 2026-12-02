@@ -3,6 +3,8 @@ import type { CardEntry } from '@/lib/decklist';
 import { tooManySearches } from '@/shared/i18n';
 import { isComplete } from '@/lib/results';
 import type { SearchResult, SearchUpdate } from '@/shared/search-result';
+import type { SearchRequest } from '@/shared/search-request';
+import { searchRequests } from '@/lib/search-requests';
 
 // One entry per searched card, in list order. The whole list goes in one request (or a few, for a long list), and
 // the server streams each card's result each time one of its shops finishes, so sections fill in as their shops
@@ -13,15 +15,6 @@ export type SearchEntry = {
     count: number; // copies wanted, from the list's quantity
     result: SearchResult | null;
 };
-
-// Cards per request: the server's MAX_CARDS_PER_REQUEST. The server paces each shop itself (see ShopLimits in
-// search-route.ts), so a list is sent whole: batched shops (MTGin, Nerdik, Mana Vault, CartOn, Magic Swamp) then look it all up
-// at once.
-const CARDS_PER_REQUEST = 100;
-
-// The first few cards go in a request of their own, sent before the rest, so they reach the name lookup and the
-// batched shops first and the top of the list fills in sooner.
-const FIRST_REQUEST_CARDS = 2;
 
 // Cards in one search: the server's MAX_CARDS_PER_REQUEST, copied by hand. It also bounds what a shared link
 // starts on opening (ADR 0004).
@@ -50,10 +43,11 @@ async function readUpdates(
 // Each card's last call has its complete result; a failure becomes a card-level error on every card not yet
 // complete, so every card always ends complete.
 async function searchCards(
-    cards: string[],
+    request: SearchRequest,
     signal: AbortSignal,
     onResult: (i: number, result: SearchResult) => void
 ) {
+    const { cards } = request;
     const last: (SearchResult | null)[] = cards.map(() => null);
     const fail = (message: string) =>
         cards.forEach((card, i) => {
@@ -70,7 +64,7 @@ async function searchCards(
         const res = await fetch('/api/search', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ cards }),
+            body: JSON.stringify(request),
             signal
         });
         // over the server's per-visitor limit (SEARCH_BUCKETS in search-route.ts)
@@ -114,23 +108,13 @@ export function useCardSearch() {
                 result: null
             }))
         );
-        // the first FIRST_REQUEST_CARDS cards, then the rest CARDS_PER_REQUEST at a time
-        const ranges: [number, number][] = [];
-        for (let start = 0; start < cards.length;) {
-            const end = Math.min(
-                cards.length,
-                start + (start === 0 ? FIRST_REQUEST_CARDS : CARDS_PER_REQUEST)
-            );
-            ranges.push([start, end]);
-            start = end;
-        }
+        const requests = searchRequests(cards.map((c) => c.name));
         // sent in list order, one right after another: the first request's names reach the name lookup's queue first
         const send = (k: number) => {
-            const range = ranges[k];
-            if (!range) return;
-            const [start, end] = range;
-            const names = cards.slice(start, end).map((c) => c.name);
-            searchCards(names, controller.signal, (i, result) => {
+            const next = requests[k];
+            if (!next) return;
+            const { start, request } = next;
+            searchCards(request, controller.signal, (i, result) => {
                 if (controller.signal.aborted) return;
                 setEntries(
                     (prev) =>

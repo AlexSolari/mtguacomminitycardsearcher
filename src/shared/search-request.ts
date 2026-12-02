@@ -1,0 +1,11 @@
+// The body of POST /api/search.
+export type SearchRequest = {
+    cards: string[];
+    // a search's first request: batched shops send its cards without waiting for their batch window
+    urgent?: boolean;
+};
+
+// A search's first cards go in a request of their own, sent before the rest, marked `urgent` (unless the list is
+// small, see src/lib/search-requests.ts). The server makes at most this many of a request's cards urgent, so a
+// client can't mark a whole list so.
+export const FIRST_REQUEST_CARDS = 2;

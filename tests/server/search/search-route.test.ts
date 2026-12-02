@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { SpanKind, SpanStatusCode } from '@opentelemetry/api';
 import type { SearchResult, SearchUpdate } from '@/shared/search-result';
 import type { ShopId } from '@/shared/shops';
+import { FIRST_REQUEST_CARDS } from '@/shared/search-request';
 import { CachedCardSearcher } from '@/server/search/cached-card-searcher';
 import type { CardSearcher } from '@/server/search/card-searcher';
 import { CardSearchService } from '@/server/search/card-search-service';
@@ -840,22 +841,44 @@ describe('searchHandler first cards', () => {
         };
     }
 
-    test('a request of 2 cards or fewer is a search’s first cards: they are urgent', async () => {
-        const cardSearch = urgencySearch();
-        const handle = searchHandler(cardSearch, limits());
-        await (await handle(post({ cards: ['Sol Ring', 'Daze'] }), 'a')).text();
-        expect(cardSearch.urgent).toEqual({ 'Sol Ring': true, Daze: true });
-    });
-
-    test('a longer request is not', async () => {
+    test('a request marked urgent is a search’s first cards: they are urgent', async () => {
         const cardSearch = urgencySearch();
         const handle = searchHandler(cardSearch, limits());
         await (
-            await handle(post({ cards: ['Sol Ring', 'Daze', 'Opt'] }), 'a')
+            await handle(
+                post({ cards: ['Sol Ring', 'Daze'], urgent: true }),
+                'a'
+            )
+        ).text();
+        expect(cardSearch.urgent).toEqual({ 'Sol Ring': true, Daze: true });
+    });
+
+    test('a short request without the mark is not', async () => {
+        const cardSearch = urgencySearch();
+        const handle = searchHandler(cardSearch, limits());
+        await (await handle(post({ cards: ['Sol Ring'] }), 'a')).text();
+        await (
+            await handle(post({ cards: ['Daze'], urgent: 'yes' }), 'a')
+        ).text();
+        expect(cardSearch.urgent).toEqual({ 'Sol Ring': false, Daze: false });
+    });
+
+    // a client can't mark a whole list urgent; skipped names don't take an urgent place
+    test(`only the first ${FIRST_REQUEST_CARDS} searched cards of a marked request are urgent`, async () => {
+        const cardSearch = urgencySearch();
+        const handle = searchHandler(cardSearch, limits());
+        await (
+            await handle(
+                post({
+                    cards: ['!!!', 'Sol Ring', 'Daze', 'Opt'],
+                    urgent: true
+                }),
+                'a'
+            )
         ).text();
         expect(cardSearch.urgent).toEqual({
-            'Sol Ring': false,
-            Daze: false,
+            'Sol Ring': true,
+            Daze: true,
             Opt: false
         });
     });

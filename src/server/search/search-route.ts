@@ -1,5 +1,6 @@
 import { SpanKind, SpanStatusCode, type Span } from '@opentelemetry/api';
 import { normalize } from '@/shared/matching';
+import { FIRST_REQUEST_CARDS } from '@/shared/search-request';
 import { readText } from '@/server/http/read-body';
 import type { SearchResult, SearchUpdate } from '@/shared/search-result';
 import type { ShopLimit } from '@/server/search/card-search-service';
@@ -56,10 +57,6 @@ type CardSearch = {
     ): Promise<SearchResult>;
 };
 
-// A request this short is a search's first cards (the frontend sends them ahead of the rest): batched shops send
-// them at once rather than waiting for their batch window.
-const URGENT_MAX = 2;
-
 // How many cards one client may have at one shop at once, across all its requests; the rest wait their turn.
 // A card's shops don't wait on each other: a client's list goes through each shop at that shop's own pace, so a slow
 // shop (Kartoteka) doesn't hold back the others. The shop queues are shared by every user,
@@ -80,8 +77,9 @@ export const MAX_PENDING_CARDS = 3 * MAX_CARDS_PER_REQUEST;
 
 export type ClientLimits = { rate: RateLimiter; maxPendingCards: number };
 
-// POST /api/search {cards: string[]} → NDJSON, one SearchUpdate per line. Each card gets a line every time one of
-// its shops finishes, so a slow shop (Kartoteka) doesn't hold back the others; the card's last line has no `pending`.
+// POST /api/search {cards: string[], urgent?: true} (SearchRequest) → NDJSON, one SearchUpdate per line. Each card
+// gets a line every time one of its shops finishes, so a slow shop (Kartoteka) doesn't hold back the others; the
+// card's last line has no `pending`.
 // Lines come in whatever order the shops finish, so each carries the card's index in `cards`.
 // Each card fans out to every shop, through `limits` (see ShopLimits). `req.signal` aborts when the client
 // disconnects (closed tab, a new search), which cancels the searches and ends the stream.
@@ -122,7 +120,8 @@ export function searchHandler(
         const searchCard = async (
             card: string,
             resolved: Promise<ResolvedName>,
-            onUpdate: (partial: SearchResult) => void
+            onUpdate: (partial: SearchResult) => void,
+            urgent: boolean
         ): Promise<SearchResult> => {
             const { name, fullName, foundBy } = await resolved;
             const withTyped = (result: SearchResult) =>
@@ -161,7 +160,7 @@ export function searchHandler(
                 { status: 413 }
             );
         }
-        let body: { cards?: unknown[] } | null = null;
+        let body: { cards?: unknown[]; urgent?: unknown } | null = null;
         try {
             body = JSON.parse(text);
         } catch {
@@ -174,7 +173,8 @@ export function searchHandler(
         const skipped = sent.filter((c) => !isSearchableName(c.card));
         const searched = sent.filter((c) => isSearchableName(c.card));
         const cards = searched.map((c) => c.card);
-        const urgent = cards.length <= URGENT_MAX;
+        // only a request marked urgent, and only its first few cards (see FIRST_REQUEST_CARDS)
+        const urgentCards = body?.urgent === true ? FIRST_REQUEST_CARDS : 0;
         logger.info('search', {
             cards: cards.slice(0, LOGGED_NAMES),
             count: cards.length
@@ -259,7 +259,8 @@ export function searchHandler(
                         const result = await searchCard(
                             card,
                             resolved[i]!,
-                            (partial) => send({ index, result: partial })
+                            (partial) => send({ index, result: partial }),
+                            i < urgentCards
                         );
                         send({ index, result });
                     } catch (err) {

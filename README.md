@@ -96,7 +96,7 @@ Tracing is optional: `bun start` sends spans over OTLP when `OTEL_EXPORTER_OTLP_
 
 ```
 browser ──POST /api/search {cards:[…]}──▶ Bun server
-                                               │  the first 2 cards in a request of their own, then the rest (100 per request)
+                                               │  the first 2 cards in a request of their own, marked urgent, then the rest (100 per request); up to 4 cards: one request
                                                │  names resolved from a local copy of Scryfall's card names; the rest by its API (the first 2 one by one, the rest in bulk)
                                                ▼
                                      CardSearchService

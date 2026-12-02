@@ -65,6 +65,7 @@ TypeScript isn't a dependency: don't use `bunx tsc`, which fetches an unrelated 
 - **`src/shared/` is imported by both the server and the browser**, so it must not import anything server-only (nor browser-only):
     - `shops.ts`: the shop registry (`ShopId`, `SHOP_INFO`, `SHOP_IDS`, `manualSearchUrl`)
     - `search-result.ts`: the API types (`CardResult`, `SearchResult`, `SearchError`), types only
+    - `search-request.ts`: the search request's body (`SearchRequest`) and `FIRST_REQUEST_CARDS`
     - `account.ts`: the account and lists API types (`AuthState`, `MyList`, `ModeratedList`, error codes), types only
     - `matching.ts`: name matching (`normalize`, `isExactMatch`, `isArtSeries`)
     - `i18n.ts`: Ukrainian plural forms (the browser's counts, and the moderators' Telegram notifications)
@@ -172,7 +173,7 @@ Traders sign in with Telegram, add their MTGGoldfish, ManaBox or Moxfield lists 
     - The index is the resolver's fourth argument; tests about the API leave it out.
     - `ScryfallNameResolver` keeps a client per endpoint, each spacing requests 500 ms apart. Don't lower it: a 429 limits access for 30 s, and ignoring 429s can get the app banned.
     - After a 429 every lookup stops for 60 s (`RATE_LIMIT_PAUSE_MS`) and names are searched as typed.
-    - A search's first 2 cards come in a request of their own (`FIRST_REQUEST_CARDS` in `use-card-search.ts`): they are looked up by fuzzy name while the rest go in one collection request, and they are `urgent`, so batched shops send them without waiting for the batch window.
+    - A search's first 2 cards come in a request of their own, marked `urgent: true` (`FIRST_REQUEST_CARDS` in `src/shared/search-request.ts`): they are looked up by fuzzy name while the rest go in one collection request, and batched shops send them without waiting for the batch window. The server makes at most `FIRST_REQUEST_CARDS` of a marked request's cards urgent. A list of up to `SMALL_LIST_CARDS` (4, in `src/lib/search-requests.ts`) goes in one request, not urgent: it's all on screen at once.
     - Tests must give the resolver fakes for both clients (its first and third arguments), or it calls the real API.
     - The collection client is created in `src/index.ts` (`scryfallClient()`, `src/server/scryfall/scryfall-client.ts`) and shared with the traders' list prices (`ListPrices`), which pause between their own requests so lookups don't queue behind them. Don't give either its own client: two queues would double the rate.
     - `/cards/collection` finds a double-faced or split card by one face's name, never by the whole "A // B" (`{"name":"Fire // Ice"}` comes back in `not_found`). Ask by the front face.
