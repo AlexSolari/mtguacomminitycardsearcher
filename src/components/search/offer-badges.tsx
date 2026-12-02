@@ -47,8 +47,9 @@ export function SellerBadge({
     );
 }
 
+// --foil-colors in index.css, shared with the foil tiles' tint
 const FOIL_BADGE =
-    'bg-[linear-gradient(110deg,#f0abfc,#93c5fd_35%,#86efac_60%,#fde68a)] text-slate-900';
+    'bg-[linear-gradient(110deg,var(--foil-colors))] text-slate-900';
 
 // An offer's foil, language and condition, the same in the table, the tiles and the order plan. Flat in a row of
 // text; `overlay` on a card's image (the tiles), where they keep their shadow and the language reads white on black

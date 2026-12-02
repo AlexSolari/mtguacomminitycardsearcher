@@ -82,21 +82,20 @@
     color-scheme: dark;
 }
 
-/* Foil tiles: a rainbow tint over the card image whose gradient keeps turning. Same colours as
-   FOIL_BADGE; sits on the image in both themes, so the colours are fixed. The gradient angle turns
+/* The foil rainbow's stops, for the foil tiles' tint and the FOIL badge (FOIL_BADGE). The same in both themes:
+   the tint sits on the card image, and the badge keeps its dark text. */
+:root {
+    --foil-colors: #f0abfc, #93c5fd 35%, #86efac 60%, #fde68a;
+}
+
+/* Foil tiles: a rainbow tint over the card image whose gradient keeps turning. The gradient angle turns
    rather than the layer itself: rotating an oversized layer leaked past the card's rounded clip in Chrome. */
 @layer components {
     .foil-shimmer {
         position: absolute;
         inset: 0;
         pointer-events: none;
-        background: linear-gradient(
-            var(--foil-angle),
-            #f0abfc,
-            #93c5fd 35%,
-            #86efac 60%,
-            #fde68a
-        );
+        background: linear-gradient(var(--foil-angle), var(--foil-colors));
         mix-blend-mode: soft-light;
         animation: foil-tint 12s linear infinite;
     }

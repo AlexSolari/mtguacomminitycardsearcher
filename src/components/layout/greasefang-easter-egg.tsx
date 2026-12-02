@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type AnimationEvent } from 'react';
 import '@/components/layout/greasefang-easter-egg.css';
 
 // Easter egg behind the header logo: Greasefang, Okiba Boss crews Parhelion II, which makes two Angels
@@ -11,7 +11,8 @@ const IMAGES = {
     angel: 'https://cards.scryfall.io/normal/front/b/b/bb2b69c0-ba32-4db1-bf02-230b6d4802aa.jpg'
 };
 
-const DURATION_MS = 6300; // last step (Greasefang fading out) ends at 6.1s
+// The show ends when its animations do (see GreasefangEasterEgg); this only catches one that never reports it.
+const FALLBACK_MS = 15_000;
 const LOAD_TIMEOUT_MS = 3000; // play anyway if Scryfall is slow
 
 // Started once (first hover or click) and reused; failed images just show as blanks in the animation.
@@ -34,6 +35,13 @@ const waitForImages = () =>
 export function useGreasefangEasterEgg() {
     const [playing, setPlaying] = useState(false);
     const busy = useRef(false);
+    const fallback = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+    const done = () => {
+        clearTimeout(fallback.current);
+        setPlaying(false);
+        busy.current = false;
+    };
 
     const play = async () => {
         if (busy.current) return;
@@ -42,19 +50,25 @@ export function useGreasefangEasterEgg() {
         busy.current = true;
         await waitForImages();
         setPlaying(true);
-        setTimeout(() => {
-            setPlaying(false);
-            busy.current = false;
-        }, DURATION_MS);
+        fallback.current = setTimeout(done, FALLBACK_MS);
     };
 
-    const show = playing ? <GreasefangEasterEgg /> : null;
+    const show = playing ? <GreasefangEasterEgg onDone={done} /> : null;
     return { play, preload: loadImages, show };
 }
 
-function GreasefangEasterEgg() {
+// Calls `onDone` once every animation in it has finished, so the timeline lives only in the CSS.
+function GreasefangEasterEgg({ onDone }: { onDone: () => void }) {
+    const onAnimationEnd = (e: AnimationEvent<HTMLDivElement>) => {
+        const animations = e.currentTarget.getAnimations({ subtree: true });
+        if (animations.every((a) => a.playState === 'finished')) onDone();
+    };
     return (
-        <div className='egg-stage' aria-hidden='true'>
+        <div
+            className='egg-stage'
+            aria-hidden='true'
+            onAnimationEnd={onAnimationEnd}
+        >
             <div className='egg-greasefang'>
                 <img className='egg-card' src={IMAGES.greasefang} alt='' />
             </div>

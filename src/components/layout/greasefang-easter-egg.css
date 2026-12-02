@@ -7,7 +7,7 @@
  *   3.7s  …all three hold…
  *   4.4s  Parhelion and the Angels fly off the top of the screen together
  *   5.4s  Greasefang fades out
- * If you stretch it, keep DURATION_MS in greasefang-easter-egg.tsx past the end.
+ * The show ends once every animation here has finished, so the steps can be retimed freely.
  */
 
 .egg-stage {
