@@ -182,7 +182,7 @@ Traders sign in with Telegram, add their MTGGoldfish, ManaBox or Moxfield lists 
 - **Two Bun versions:** `bun-plugin-tailwind` pulls a project-local Bun into `node_modules` (1.4.4 today), and `bun run <script>` (`bun dev`, `bun start`, `bun run test:coverage`) uses it.
   A bare `bun …` uses the global install, which may be older. Behaviour and coverage numbers can differ between them; when in doubt, go through a script.
 - **`Bun.serve`'s `idleTimeout` (in `src/index.ts`) must outlast the slowest shop.** The default 10 s dropped streams while Kartoteka was still searching.
-- **The result cache is 10 minutes.** When testing parser changes against a running server, restart it, or you'll see cached results.
+- **The result cache is 30 minutes.** When testing parser changes against a running server, restart it, or you'll see cached results.
 - **`bun --hot` (`bun dev`) re-runs `src/index.ts` on every change but keeps the old run's timers**, and the server has no `import.meta.hot` to dispose them. Schedule recurring work with in-process `Bun.cron`, which Bun stops before each reload (as the list refresher does); anything on `setInterval` must stop its predecessor itself.
 - **`bun dev` reads the approved lists in your local database for real**, each night (and at start, if it starts at night). Seed a scratch `DB_PATH` for experiments rather than approving many lists locally.
 - **On Windows, a backgrounded `bun dev` can report exiting while its `bun --hot` child keeps the port.** After a smoke test, stop whatever listens on the port and check it's free.

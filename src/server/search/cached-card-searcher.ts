@@ -25,7 +25,7 @@ export class CachedCardSearcher implements CardSearcher {
 
     constructor(
         private readonly inner: CardSearcher,
-        private readonly ttlMs = 10 * 60_000
+        private readonly ttlMs = 30 * 60_000
     ) {
         this.shop = inner.shop;
         this.batched = inner.batched;
