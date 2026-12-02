@@ -218,26 +218,9 @@ export function searchHandler(
         pending.set(client, busy);
 
         const encoder = new TextEncoder();
-        const stream = new ReadableStream<Uint8Array>({
-            async start(controller) {
-                try {
-                    await streamResults(controller);
-                } finally {
-                    release(client, cards.length);
-                }
-            }
-        });
-        return new Response(stream, {
-            headers: {
-                'Content-Type': 'application/x-ndjson; charset=utf-8',
-                'Cache-Control': 'no-store'
-            }
-        });
-
-        // a function declaration, so it's hoisted: `start` runs while the stream is being constructed
-        async function streamResults(
+        const streamResults = async (
             controller: ReadableStreamDefaultController<Uint8Array>
-        ) {
+        ) => {
             const send = (update: SearchUpdate) => {
                 if (req.signal.aborted) return;
                 try {
@@ -293,7 +276,23 @@ export function searchHandler(
             } catch {
                 // already cancelled by the client
             }
-        }
+        };
+
+        const stream = new ReadableStream<Uint8Array>({
+            async start(controller) {
+                try {
+                    await streamResults(controller);
+                } finally {
+                    release(client, cards.length);
+                }
+            }
+        });
+        return new Response(stream, {
+            headers: {
+                'Content-Type': 'application/x-ndjson; charset=utf-8',
+                'Cache-Control': 'no-store'
+            }
+        });
     };
 
     // The span ends when the stream does (see `start` above), not when the Response is returned (ADR 0005).
