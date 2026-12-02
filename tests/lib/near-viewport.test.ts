@@ -1,5 +1,9 @@
-import { afterAll, describe, expect, mock, test } from 'bun:test';
-import { NEAR_VIEWPORT_MARGIN, watchNearViewport } from '@/lib/near-viewport';
+import { afterAll, beforeEach, describe, expect, mock, test } from 'bun:test';
+import {
+    NEAR_VIEWPORT_MARGIN,
+    resetNearViewport,
+    watchNearViewport
+} from '@/lib/near-viewport';
 
 // Stands in for the browser's IntersectionObserver; `fire` reports elements as near the viewport.
 class FakeObserver {
@@ -17,6 +21,9 @@ class FakeObserver {
     unobserve(el: Element) {
         this.observed.delete(el);
     }
+    disconnect() {
+        this.observed.clear();
+    }
     fire(el: Element, isIntersecting = true) {
         this.callback([
             { target: el, isIntersecting } as IntersectionObserverEntry
@@ -28,10 +35,18 @@ const el = () => ({}) as Element;
 const original = globalThis.IntersectionObserver;
 afterAll(() => {
     globalThis.IntersectionObserver = original;
+    resetNearViewport();
+});
+
+// each test starts with the fake in place and no observer yet, whatever ran before it
+beforeEach(() => {
+    resetNearViewport();
+    FakeObserver.instances = [];
+    globalThis.IntersectionObserver =
+        FakeObserver as unknown as typeof IntersectionObserver;
 });
 
 describe('watchNearViewport', () => {
-    // runs first: the module creates its observer on the first watch that has one available
     test('runs the callback at once without IntersectionObserver', () => {
         // @ts-expect-error simulating a browser that lacks it
         delete globalThis.IntersectionObserver;
@@ -42,8 +57,6 @@ describe('watchNearViewport', () => {
     });
 
     test('calls back once the element nears the viewport, then stops watching it', () => {
-        globalThis.IntersectionObserver =
-            FakeObserver as unknown as typeof IntersectionObserver;
         const a = el();
         const onNear = mock();
         watchNearViewport(a, onNear);
@@ -82,6 +95,17 @@ describe('watchNearViewport', () => {
         const [observer] = FakeObserver.instances;
         expect(observer!.observed.has(a)).toBe(false);
         observer!.fire(a);
+        expect(onNear).not.toHaveBeenCalled();
+    });
+
+    test('a reset forgets every watch and the observer', () => {
+        const onNear = mock();
+        watchNearViewport(el(), onNear);
+        const [first] = FakeObserver.instances;
+        resetNearViewport();
+        expect(first!.observed.size).toBe(0);
+        watchNearViewport(el(), mock());
+        expect(FakeObserver.instances).toHaveLength(2);
         expect(onNear).not.toHaveBeenCalled();
     });
 });

@@ -103,6 +103,13 @@ export class AdminNotifier {
 
     // Per trader in their cooldown (see COOLDOWN_MS): the lists held for its end, or null while there are none.
     private readonly cooling = new Map<number, Held | null>();
+    // The sends cooldowns' ends started and that haven't finished, for idle().
+    private readonly sending = new Set<Promise<void>>();
+
+    // Resolves once every message a cooldown's end started has been sent or has failed.
+    async idle(): Promise<void> {
+        while (this.sending.size > 0) await Promise.all(this.sending);
+    }
 
     // Tells every moderator, at once or when the trader's cooldown ends. Never throws: a trader's submission doesn't
     // depend on it.
@@ -118,7 +125,11 @@ export class AdminNotifier {
             return;
         }
         this.cooling.set(user.id, null);
-        this.defer(() => void this.cooled(user.id), COOLDOWN_MS);
+        this.defer(() => {
+            const sending = this.cooled(user.id);
+            this.sending.add(sending);
+            void sending.finally(() => this.sending.delete(sending));
+        }, COOLDOWN_MS);
         await this.send(user, lists, pending, more);
     }
 

@@ -27,6 +27,14 @@ function unwatch(el: Element) {
     observer?.unobserve(el);
 }
 
+// Stops every watch and drops the shared observer; the next watch creates one again. For tests, so each starts
+// with none whatever ran before it.
+export function resetNearViewport() {
+    observer?.disconnect();
+    observer = null;
+    callbacks.clear();
+}
+
 // Returns a function that stops watching. Without IntersectionObserver, `onNear` runs at once.
 export function watchNearViewport(el: Element, onNear: Callback) {
     if (typeof IntersectionObserver === 'undefined') {

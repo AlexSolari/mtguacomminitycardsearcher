@@ -65,12 +65,12 @@ const LATE = Date.UTC(2025, 5, 1, 20, 30);
 // the cooldowns' ends, run by hand
 let deferred: { run: () => void; ms: number }[] = [];
 beforeEach(() => (deferred = []));
-const runDeferred = async () => {
+const runDeferred = async (n: AdminNotifier) => {
     const due = deferred;
     deferred = [];
     for (const d of due) d.run();
-    // the message the cooldown's end sends goes through the client's queue
-    await Bun.sleep(50);
+    // the message the cooldown's end sends goes through the client's queue; wait until it's out
+    await n.idle();
 };
 
 const notifier = (config: Partial<AdminNotifierConfig> = {}, now = NOON) =>
@@ -223,7 +223,7 @@ describe('AdminNotifier', () => {
         expect(sent).toHaveLength(2);
 
         sent.length = 0;
-        await runDeferred();
+        await runDeferred(n);
         // one message for trader 7, with both held lists and the latest queue size; trader 8 had nothing held
         expect(sent.map((s) => s.body.text)).toEqual([
             submittedMessage(renamed, [lists[1]!, third], 3)
@@ -231,7 +231,7 @@ describe('AdminNotifier', () => {
         // which starts another cooldown; it ends with nothing held, so nothing more is sent
         expect(deferred).toHaveLength(1);
         sent.length = 0;
-        await runDeferred();
+        await runDeferred(n);
         expect(sent).toEqual([]);
         expect(deferred).toEqual([]);
         // and the next submission goes at once again
@@ -249,7 +249,7 @@ describe('AdminNotifier', () => {
         await n.listsSubmitted(user, many, 31);
         await n.listsSubmitted(user, many, 61);
         sent.length = 0;
-        await runDeferred();
+        await runDeferred(n);
         const text = sent[0]!.body.text as string;
         expect(text).toStartWith('📋 <b>Нові списки на перевірку: 60</b>');
         expect(text.match(/^• ManaBox/gm)).toHaveLength(MAX_ROWS);
