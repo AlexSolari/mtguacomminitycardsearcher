@@ -1,5 +1,5 @@
 import { normalize } from '@/shared/matching';
-import { rejectsInput } from '@/server/outbound/batcher';
+import { sendSplittingOnRejection } from '@/server/outbound/split-on-rejection';
 import type { CardIndex } from '@/server/scryfall/card-index';
 import { ShopUnavailableError } from '@/server/outbound/circuit-breaker';
 import { logger } from '@/server/observability/logger';
@@ -181,12 +181,22 @@ export class ScryfallNameResolver implements NameResolver {
         signal?: AbortSignal
     ): Promise<Map<string, ScryfallCard>> {
         const found = new Map<string, ScryfallCard>();
+        // A request Scryfall rejects for its input is split until only the bad name's fails, up to SPLIT_REQUESTS extra
+        // requests a chunk: a bad name costs ~2·log₂(75) requests rather than 75 single lookups (ADR 0002). Names
+        // whose request still failed are looked up one by one.
         for (let i = 0; i < cards.length; i += MAX_COLLECTION)
-            await this.lookupChunk(
+            await sendSplittingOnRejection(
                 cards.slice(i, i + MAX_COLLECTION),
-                found,
-                { left: SPLIT_REQUESTS },
-                signal
+                (chunk) => this.lookupChunk(chunk, found, signal),
+                (chunk, err) => {
+                    if (signal?.aborted) throw err;
+                    if (err instanceof LookupsPaused) return;
+                    logger.warn(
+                        'bulk name lookup failed, looking names up one by one',
+                        { count: chunk.length, error: err }
+                    );
+                },
+                { signal, splits: { left: SPLIT_REQUESTS } }
             );
         const missed = cards.filter((c) => !found.has(normalize(c))).length;
         if (missed > 0)
@@ -197,14 +207,10 @@ export class ScryfallNameResolver implements NameResolver {
         return found;
     }
 
-    // One request's worth of names, into `found`. A whole request fails when Scryfall rejects its input (see
-    // rejectsInput), so it's split in half and each half retried, as Batcher does: a bad name costs ~2·log₂(75)
-    // requests rather than 75 single lookups. `splits` caps that, in case every name is rejected. A timeout or a 5xx is
-    // retried once (ADR 0002).
+    // One request's worth of names, into `found`; a failure throws. A timeout or a 5xx is retried once (ADR 0002).
     private async lookupChunk(
         chunk: string[],
         found: Map<string, ScryfallCard>,
-        splits: { left: number },
         signal?: AbortSignal,
         retried = false
     ): Promise<void> {
@@ -226,35 +232,9 @@ export class ScryfallNameResolver implements NameResolver {
                 this.collectionClient
             ));
         } catch (err) {
-            if (signal?.aborted) throw err;
-            if (err instanceof LookupsPaused) return;
-            if (rejectsInput(err) && chunk.length > 1 && splits.left >= 2) {
-                splits.left -= 2;
-                const half = Math.ceil(chunk.length / 2);
-                await this.lookupChunk(
-                    chunk.slice(0, half),
-                    found,
-                    splits,
-                    signal
-                );
-                await this.lookupChunk(
-                    chunk.slice(half),
-                    found,
-                    splits,
-                    signal
-                );
-                return;
-            }
-            if (!retried && isTransient(err))
-                return this.lookupChunk(chunk, found, splits, signal, true);
-            logger.warn(
-                'bulk name lookup failed, looking names up one by one',
-                {
-                    count: chunk.length,
-                    error: err
-                }
-            );
-            return;
+            if (!retried && !signal?.aborted && isTransient(err))
+                return this.lookupChunk(chunk, found, signal, true);
+            throw err;
         }
         for (const card of data ?? [])
             for (const name of [

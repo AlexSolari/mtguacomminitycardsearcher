@@ -172,6 +172,7 @@ src/
       shop-client.ts        rate-limited fetch with timeout, one per shop
       circuit-breaker.ts    stops calling a shop that keeps failing, for 60 s
       batcher.ts            many cards per request for the batched APIs (MTGin, Nerdik, Mana Vault, Magic Swamp, CartOn)
+      split-on-rejection.ts a request rejected for its input, split until only the bad item's fails
       window-budget.ts      Mana Vault's 60-requests-a-minute budget
     http/                   requests we receive: client ids, per-client limits, body reading, JSON answers
     observability/          structured logs, spans, Sentry, unique visitor counts

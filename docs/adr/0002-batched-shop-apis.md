@@ -16,8 +16,8 @@ Where: `Batcher.take`.
 ### 2. A batch whose input the API rejects is split in half and each half retried
 
 One junk name can make the whole request a 400. Splitting isolates it: only the bad item's own request fails, for about 2·log₂(n) extra requests per bad item. Only 400, 413 and 422 split (`rejectsInput`). A 401 or 403 (a bad key or a block) fails every request, so splitting would only spend the budget; a 429 or a timeout isn't the input's fault either. Those fail the whole batch, and each card shows the shop as failed.
-`ScryfallNameResolver.lookupChunk` (`src/server/scryfall/name-resolver.ts`) splits rejected `/cards/collection` requests the same way, with its own code, capped at `SPLIT_REQUESTS` (16) requests per 75-name chunk: one bad name takes about 14 (2·⌈log₂ 75⌉). Past the cap, the chunk's remaining names are looked up one by one. Issue #22 tracks reusing Batcher's split there.
-Where: `Batcher.sendEntries`, `rejectsInput`.
+`ScryfallNameResolver.lookupExact` (`src/server/scryfall/name-resolver.ts`) splits rejected `/cards/collection` requests through the same helper, capped at `SPLIT_REQUESTS` (16) extra requests per 75-name chunk: one bad name takes about 14 (2·⌈log₂ 75⌉). Past the cap, the chunk's remaining names are looked up one by one.
+Where: `sendSplittingOnRejection` and `rejectsInput` (`src/server/outbound/split-on-rejection.ts`), used by `Batcher.sendEntries` and `ScryfallNameResolver.lookupExact`.
 
 ### 3. Answers are paired with names by the name each echoes, not by position
 

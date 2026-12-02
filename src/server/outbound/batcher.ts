@@ -1,7 +1,8 @@
 import { normalize } from '@/shared/matching';
 import type { ShopId } from '@/shared/shops';
 import { logger } from '@/server/observability/logger';
-import { HttpError, ShopRequestError } from '@/server/outbound/shop-client';
+import { ShopRequestError } from '@/server/outbound/shop-client';
+import { sendSplittingOnRejection } from '@/server/outbound/split-on-rejection';
 
 // How long the first item waits for others to join its request by default. A search's cards reach the batchers
 // as their names resolve, the bulk of a list within a few milliseconds of each other. A search's first cards
@@ -128,33 +129,28 @@ export class Batcher<T, R> {
         }
     }
 
-    // A batch the API rejects for its input (see rejectsInput) is split in half and each half retried, so only the
-    // bad item fails; any other error fails the whole batch (ADR 0002).
-    private async sendEntries(entries: Entry<T, R>[], signal: AbortSignal) {
-        try {
-            const results = await this.sendBatch(
-                entries.map((e) => e.item),
-                signal
-            );
-            entries.forEach((e, i) => {
-                const result = results[i]!;
-                if (result instanceof Error) e.reject(result);
-                else e.resolve(result);
-            });
-        } catch (err) {
-            if (entries.length > 1 && rejectsInput(err) && !signal.aborted) {
-                const half = Math.ceil(entries.length / 2);
-                await this.sendEntries(entries.slice(0, half), signal);
-                await this.sendEntries(entries.slice(half), signal);
-            } else for (const e of entries) e.reject(err);
-        }
+    // A batch the API rejects for its input is split until only the bad item fails; any other error fails the whole
+    // batch (see sendSplittingOnRejection, ADR 0002).
+    private sendEntries(entries: Entry<T, R>[], signal: AbortSignal) {
+        return sendSplittingOnRejection(
+            entries,
+            async (part) => {
+                const results = await this.sendBatch(
+                    part.map((e) => e.item),
+                    signal
+                );
+                part.forEach((e, i) => {
+                    const result = results[i]!;
+                    if (result instanceof Error) e.reject(result);
+                    else e.resolve(result);
+                });
+            },
+            (part, err) => {
+                for (const e of part) e.reject(err);
+            },
+            { signal }
+        );
     }
-}
-
-// 400, 413, 422. Not 401/403: a bad key or a block fails every request, so splitting would only spend the budget
-// (ADR 0002).
-export function rejectsInput(err: unknown) {
-    return err instanceof HttpError && [400, 413, 422].includes(err.status);
 }
 
 // Each name gets the answer echoing it (`echoOf`), in its own place or anywhere in the batch, never one by position
