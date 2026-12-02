@@ -2501,3 +2501,22 @@ exports[`moxfield deck: title, edit date and one row per printing, the maybeboar
   "title": "Commander Tier List - [cEDH]",
 }
 `;
+
+exports[`moxfield deck with an etched card: read as etched, at its etched price 1`] = `
+{
+  "cards": [
+    {
+      "collectorNumber": "538",
+      "finish": "etched",
+      "image": "https://cards.scryfall.io/normal/front/8/4/845bf543-0367-4d2c-81ba-e424bfbfb7de.jpg",
+      "name": "Thrasios, Triton Hero",
+      "quantity": 1,
+      "scryfallId": "845bf543-0367-4d2c-81ba-e424bfbfb7de",
+      "set": "cmr",
+      "usd": 19.07,
+    },
+  ],
+  "editedAt": 1796201706897,
+  "title": "test",
+}
+`;

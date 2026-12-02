@@ -19,7 +19,7 @@ import {
 //       &quot;images&quot;:[1,[[0,{&quot;imageUrlNormal&quot;:[0,&quot;https://cards.scryfall.io/normal/front/d/6/d6c48f07-….jpg?1783915073&quot;]}]]]
 //     }], …]]}]}" …>
 //
-// `variant` is the finish ("Normal", "Foil"), and `pricing` is for that finish: a foil row has the foil price.
+// `variant` is the finish ("Normal", "Foil", "Etched"), and `pricing` is for that finish: a foil row has the foil price.
 // The image's path holds the printing's Scryfall id. A page without the island or its deck (a redesign) is null.
 const ISLAND = /<astro-island\b[^>]*>/g;
 const SCRYFALL_ID =
@@ -55,7 +55,7 @@ export function manaboxProps(html: string): any {
     return null;
 }
 
-// "Normal" and "Foil" are what shared decks show; "Etched" is a guess at how ManaBox names the third finish
+// "Normal", "Foil" or "Etched": the variant enum in manabox.app's deck bundle (checked 2026-12-02)
 const finish = (variant: unknown): Finish =>
     typeof variant !== 'string'
         ? 'nonfoil'

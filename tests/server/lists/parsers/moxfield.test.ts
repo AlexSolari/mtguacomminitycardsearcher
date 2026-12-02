@@ -57,6 +57,21 @@ describe('moxfield', () => {
         expect(list).toMatchSnapshot();
     });
 
+    // the API's name for the third finish, from a real deck rather than our guess
+    test('deck with an etched card: read as etched, at its etched price', async () => {
+        const list = parseMoxfield(await html('moxfield-etched.json'));
+        expect(list!.cards).toEqual([
+            expect.objectContaining({
+                name: 'Thrasios, Triton Hero',
+                finish: 'etched',
+                set: 'cmr',
+                collectorNumber: '538',
+                usd: 19.07
+            })
+        ]);
+        expect(list).toMatchSnapshot();
+    });
+
     test("reads a row: finish, printing, image from the Scryfall id, the finish's price to the cent", () => {
         expect(
             parseMoxfield(

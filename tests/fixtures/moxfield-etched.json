@@ -1,0 +1,68 @@
+{
+  "name": "test",
+  "lastUpdatedAtUtc": "2026-12-02T08:55:06.897Z",
+  "boards": {
+    "mainboard": {
+      "count": 1,
+      "cards": {
+        "Erzxb": {
+          "quantity": 1,
+          "finish": "etched",
+          "card": {
+            "name": "Thrasios, Triton Hero",
+            "set": "cmr",
+            "cn": "538",
+            "scryfall_id": "845bf543-0367-4d2c-81ba-e424bfbfb7de",
+            "prices": {
+              "usd_etched": 19.07
+            }
+          }
+        }
+      }
+    },
+    "sideboard": {
+      "count": 0,
+      "cards": {}
+    },
+    "maybeboard": {
+      "count": 0,
+      "cards": {}
+    },
+    "commanders": {
+      "count": 0,
+      "cards": {}
+    },
+    "companions": {
+      "count": 0,
+      "cards": {}
+    },
+    "signatureSpells": {
+      "count": 0,
+      "cards": {}
+    },
+    "attractions": {
+      "count": 0,
+      "cards": {}
+    },
+    "stickers": {
+      "count": 0,
+      "cards": {}
+    },
+    "contraptions": {
+      "count": 0,
+      "cards": {}
+    },
+    "planes": {
+      "count": 0,
+      "cards": {}
+    },
+    "schemes": {
+      "count": 0,
+      "cards": {}
+    },
+    "tokens": {
+      "count": 0,
+      "cards": {}
+    }
+  }
+}

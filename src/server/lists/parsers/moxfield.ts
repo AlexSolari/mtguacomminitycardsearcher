@@ -23,7 +23,7 @@ import {
 //                          {"quantity":1,"finish":"foil","card":{…vow 354…}}]}, …}},
 //      "sideboard":{"count":0,"cards":{}}, "maybeboard":{…}, "tokens":{…}, …}}
 //
-// `finish` is "nonFoil" or "foil" ("etched" is a guess at the third), and `prices` are Scryfall's, per finish.
+// `finish` is "nonFoil", "foil" or "etched", and `prices` are Scryfall's, per finish.
 // The maybeboard holds cards the owner is only considering, and tokens aren't cards anyone sells, so both are
 // left out. A body that isn't a deck (a redesign, or not JSON at all) is null.
 const SKIPPED_BOARDS = new Set(['maybeboard', 'tokens']);

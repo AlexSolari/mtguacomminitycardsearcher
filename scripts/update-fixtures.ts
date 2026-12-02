@@ -389,18 +389,12 @@ await save(
         .replace(/>/g, '&gt;')}" ssr client="load"></astro-island>\n`
 );
 
-// A public Moxfield deck, from the API the app reads (with the same stopgap User-Agent, see list-link.ts). Only the
+// Public Moxfield decks, from the API the app reads (with the same stopgap User-Agent, see list-link.ts). Only the
 // deck's name, edit date and boards are kept, and of each row the fields parseMoxfield reads: no owner, authors,
 // description or anything else from the rest of the answer.
 const MOXFIELD_CARD_FIELDS = ['name', 'set', 'cn', 'scryfall_id'];
 const moxfieldSource = LIST_SOURCES.moxfield;
 const moxfield = new ShopClient(moxfieldSource.base);
-const moxDeck = await moxfield.fetchJson<any>(
-    moxfield.url(moxfieldSource.page('oEWXWHM5eEGMmopExLWRCA').path),
-    { headers: moxfieldSource.headers }
-);
-if (!moxDeck?.boards?.mainboard?.cards)
-    throw new Error('Moxfield: no mainboard in the deck');
 const moxRow = (r: any): any => ({
     ...pick(r, ['quantity', 'finish']),
     card: {
@@ -410,24 +404,38 @@ const moxRow = (r: any): any => ({
     // a card in several printings: their rows
     ...(r.printingData?.length && { printingData: r.printingData.map(moxRow) })
 });
-await save(
-    'moxfield-deck.json',
-    json({
-        name: moxDeck.name,
-        lastUpdatedAtUtc: moxDeck.lastUpdatedAtUtc,
-        boards: Object.fromEntries(
-            Object.entries(moxDeck.boards).map(([key, b]: [string, any]) => [
-                key,
-                {
-                    count: b.count,
-                    cards: Object.fromEntries(
-                        Object.entries(b.cards ?? {}).map(([id, r]) => [
-                            id,
-                            moxRow(r)
-                        ])
-                    )
-                }
-            ])
-        )
-    })
-);
+async function saveMoxfieldDeck(id: string, file: string) {
+    const moxDeck = await moxfield.fetchJson<any>(
+        moxfield.url(moxfieldSource.page(id).path),
+        { headers: moxfieldSource.headers }
+    );
+    if (!moxDeck?.boards?.mainboard?.cards)
+        throw new Error(`Moxfield: no mainboard in deck ${id}`);
+    await save(
+        file,
+        json({
+            name: moxDeck.name,
+            lastUpdatedAtUtc: moxDeck.lastUpdatedAtUtc,
+            boards: Object.fromEntries(
+                Object.entries(moxDeck.boards).map(
+                    ([key, b]: [string, any]) => [
+                        key,
+                        {
+                            count: b.count,
+                            cards: Object.fromEntries(
+                                Object.entries(b.cards ?? {}).map(([id, r]) => [
+                                    id,
+                                    moxRow(r)
+                                ])
+                            )
+                        }
+                    ]
+                )
+            )
+        })
+    );
+}
+// a sell list with foil and non-foil rows, printings and a maybeboard
+await saveMoxfieldDeck('oEWXWHM5eEGMmopExLWRCA', 'moxfield-deck.json');
+// a deck with an etched card, for the third finish's name ("etched")
+await saveMoxfieldDeck('SI2OQ-VZh02f_VtxkgC5Ug', 'moxfield-etched.json');
