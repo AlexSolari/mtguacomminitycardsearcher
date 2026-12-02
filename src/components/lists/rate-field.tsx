@@ -2,7 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Check, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { MAX_RATE, MIN_RATE, parseRate } from '@/lib/usd-rate';
+import { parseRate } from '@/lib/usd-rate';
+import { MAX_USD_RATE, MIN_USD_RATE } from '@/shared/account';
 import { cn } from '@/lib/utils';
 
 const show = (rate: number | null) =>
@@ -79,7 +80,7 @@ export function RateField({
             )}
             {invalid && (
                 <span className='text-xs text-destructive'>
-                    Число від {MIN_RATE} до {MAX_RATE}
+                    Число від {MIN_USD_RATE} до {MAX_USD_RATE}
                 </span>
             )}
         </form>

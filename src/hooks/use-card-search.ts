@@ -3,7 +3,10 @@ import type { CardEntry } from '@/lib/decklist';
 import { tooManySearches } from '@/shared/i18n';
 import { isComplete } from '@/lib/results';
 import type { SearchResult, SearchUpdate } from '@/shared/search-result';
-import type { SearchRequest } from '@/shared/search-request';
+import {
+    MAX_CARDS_PER_REQUEST,
+    type SearchRequest
+} from '@/shared/search-request';
 import { searchRequests } from '@/lib/search-requests';
 
 // One entry per searched card, in list order. The whole list goes in one request (or a few, for a long list), and
@@ -16,9 +19,8 @@ export type SearchEntry = {
     result: SearchResult | null;
 };
 
-// Cards in one search: the server's MAX_CARDS_PER_REQUEST, copied by hand. It also bounds what a shared link
-// starts on opening (ADR 0004).
-export const MAX_SEARCH_CARDS = 100;
+// Cards in one search: one request's worth. It also bounds what a shared link starts on opening (ADR 0004).
+export const MAX_SEARCH_CARDS = MAX_CARDS_PER_REQUEST;
 
 // Reads the NDJSON lines of /api/search as they arrive, passing each update on. Resolves once the stream ends.
 async function readUpdates(

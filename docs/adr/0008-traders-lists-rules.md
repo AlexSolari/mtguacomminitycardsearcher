@@ -24,7 +24,7 @@ A trader's whole collection can run to thousands of rows. Each 75 rows without a
 
 ### 4. Exchange rates are bounded to 1–1000 UAH per USD
 
-A trader's rate is stored to the kopiyka, or `null` for none. The bounds are deliberately wide: the hryvnia has been between 8 and 45 to the dollar since 2014, so they only catch gross typos such as an extra digit (4300). Where: `MIN_USD_RATE`, `MAX_USD_RATE` and `usdRate()` in `src/server/lists/lists-route.ts`. The browser checks the same bounds (`src/lib/usd-rate.ts`); issue #11 tracks sharing them through `src/shared/`.
+A trader's rate is stored to the kopiyka, or `null` for none. The bounds are deliberately wide: the hryvnia has been between 8 and 45 to the dollar since 2014, so they only catch gross typos such as an extra digit (4300). Where: `MIN_USD_RATE` and `MAX_USD_RATE` in `src/shared/account.ts`, checked by `usdRate()` in `src/server/lists/lists-route.ts` and, before sending, by `parseRate()` in `src/lib/usd-rate.ts`.
 
 ### 5. A malformed row is skipped, not the whole list
 

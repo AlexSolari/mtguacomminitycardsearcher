@@ -2,14 +2,16 @@ import { describe, expect, test } from 'bun:test';
 import { SpanKind, SpanStatusCode } from '@opentelemetry/api';
 import type { SearchResult, SearchUpdate } from '@/shared/search-result';
 import type { ShopId } from '@/shared/shops';
-import { FIRST_REQUEST_CARDS } from '@/shared/search-request';
+import {
+    FIRST_REQUEST_CARDS,
+    MAX_CARDS_PER_REQUEST
+} from '@/shared/search-request';
 import { CachedCardSearcher } from '@/server/search/cached-card-searcher';
 import type { CardSearcher } from '@/server/search/card-searcher';
 import { CardSearchService } from '@/server/search/card-search-service';
 import { InFlightLimiter } from '@/server/http/in-flight-limiter';
 import { RateLimiter } from '@/server/http/rate-limiter';
 import {
-    MAX_CARDS_PER_REQUEST,
     MAX_NAME_LENGTH,
     MAX_SEARCH_BYTES,
     searchHandler

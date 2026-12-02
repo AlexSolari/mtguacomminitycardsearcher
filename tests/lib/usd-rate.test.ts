@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
-import { MAX_RATE, MIN_RATE, parseRate } from '@/lib/usd-rate';
-import { MAX_USD_RATE, MIN_USD_RATE } from '@/server/lists/lists-route';
+import { parseRate } from '@/lib/usd-rate';
 
 test('parseRate reads a rate with a comma or a point, to the kopiyka', () => {
     expect(parseRate('42')).toBe(42);
@@ -24,8 +23,4 @@ test('parseRate: empty clears the rate; anything else is no rate', () => {
         '42 ₴'
     ])
         expect(parseRate(bad)).toBeUndefined();
-});
-
-test("the browser's bounds are the server's", () => {
-    expect([MIN_RATE, MAX_RATE]).toEqual([MIN_USD_RATE, MAX_USD_RATE]);
 });

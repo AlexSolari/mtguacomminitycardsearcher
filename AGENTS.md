@@ -62,11 +62,11 @@ TypeScript isn't a dependency: don't use `bunx tsc`, which fetches an unrelated 
 
 ## Architecture rules
 
-- **`src/shared/` is imported by both the server and the browser**, so it must not import anything server-only (nor browser-only):
+- **`src/shared/` is imported by both the server and the browser**, so it must not import anything server-only (nor browser-only). A limit or value both sides need is defined there once, never copied by hand into the other side:
     - `shops.ts`: the shop registry (`ShopId`, `SHOP_INFO`, `SHOP_IDS`, `manualSearchUrl`)
     - `search-result.ts`: the API types (`CardResult`, `SearchResult`, `SearchError`), types only
-    - `search-request.ts`: the search request's body (`SearchRequest`) and `FIRST_REQUEST_CARDS`
-    - `account.ts`: the account and lists API types (`AuthState`, `MyList`, `ModeratedList`, error codes), types only
+    - `search-request.ts`: the search request's body (`SearchRequest`), `FIRST_REQUEST_CARDS` and `MAX_CARDS_PER_REQUEST`
+    - `account.ts`: the account and lists API types (`AuthState`, `MyList`, `ModeratedList`, error codes) and the limits both sides check (`MIN_USD_RATE`, `MAX_USD_RATE`, `MAX_SEARCH_RESULTS`)
     - `matching.ts`: name matching (`normalize`, `isExactMatch`, `isArtSeries`)
     - `i18n.ts`: Ukrainian plural forms (the browser's counts, and the moderators' Telegram notifications)
 - **Parsers** are pure: string/JSON in, `CardResult[]` out, no fetching.

@@ -1,4 +1,5 @@
-// What the account routes answer: types only. Shared between server and frontend — keep free of server-only imports.
+// What the account routes answer, and the limits both sides check. Shared between server and frontend — keep free of
+// server-only imports.
 
 export type CurrentUser = {
     username: string; // Telegram username, without the @
@@ -51,8 +52,18 @@ export type ListRefreshError =
 // `usdRate`: the owner's default exchange rate, UAH per USD; null shows their prices in USD.
 export type MyLists = { lists: MyList[]; max: number; usdRate: number | null };
 
-// Why POST /api/lists/rate or PATCH /api/lists/:id refused a rate: not a number between 1 and 1000 (or null).
+// A seller's exchange rate, UAH per USD: the bounds catch gross typos (ADR 0008). The server refuses a rate outside
+// them; /lists checks it before sending.
+export const MIN_USD_RATE = 1;
+export const MAX_USD_RATE = 1000;
+
+// Why POST /api/lists/rate or PATCH /api/lists/:id refused a rate: not a number from MIN_USD_RATE to MAX_USD_RATE
+// (or null).
 export type RateError = 'invalid-rate';
+
+// A moderator's search (GET /api/admin/lists?q=, /api/admin/sellers): at most this many lists or sellers. A search
+// that fills it may have more.
+export const MAX_SEARCH_RESULTS = 50;
 
 // POST /api/lists {text}: every list linked in the text (one link, or a trader's Telegram post with several),
 // added at once. `added` newest first, as in MyLists; `skipped`, the links it didn't add, in the message's order.

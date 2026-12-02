@@ -1,6 +1,9 @@
 import { SpanKind, SpanStatusCode, type Span } from '@opentelemetry/api';
 import { normalize } from '@/shared/matching';
-import { FIRST_REQUEST_CARDS } from '@/shared/search-request';
+import {
+    FIRST_REQUEST_CARDS,
+    MAX_CARDS_PER_REQUEST
+} from '@/shared/search-request';
 import { readText } from '@/server/http/read-body';
 import type { SearchResult, SearchUpdate } from '@/shared/search-result';
 import type { ShopLimit } from '@/server/search/card-search-service';
@@ -22,9 +25,6 @@ import {
     tracer
 } from '@/server/observability/tracing';
 import { VisitorIds } from '@/server/observability/visitor-id';
-
-// The frontend sends its whole list at once, in requests of up to this many cards.
-export const MAX_CARDS_PER_REQUEST = 100;
 
 const LOGGED_NAMES = 5;
 

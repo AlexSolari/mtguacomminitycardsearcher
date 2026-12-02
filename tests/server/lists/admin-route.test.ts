@@ -3,7 +3,8 @@ import type { ModeratedList, ModeratedSeller } from '@/shared/account';
 import { openDatabase } from '@/server/db/database';
 import { ListStore } from '@/server/lists/list-store';
 import { UserStore, type User } from '@/server/auth/user-store';
-import { adminHandlers, MAX_SEARCH_RESULTS } from '@/server/lists/admin-route';
+import { adminHandlers } from '@/server/lists/admin-route';
+import { MAX_SEARCH_RESULTS } from '@/shared/account';
 import { captureLogs } from '../capture-logs';
 import {
     BASE,

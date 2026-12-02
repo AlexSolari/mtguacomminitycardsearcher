@@ -22,10 +22,8 @@ import {
 import { NerdikCardSearcher } from '@/server/shops/nerdik/nerdik-card-searcher';
 import { PaytowinCardSearcher } from '@/server/shops/paytowin/paytowin-card-searcher';
 import { clickHandler } from '@/server/search/click-route';
-import {
-    MAX_CARDS_PER_REQUEST,
-    searchHandler
-} from '@/server/search/search-route';
+import { searchHandler } from '@/server/search/search-route';
+import { MAX_CARDS_PER_REQUEST } from '@/shared/search-request';
 import { clientId } from '@/server/http/client-id';
 import { VisitorIds } from '@/server/observability/visitor-id';
 import { adminIds, authHandlers } from '@/server/auth/auth-route';

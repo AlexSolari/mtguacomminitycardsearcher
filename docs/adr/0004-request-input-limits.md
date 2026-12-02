@@ -36,7 +36,7 @@ A request turned away for having too many cards pending (`MAX_PENDING_CARDS`) mu
 
 ### 6. The browser caps a search at the server's request size
 
-`MAX_SEARCH_CARDS` (100) matches `MAX_CARDS_PER_REQUEST`. A shared link fills in the list and searches it on opening, so without a cap whoever writes the link decides how much work the opener's browser starts against the shops; the cap also covers lists typed or pasted in. The form says how many cards one search holds. Where: `src/hooks/use-card-search.ts` (`MAX_SEARCH_CARDS`), `src/components/search/card-list-form.tsx`.
+`MAX_SEARCH_CARDS` is `MAX_CARDS_PER_REQUEST` (100, in `src/shared/search-request.ts`, which the server and the browser both import). A shared link fills in the list and searches it on opening, so without a cap whoever writes the link decides how much work the opener's browser starts against the shops; the cap also covers lists typed or pasted in. The form says how many cards one search holds. Where: `src/hooks/use-card-search.ts` (`MAX_SEARCH_CARDS`), `src/components/search/card-list-form.tsx`.
 
 ### 7. Unknown API paths answer a JSON 404
 
@@ -44,7 +44,7 @@ A request turned away for having too many cards pending (`MAX_PENDING_CARDS`) mu
 
 ## Consequences
 
-- `MAX_SEARCH_CARDS` and `CARDS_PER_REQUEST` in `use-card-search.ts` are copies of `MAX_CARDS_PER_REQUEST`, kept by hand (the browser can't import the server's module). Change all three together.
+- The browser's search size and request size both follow `MAX_CARDS_PER_REQUEST` in `src/shared/search-request.ts`, so changing it changes all three.
 - `MAX_NAME_LENGTH` must stay above the longest real card name; recheck it when a set adds a longer one.
 - `MAX_CARDS_PER_REQUEST × MAX_NAME_LENGTH` (about 15 KB) is also what bounds the search span's `search.cards` attribute (ADR 0005).
 - The search route caps its body at `MAX_SEARCH_BYTES` (64 KB: 100 names of 150 characters at 4 UTF-8 bytes, plus JSON) and answers 413 past it. It reads through `readText`, not `readJson`, so a body sent without a JSON content type (`curl -d`) still works.

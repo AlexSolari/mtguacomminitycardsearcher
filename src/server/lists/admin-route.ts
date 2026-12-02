@@ -3,6 +3,7 @@ import type {
     ModeratedList,
     ModeratedSeller
 } from '@/shared/account';
+import { MAX_SEARCH_RESULTS } from '@/shared/account';
 import type { ListStore, ReviewedList } from '@/server/lists/list-store';
 import type { SellerRow, User, UserStore } from '@/server/auth/user-store';
 import { sessionGuard, type SessionAuth } from '@/server/auth/signed-in';
@@ -26,8 +27,8 @@ const MAX_BODY_BYTES = 2048;
 
 const STATUSES = new Set<ListStatus>(['pending', 'approved', 'rejected']);
 
-// A moderator's search: at most this many lists (newest first) or sellers (most recently signed in first).
-export const MAX_SEARCH_RESULTS = 50;
+// A moderator's search gives at most MAX_SEARCH_RESULTS lists (newest first) or sellers (most recently signed in
+// first).
 // Longer than any username, title or link; anything longer is cut.
 const MAX_QUERY = 200;
 

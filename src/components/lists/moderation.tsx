@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { RefreshCw, Search } from 'lucide-react';
-import type { ListStatus } from '@/shared/account';
+import { MAX_SEARCH_RESULTS, type ListStatus } from '@/shared/account';
 import {
     ModeratedListItem,
     type Act
@@ -19,8 +19,6 @@ import {
     searchLists
 } from '@/lib/account-api';
 
-// The server's MAX_SEARCH_RESULTS: a search that fills it may have more.
-const MAX_RESULTS = 50;
 const SEARCH_DELAY_MS = 250;
 
 // An expired session (401) reloads the page to sign in again; anything else is for the caller to show. Only a 401:
@@ -183,9 +181,9 @@ export function Moderation() {
                         </div>
                     )}
 
-                    {query && lists && lists.length >= MAX_RESULTS && (
+                    {query && lists && lists.length >= MAX_SEARCH_RESULTS && (
                         <p className='text-sm text-muted-foreground'>
-                            Показано перші {MAX_RESULTS}: уточніть запит.
+                            Показано перші {MAX_SEARCH_RESULTS}: уточніть запит.
                         </p>
                     )}
 
@@ -251,9 +249,9 @@ function Sellers({
         );
     return (
         <>
-            {sellers.length >= MAX_RESULTS && (
+            {sellers.length >= MAX_SEARCH_RESULTS && (
                 <p className='text-sm text-muted-foreground'>
-                    Показано перших {MAX_RESULTS}: уточніть запит.
+                    Показано перших {MAX_SEARCH_RESULTS}: уточніть запит.
                 </p>
             )}
             <ul className='grid gap-2'>
