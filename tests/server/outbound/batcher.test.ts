@@ -1,5 +1,3 @@
-// The batching itself is exercised through GinCardSearcher (tests/server/shops/gin/gin-card-searcher.test.ts): aborts,
-// failures and requests held in flight. These cover what's generic about it.
 import { describe, expect, test } from 'bun:test';
 import {
     Batcher,
@@ -10,6 +8,27 @@ import { HttpError, ShopRequestError } from '@/server/outbound/shop-client';
 import { captureLogs } from '../capture-logs';
 
 const logs = captureLogs();
+
+// A batcher whose batches answer only once released, or reject when their signal aborts. `batches` and `signals`
+// record what each batch was sent with.
+function heldBatcher() {
+    const held = Promise.withResolvers<void>();
+    const batches: string[][] = [];
+    const signals: AbortSignal[] = [];
+    const batcher = new Batcher<string, string>(async (items, signal) => {
+        batches.push(items);
+        signals.push(signal);
+        await new Promise<void>((resolve, reject) => {
+            held.promise.then(resolve);
+            signal.addEventListener('abort', () => reject(signal.reason));
+        });
+        return items;
+    }, 10);
+    return { batcher, batches, signals, release: () => held.resolve() };
+}
+
+// long enough for the batch window to pass and the batch to go out
+const waitForBatch = () => Bun.sleep(BATCH_WINDOW_MS + 20);
 
 describe('Batcher', () => {
     test('an Error in place of a result fails only its item', async () => {
@@ -69,6 +88,61 @@ describe('Batcher', () => {
         await Promise.all([6, 5, 3, 4, 12].map((i) => batcher.add(i)));
         // 12 is heavier than any batch may be, so it goes alone rather than never
         expect(batches).toEqual([[6, 3], [5, 4], [12]]);
+    });
+
+    test('items arriving while a batch is out wait, then go together in the next one', async () => {
+        const { batcher, batches, release } = heldBatcher();
+        const first = batcher.add('a');
+        await waitForBatch();
+        const later = [batcher.add('b'), batcher.add('c')];
+        await waitForBatch();
+        expect(batches).toEqual([['a']]);
+        release();
+        expect(await Promise.all([first, ...later])).toEqual(['a', 'b', 'c']);
+        expect(batches).toEqual([['a'], ['b', 'c']]);
+    });
+
+    test('an item whose caller already gave up rejects at once, sending nothing', async () => {
+        const { batcher, batches } = heldBatcher();
+        const caller = new AbortController();
+        caller.abort(new Error('gone'));
+        await expect(batcher.add('a', caller.signal)).rejects.toThrow('gone');
+        await waitForBatch();
+        expect(batches).toEqual([]);
+    });
+
+    test('an item given up on before its batch is sent leaves the batch', async () => {
+        const batches: string[][] = [];
+        const batcher = new Batcher<string, string>(async (items) => {
+            batches.push(items);
+            return items;
+        }, 10);
+        const caller = new AbortController();
+        const abandoned = batcher.add('a', caller.signal);
+        const kept = batcher.add('b');
+        caller.abort(new Error('gone'));
+        await expect(abandoned).rejects.toThrow('gone');
+        expect(await kept).toBe('b');
+        expect(batches).toEqual([['b']]);
+    });
+
+    test('a sent batch is aborted only once every caller in it gives up', async () => {
+        const { batcher, signals, release } = heldBatcher();
+        const a = new AbortController();
+        const b = new AbortController();
+        const first = batcher.add('a', a.signal);
+        const second = batcher.add('b', b.signal);
+        await waitForBatch();
+        const [signal] = signals;
+
+        a.abort(new Error('a gone'));
+        await expect(first).rejects.toThrow('a gone');
+        expect(signal!.aborted).toBe(false); // b still wants the answer
+
+        b.abort(new Error('b gone'));
+        await expect(second).rejects.toThrow('b gone');
+        expect(signal!.aborted).toBe(true);
+        release();
     });
 
     test("the batch is sent with its own signal, not a caller's", async () => {

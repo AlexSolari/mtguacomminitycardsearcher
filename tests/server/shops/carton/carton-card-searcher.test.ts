@@ -250,7 +250,9 @@ describe('CartonCardSearcher', () => {
         const { client } = fakeCarton(() => {
             throw new HttpError(401);
         });
-        // .catch rather than expect().rejects, which Bun 1.4.4 fails here once an earlier test has sent a batch
+        // .catch rather than expect().rejects: Bun's rejects (1.4.4 and 1.4.5) reports the error as thrown when it
+        // comes from an async function returned by another (fakeCarton's answer) on a timer (the batch window), once
+        // an earlier test has run that path. A Bun bug, not state shared between tests; repro in issue #19.
         const failure = await searcher(client)
             .search('Opt')
             .catch((err) => err);
