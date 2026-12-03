@@ -1,15 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { Loader2, Plus, Search } from 'lucide-react';
-import type {
-    CurrentUser,
-    MyList,
-    SkipReason,
-    SubmittedLists
-} from '@/shared/account';
+import type { MyList, SkipReason, SubmittedLists } from '@/shared/account';
 import { SOURCE_LABELS, SourceName } from '@/components/lists/list-parts';
 import { MyListItem } from '@/components/lists/my-list-item';
 import { RateField } from '@/components/lists/rate-field';
-import { AccountBar, DeleteAccount } from '@/components/lists/account';
+import { DeleteAccount } from '@/components/account';
 import { Loading, Notice } from '@/components/layout/page-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -32,7 +27,7 @@ function listMatcher(filter: string) {
 
 // The signed-in trader's page: adding lists, their exchange rate, and their lists. The lists and the requests that
 // change them are in useMyLists; this keeps what's on the page (the field, the last result, the search).
-export function TraderLists({ user }: { user: CurrentUser }) {
+export function TraderLists() {
     const { data, error, ...lists } = useMyLists();
     const [filter, setFilter] = useState('');
     const [text, setText] = useState('');
@@ -63,8 +58,6 @@ export function TraderLists({ user }: { user: CurrentUser }) {
     const shown = data?.lists.filter(listMatcher(filter)) ?? [];
     return (
         <>
-            <AccountBar user={user} />
-
             <section className='grid gap-3'>
                 <div className='grid gap-1 leading-relaxed text-muted-foreground'>
                     <p>

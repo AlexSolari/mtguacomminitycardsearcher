@@ -6,6 +6,7 @@ import {
     type Act
 } from '@/components/lists/moderated-list-item';
 import { SellerItem } from '@/components/lists/seller-item';
+import { ModeratedWatches } from '@/components/watches/moderated-watches';
 import { Loading, Notice, SERVER_ERROR } from '@/components/layout/page-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -29,15 +30,25 @@ function reloadIfSignedOut(err: unknown): boolean {
     return true;
 }
 
-type Tab = ListStatus | 'sellers';
+type Tab = ListStatus | 'sellers' | 'watches';
 const TABS: { tab: Tab; label: string }[] = [
     { tab: 'pending', label: 'На перевірці' },
     { tab: 'approved', label: 'Схвалені' },
     { tab: 'rejected', label: 'Відхилені' },
-    { tab: 'sellers', label: 'Продавці' }
+    { tab: 'sellers', label: 'Продавці' },
+    { tab: 'watches', label: 'Стеження' }
 ];
 
-// The moderators' page (/admin, see AdminPage): the lists by state or found by the search, and the sellers.
+// The tabs of lists; the others (sellers, watches) load and search their own
+const isListTab = (t: Tab): t is ListStatus =>
+    t !== 'sellers' && t !== 'watches';
+const SEARCH_PLACEHOLDERS: Partial<Record<Tab, [string, string]>> = {
+    sellers: ['Пошук продавця: @username або ім’я', 'Пошук продавців'],
+    watches: ['Пошук: @користувач, ім’я або карта', 'Пошук стежень']
+};
+
+// The moderators' page (/admin, see AdminPage): the lists by state or found by the search, the sellers, and who
+// watches which cards.
 export function Moderation() {
     const [tab, setTab] = useState<Tab>('pending');
     const [error, setError] = useState<string | null>(null);
@@ -58,11 +69,11 @@ export function Moderation() {
         return () => clearTimeout(timer);
     }, [text]);
 
-    // the sellers' tab loads its own (Sellers)
+    // the sellers' and watches' tabs load their own
     const lists = useLoader(
-        tab === 'sellers'
-            ? null
-            : () => (query ? searchLists(query) : fetchQueue(tab)),
+        isListTab(tab)
+            ? () => (query ? searchLists(query) : fetchQueue(tab))
+            : null,
         [tab, query, reloads],
         fail
     );
@@ -98,7 +109,11 @@ export function Moderation() {
         setQuery(`@${username}`);
     };
     // the list tabs aren't highlighted while the search shows lists from all of them
-    const current = (t: Tab) => tab === t && (t === 'sellers' || !query);
+    const current = (t: Tab) => tab === t && (!isListTab(t) || !query);
+    const [placeholder, searchLabel] = SEARCH_PLACEHOLDERS[tab] ?? [
+        'Пошук: @продавець, ім’я, назва або посилання на список',
+        'Пошук списків'
+    ];
     const approved = lists?.some((l) => l.status === 'approved') ?? false;
 
     return (
@@ -109,14 +124,8 @@ export function Moderation() {
                     type='search'
                     value={text}
                     onChange={(e) => setText(e.target.value)}
-                    placeholder={
-                        tab === 'sellers'
-                            ? 'Пошук продавця: @username або ім’я'
-                            : 'Пошук: @продавець, ім’я, назва або посилання на список'
-                    }
-                    aria-label={
-                        tab === 'sellers' ? 'Пошук продавців' : 'Пошук списків'
-                    }
+                    placeholder={placeholder}
+                    aria-label={searchLabel}
                     className='h-10 pl-9'
                 />
             </div>
@@ -143,7 +152,15 @@ export function Moderation() {
             {error && <Notice tone='error'>{error}</Notice>}
             {done && <Notice tone='ok'>{done}</Notice>}
 
-            {tab === 'sellers' ? (
+            {tab === 'watches' ? (
+                <ModeratedWatches
+                    query={query}
+                    reloads={reloads}
+                    busy={busy}
+                    act={act}
+                    onError={reloadIfSignedOut}
+                />
+            ) : tab === 'sellers' ? (
                 <Sellers
                     query={query}
                     busy={busy}

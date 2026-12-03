@@ -45,6 +45,10 @@ import { PriceCache } from '@/server/lists/price-cache';
 import { ListPrices } from '@/server/lists/list-prices';
 import { ListReader } from '@/server/lists/list-reader';
 import { ListRefresher } from '@/server/lists/list-refresher';
+import { WatchStore } from '@/server/watches/watch-store';
+import { watchesHandlers } from '@/server/watches/watches-route';
+import { WatchChecker } from '@/server/watches/watch-checker';
+import { WatchNotifier } from '@/server/watches/watch-notifier';
 
 // Cards one client may have at one shop at once (see ShopLimits). 6 is what one browser tab had in flight when it
 // sent a card per request, so no shop gets more of a client's requests at once than before.
@@ -59,6 +63,8 @@ const mwsingles = new MwsinglesInventory(inventoryPath(dbPath));
 await mwsingles.load();
 mwsingles.start();
 
+const mwsinglesSearcher = new MwsinglesCardSearcher(mwsingles);
+
 // Each shop searcher creates its own ShopClient, so each shop has its own rate limit and request queue. Magic World
 // and traders' lists are read from what's already here (the synced inventory, the database): no client, no cache.
 const cardSearch = new CardSearchService([
@@ -72,7 +78,7 @@ const cardSearch = new CardSearchService([
         new MagicswampCardSearcher(),
         new CitadelCardSearcher()
     ].map((searcher) => new CachedCardSearcher(searcher)),
-    new MwsinglesCardSearcher(mwsingles),
+    mwsinglesSearcher,
     new TraderListSearcher(listStore)
 ]);
 // Card names known without asking Scryfall (scripts/update-card-names.ts); the rest are looked up on its API.
@@ -86,6 +92,13 @@ logger.info('card name index loaded', {
 // both go through one client and its queue.
 const scryfallCollection = scryfallClient();
 
+// one resolver for searches and watches, so both share its cache and Scryfall's limits
+const names = new ScryfallNameResolver(
+    undefined,
+    undefined,
+    scryfallCollection,
+    cardNames.index
+);
 // one salt for both routes, so a visitor's searches and clicks share an id (ADR 0005)
 const visitors = new VisitorIds();
 const search = searchHandler(
@@ -95,12 +108,7 @@ const search = searchHandler(
         // a whole request's list, so it goes out in as few batches as it can
         batched: new InFlightLimiter(MAX_CARDS_PER_REQUEST)
     },
-    new ScryfallNameResolver(
-        undefined,
-        undefined,
-        scryfallCollection,
-        cardNames.index
-    ),
+    names,
     visitors
 );
 const click = clickHandler(visitors);
@@ -124,9 +132,11 @@ if (!notifierConfig)
     });
 const notifier = notifierConfig && new AdminNotifier(notifierConfig);
 // Reads approved lists at night (each at its slot), and at once when a moderator approves or refreshes one.
+// one reader for the nightly refresh and the watches' imports, so each source has one client and one rate limit
+const listReader = new ListReader();
 const refresher = new ListRefresher(
     listStore,
-    new ListReader(),
+    listReader,
     new ListPrices(scryfallCollection, new PriceCache(db)),
     cardNames.index
 );
@@ -138,6 +148,32 @@ const lists = listsHandlers(listStore, users, auth, {
 const admin = adminHandlers(listStore, users, auth, {
     onDue: (ids) => void refresher.run(ids)
 });
+const watchStore = new WatchStore(db);
+// Searches watched cards every few hours and tells their watchers in Telegram; without the bot, nobody could be told,
+// so watches are only stored.
+const botToken = process.env.TELEGRAM_BOT_TOKEN?.trim();
+const watchNotifier = botToken
+    ? new WatchNotifier(botToken, publicOrigin())
+    : null;
+if (watchNotifier) {
+    const checker = new WatchChecker(watchStore, cardSearch, (chatId, found) =>
+        watchNotifier.send(chatId, found)
+    );
+    checker.start();
+    // Magic World's stock is in memory: each new snapshot is checked for every watched card, without a request
+    mwsingles.onUpdate(() => void checker.checkShop(mwsinglesSearcher));
+} else
+    logger.info('card watch notifications are off', {
+        reason: 'TELEGRAM_BOT_TOKEN is not set'
+    });
+const watches = watchesHandlers(
+    watchStore,
+    auth,
+    names,
+    watchNotifier,
+    undefined,
+    listReader
+);
 
 const server = serve({
     // Bun drops a connection after 10 s without a byte (the default), and a search stays quiet while its slowest
@@ -175,7 +211,7 @@ const server = serve({
                 click(req, clientId(req, server.requestIP(req)?.address))
         },
 
-        '/api/auth/login': { GET: () => auth.login() },
+        '/api/auth/login': { GET: (req) => auth.login(req) },
         '/api/auth/callback': {
             GET: (req, server) =>
                 auth.callback(
@@ -206,6 +242,20 @@ const server = serve({
         '/api/admin/sellers': { GET: (req) => admin.sellers(req) },
         '/api/admin/users/:id': {
             POST: (req) => admin.ban(req, req.params.id)
+        },
+
+        '/api/watches': {
+            GET: (req) => watches.mine(req),
+            POST: (req) => watches.save(req)
+        },
+        '/api/watches/test': { POST: (req) => watches.test(req) },
+        '/api/watches/import': { POST: (req) => watches.importList(req) },
+        '/api/admin/watches': { GET: (req) => watches.everyone(req) },
+        '/api/admin/watches/:id': {
+            DELETE: (req) => watches.removeAny(req, req.params.id)
+        },
+        '/api/watches/:id': {
+            DELETE: (req) => watches.remove(req, req.params.id)
         }
     },
 

@@ -1,10 +1,6 @@
 import { Moderation } from '@/components/lists/moderation';
-import {
-    Loading,
-    Notice,
-    PageLayout,
-    SERVER_ERROR
-} from '@/components/layout/page-layout';
+import { AccountLayout } from '@/components/layout/account-layout';
+import { Loading, Notice, SERVER_ERROR } from '@/components/layout/page-layout';
 import { useAccount } from '@/hooks/use-account';
 
 // /admin: moderators (ADMIN_TELEGRAM_IDS) approve or reject submitted lists, and ban traders. Approving reads the
@@ -13,7 +9,7 @@ import { useAccount } from '@/hooks/use-account';
 export function AdminPage() {
     const auth = useAccount();
     return (
-        <PageLayout title='Модерація списків'>
+        <AccountLayout page='/admin' title='Модерація списків' auth={auth}>
             {auth === undefined ? (
                 <Loading />
             ) : auth === null ? (
@@ -30,6 +26,6 @@ export function AdminPage() {
                     )}
                 </Notice>
             )}
-        </PageLayout>
+        </AccountLayout>
     );
 }

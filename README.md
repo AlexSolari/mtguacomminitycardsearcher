@@ -49,6 +49,7 @@ A shop redesign can break its parser. If one shop stops returning results, that'
 - **Traders' lists**: people who sell cards in Telegram groups sign in with Telegram on `/lists` and add their MTGGoldfish, ManaBox or Moxfield lists: one link, or a whole Telegram post with several (every list linked in it is added).
   Once a moderator approves a list on `/admin`, its cards show under each card as "Гравці", with the seller's Telegram and Scryfall's USD price as a guide; they never count toward best price or the total.
   Lists are read again every night. A trader can delete a list, or their whole account, at any time.
+- **Card watches**: a card that's out of stock has a 🔔 that opens `/watches`, where a user signed in with Telegram lists the cards they're waiting for, with a price limit if they like. The site's bot writes to them in Telegram when one turns up: shops are checked every 4 hours, Magic World with each hourly snapshot. A watch lasts 60 days and can be renewed.
 
 ## Running locally
 
@@ -73,12 +74,13 @@ Signing in needs a Telegram bot with Login Widget set up in @BotFather, with `<s
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `TELEGRAM_CLIENT_ID`, `TELEGRAM_CLIENT_SECRET` | the bot's client ID and secret; without them sign-in is off and the rest of the site works       |
 | `ADMIN_TELEGRAM_IDS`                           | comma-separated numeric Telegram ids of the moderators                                           |
-| `TELEGRAM_BOT_TOKEN`                           | the bot's API token; the bot then messages each moderator when a trader submits lists            |
+| `TELEGRAM_BOT_TOKEN`                           | the bot's API token; the bot messages moderators about new lists, and users about watched cards  |
 | `PUBLIC_URL`                                   | the site's address for the redirect; defaults to Railway's domain, else `http://localhost:$PORT` |
 | `DB_PATH`                                      | the database file; Magic World's saved inventory goes in the same folder                         |
 
 Telegram may not accept a `localhost` redirect; a tunnel (VS Code's port forwarding, for one) gives an `https` address to use as `PUBLIC_URL`.
-For the messages, each moderator presses Start in the bot once: a bot can't write to someone who hasn't.
+For the messages, each moderator (and each user watching cards) presses Start in the bot once: a bot can't write to someone who hasn't.
+With the token set, `bun dev` checks the watches in the local database against the real shops every 10 minutes.
 `bun dev` reads approved lists in the local database from MTGGoldfish, ManaBox and Moxfield, so keep experiments to a few lists.
 
 ### Production
@@ -118,13 +120,14 @@ browser ──POST /api/search {cards:[…]}──▶ Bun server
 - **Streaming:** `/api/search` answers in NDJSON, a line per card each time one of its shops finishes, so a slow shop (Kartoteka) doesn't hold back the others; the card shows which shops are still searching.
 - **Filtering:** the server keeps only listings whose name contains the searched card. Shop search is fuzzy, so "Sol Ring" also matches "Soldier of the Grey Host".
 - **Grouping:** the browser groups the results.
+- **Card watches:** a job in the server searches up to 20 watched cards every 10 minutes, each at most every 4 hours and once for all its watchers, one card at a time at each scraped shop, through the same pipeline and cache as searches. Offers it hasn't seen for that watch go to its owner in one Telegram message.
 - **Traders' lists:** a job in the server reads each approved list right after approval and then every night, 02:00–07:00 Kyiv time, when traffic is lowest (one request every 5 s per source), prices rows from Scryfall in USD, and stores them in SQLite. Search reads them from there alongside the shops, uncached.
 
 ## Project layout
 
 ```
 src/
-  index.ts                  Bun server: /api/search, /api/click, sign-in and lists, serves the frontend
+  index.ts                  Bun server: /api/search, /api/click, sign-in, lists and watches, serves the frontend
   instrumentation.ts        OpenTelemetry / Sentry setup, preloaded by `bun start`
   index.html, frontend.tsx  the browser entry; frontend.tsx picks the page by path
   index.css                 the theme (light and dark tokens) and app-wide styles, over styles/globals.css (shadcn's base)
@@ -132,15 +135,18 @@ src/
     shops.ts                shop list
     search-result.ts        API result types
     account.ts              sign-in and lists API types
+    watches.ts              card watches API types and limits
     matching.ts             card name matching
     i18n.ts                 Ukrainian plural forms
-  pages/                    search-page.tsx, lists-page.tsx (traders' lists), admin-page.tsx (moderation)
+  pages/                    search-page.tsx, lists-page.tsx (traders' lists), admin-page.tsx (moderation),
+                            watches-page.tsx (card watches)
   components/               UI; ui/ holds the shadcn primitives
     search/                 the search page: card-section.tsx renders a card's results, search-summary.tsx the
                             totals, order-planner.tsx the cheapest order; offer-*.tsx the pieces of one offer
-    lists/                  the traders' and moderators' pages: their lists, account, moderation
+    lists/                  the traders' and moderators' pages: their lists, moderation
+    watches/                the card watches page: the bot, the form, the watched cards
     layout/                 header, footer, page frame, theme toggle
-    icons.tsx, shop-badge.tsx  used across pages
+    account.tsx, icons.tsx, shop-badge.tsx  used across pages
   hooks/                    search, deck import, drag-and-drop, filters, theme, account
   lib/                      browser logic
     decklist.ts, deckfile.ts  card list / deck file parsing, with counts
@@ -150,7 +156,7 @@ src/
     order-plan.ts           which shops to buy each card from
     search-url.ts           shareable search URLs
     report-click.ts         click reporting
-    account-api.ts          the account and lists API client
+    account-api.ts          the account, lists and watches API client
     usd-rate.ts, theme.ts, near-viewport.ts, utils.ts
   server/
     search/
@@ -181,6 +187,8 @@ src/
     lists/                  traders' lists: /api/lists (lists-route.ts) and /api/admin (admin-route.ts), links,
                             parsers (MTGGoldfish, ManaBox, Moxfield), storage (list-store.ts), nightly refresh,
                             Scryfall prices, search (trader-list-searcher.ts), moderators' notifications
+    watches/                card watches: /api/watches (watches-route.ts), storage (watch-store.ts), the checker
+                            (watch-checker.ts) and the bot's messages (watch-notifier.ts)
 ```
 
 ## Contributing

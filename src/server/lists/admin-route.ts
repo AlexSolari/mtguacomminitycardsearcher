@@ -36,7 +36,7 @@ const lower = (text: string) => text.toLocaleLowerCase('uk');
 
 // "@name" is the start of a seller's username (what "Показати списки" sends); anything else, a piece of their
 // username or Telegram name. Ignoring case, Cyrillic too, which SQLite's LIKE wouldn't.
-function sellerMatcher(query: string) {
+export function sellerMatcher(query: string) {
     if (query.startsWith('@')) {
         const start = lower(query.slice(1));
         return (s: { username: string }) => lower(s.username).startsWith(start);

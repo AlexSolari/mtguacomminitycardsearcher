@@ -105,6 +105,24 @@ export const MIGRATIONS = [
     `
     ALTER TABLE users ADD COLUMN usd_rate REAL CHECK (usd_rate IS NULL OR usd_rate > 0);
     ALTER TABLE lists ADD COLUMN usd_rate REAL CHECK (usd_rate IS NULL OR usd_rate > 0);
+    `,
+    // Card watches: a user is told in Telegram when a card turns up in stock (src/server/watches/).
+    `
+    CREATE TABLE watches (
+        id INTEGER PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        name TEXT NOT NULL,             -- what shops search for: Scryfall's name, the front face of a double-faced card
+        name_key TEXT NOT NULL,         -- normalize(name): one check serves every user watching the card
+        full_name TEXT NOT NULL,        -- Scryfall's name for the whole card, for APIs that match only that
+        max_price INTEGER CHECK (max_price IS NULL OR max_price > 0), -- UAH
+        created_at INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL,
+        checked_at INTEGER,
+        notified_at INTEGER,
+        seen TEXT NOT NULL DEFAULT '{}', -- JSON: the offers last found, key → UAH price, so each is announced once
+        UNIQUE (user_id, name_key)
+    ) STRICT;
+    CREATE INDEX watches_key ON watches (name_key);
     `
 ];
 

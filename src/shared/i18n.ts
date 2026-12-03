@@ -43,6 +43,17 @@ export const LISTS: PluralForms = {
     few: 'списки',
     many: 'списків'
 };
+export const USERS: PluralForms = {
+    one: 'користувач',
+    few: 'користувачі',
+    many: 'користувачів'
+};
+export const DAYS: PluralForms = { one: 'день', few: 'дні', many: 'днів' };
+export const HOURS: PluralForms = {
+    one: 'година',
+    few: 'години',
+    many: 'годин'
+};
 export const SHOPS: PluralForms = {
     one: 'магазин',
     few: 'магазини',

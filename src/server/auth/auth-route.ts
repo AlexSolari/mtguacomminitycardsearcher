@@ -1,4 +1,8 @@
-import type { AuthState, LoginFailure } from '@/shared/account';
+import {
+    MAX_NEXT_LENGTH,
+    type AuthState,
+    type LoginFailure
+} from '@/shared/account';
 import type { User, UserStore } from '@/server/auth/user-store';
 import { logger } from '@/server/observability/logger';
 import { RateLimiter, type Bucket } from '@/server/http/rate-limiter';
@@ -6,8 +10,9 @@ import type { TelegramLogin } from '@/server/auth/telegram-login';
 import { codeChallenge, randomToken, tokenHash } from '@/server/auth/tokens';
 
 // Sign-in with Telegram and the session it starts:
-//   GET  /api/auth/login     → Telegram's sign-in page
-//   GET  /api/auth/callback  ← Telegram sends the user back here; starts the session, then on to LISTS_PAGE
+//   GET  /api/auth/login[?next=/watches…]  → Telegram's sign-in page
+//   GET  /api/auth/callback  ← Telegram sends the user back here; starts the session, then on to `next` (see
+//                              returnPage), else LISTS_PAGE
 //   GET    /api/auth/me      → { user, loginEnabled }
 //   DELETE /api/auth/me      deletes the account, with its lists
 //   POST   /api/auth/logout
@@ -16,12 +21,27 @@ import { codeChallenge, randomToken, tokenHash } from '@/server/auth/tokens';
 
 export const SESSION_COOKIE = 'session';
 export const SESSION_MS = 30 * 24 * 60 * 60_000;
-// The sign-in in progress: its state and PKCE verifier, for the callback. Scoped to /api/auth and short-lived.
+// The sign-in in progress: its state and PKCE verifier, for the callback, and the page to return to when it isn't
+// LISTS_PAGE. Scoped to /api/auth and short-lived.
 export const LOGIN_COOKIE = 'tg_login';
 const LOGIN_MS = 10 * 60_000;
 
 // Where the user lands after signing in (the "Мої списки" page), with `?login=<reason>` when it failed.
 export const LISTS_PAGE = '/lists';
+// The pages a sign-in may return to instead (`next`): buyers sign in on /watches. Only these, so a link to our
+// sign-in can't send anyone on to another site.
+const RETURN_PAGES = new Set([LISTS_PAGE, '/watches']);
+const SITE = 'https://site.invalid'; // a base for parsing paths; never requested
+
+// `next` as one of RETURN_PAGES with its query, else null.
+export function returnPage(next: string | null): string | null {
+    if (!next || next.length > MAX_NEXT_LENGTH || !next.startsWith('/'))
+        return null;
+    const url = new URL(next, SITE);
+    return url.origin === SITE && RETURN_PAGES.has(url.pathname)
+        ? url.pathname + url.search
+        : null;
+}
 
 // Sign-ins one client may complete over time (see RateLimiter). Each callback costs a token exchange with Telegram,
 // through one shared client and its queue, and a request that gets that far is easy to forge (any cookie of the
@@ -76,8 +96,6 @@ export function authHandlers(
         const token = readCookie(req, SESSION_COOKIE);
         return token ? users.sessionUser(tokenHash(token), now()) : null;
     };
-    const failed = (reason: LoginFailure, ...cookies: string[]) =>
-        redirect(`${LISTS_PAGE}?login=${reason}`, ...cookies);
     const clearLogin = cookie(LOGIN_COOKIE, '', '/api/auth', 0);
 
     return {
@@ -85,7 +103,8 @@ export function authHandlers(
 
         isAdmin: (user: User) => admins.has(user.telegramId),
 
-        login(): Response {
+        // `req`'s `?next=` is the page to come back to (see returnPage), kept in the login cookie.
+        login(req?: Request): Response {
             if (!telegram)
                 return Response.json(
                     { error: 'Sign-in is not configured' },
@@ -93,14 +112,15 @@ export function authHandlers(
                 );
             const state = randomToken(16);
             const verifier = randomToken();
+            const next = returnPage(
+                req ? new URL(req.url).searchParams.get('next') : null
+            );
+            // base64url, like the tokens, so the cookie needs no escaping and splits on its dots
+            const parts = [state, verifier];
+            if (next) parts.push(Buffer.from(next).toString('base64url'));
             return redirect(
                 telegram.authorizeUrl(state, codeChallenge(verifier)),
-                cookie(
-                    LOGIN_COOKIE,
-                    `${state}.${verifier}`,
-                    '/api/auth',
-                    LOGIN_MS
-                )
+                cookie(LOGIN_COOKIE, parts.join('.'), '/api/auth', LOGIN_MS)
             );
         },
 
@@ -109,18 +129,28 @@ export function authHandlers(
         // so it's checked only when it does. `client` is the caller (clientKey), for SIGN_IN_BUCKETS.
         async callback(req: Request, client: string): Promise<Response> {
             const params = new URL(req.url).searchParams;
-            const [state, verifier] = (
+            const [state, verifier, next] = (
                 readCookie(req, LOGIN_COOKIE) ?? ''
             ).split('.');
+            const page =
+                returnPage(
+                    next ? Buffer.from(next, 'base64url').toString() : null
+                ) ?? LISTS_PAGE;
+            // back to the page the sign-in started on, with `?login=<reason>` in place of its query
+            const fail = (reason: LoginFailure) =>
+                redirect(
+                    `${new URL(page, SITE).pathname}?login=${reason}`,
+                    clearLogin
+                );
             const code = params.get('code');
-            if (!telegram || !code) return failed('cancelled', clearLogin);
+            if (!telegram || !code) return fail('cancelled');
             const returned = params.get('state');
             if (
                 !state ||
                 !verifier ||
                 (returned !== null && returned !== state)
             )
-                return failed('expired', clearLogin);
+                return fail('expired');
             // just before the request to Telegram: the checks above cost nothing
             const taken = signIns.take(client);
             if (!taken.ok) {
@@ -128,7 +158,7 @@ export function authHandlers(
                 logger.warn('sign-in refused', {
                     retryAfter: Math.ceil(taken.retryAfterMs / 1000)
                 });
-                return failed('busy', clearLogin);
+                return fail('busy');
             }
 
             let identity;
@@ -136,9 +166,9 @@ export function authHandlers(
                 identity = await telegram.identify(code, verifier, now());
             } catch (error) {
                 logger.warn('telegram sign-in failed', { error });
-                return failed('failed', clearLogin);
+                return fail('failed');
             }
-            if (!identity.username) return failed('no-username', clearLogin);
+            if (!identity.username) return fail('no-username');
 
             const user = users.login(
                 { ...identity, username: identity.username },
@@ -146,14 +176,14 @@ export function authHandlers(
             );
             if (user.banned) {
                 logger.info('banned user turned away', { user: user.id });
-                return failed('banned', clearLogin);
+                return fail('banned');
             }
             const token = randomToken();
             users.purgeSessions(now());
             users.startSession(tokenHash(token), user.id, now() + SESSION_MS);
             logger.info('user signed in', { user: user.id });
             return redirect(
-                LISTS_PAGE,
+                page,
                 clearLogin,
                 cookie(SESSION_COOKIE, token, '/', SESSION_MS)
             );

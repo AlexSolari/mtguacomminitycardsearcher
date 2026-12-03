@@ -32,7 +32,8 @@ describe('openDatabase', () => {
             'list_cards',
             'lists',
             'sessions',
-            'users'
+            'users',
+            'watches'
         ]);
         expect(
             db.query<{ foreign_keys: number }, []>('PRAGMA foreign_keys').get()
