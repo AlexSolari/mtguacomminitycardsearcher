@@ -19,9 +19,6 @@ export type SearchEntry = {
     result: SearchResult | null;
 };
 
-// Cards in one search: one request's worth. It also bounds what a shared link starts on opening (ADR 0004).
-export const MAX_SEARCH_CARDS = MAX_CARDS_PER_REQUEST;
-
 // Reads the NDJSON lines of /api/search as they arrive, passing each update on. Resolves once the stream ends.
 async function readUpdates(
     res: Response,
@@ -97,7 +94,9 @@ export function useCardSearch() {
 
     // Returns whether a search was started. A search started while another is running replaces it.
     function search(cards: CardEntry[]) {
-        if (cards.length === 0 || cards.length > MAX_SEARCH_CARDS) return false;
+        // one request's worth, which also bounds what a shared link starts on opening (ADR 0004)
+        if (cards.length === 0 || cards.length > MAX_CARDS_PER_REQUEST)
+            return false;
 
         searchRef.current?.abort();
         const controller = new AbortController();

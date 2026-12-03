@@ -14,7 +14,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { formatCardList } from '@/lib/decklist';
 import { useDeckImport, type ImportNote } from '@/hooks/use-deck-import';
 import { useFileDrop } from '@/hooks/use-file-drop';
-import { MAX_SEARCH_CARDS } from '@/hooks/use-card-search';
+import { MAX_CARDS_PER_REQUEST } from '@/shared/search-request';
 import { CARDS, plural } from '@/shared/i18n';
 
 const DECK_FILE_ACCEPT = '.txt,.dec,.dek,.csv,.mwDeck,text/plain,text/csv';
@@ -47,7 +47,7 @@ export function CardListForm({
         onTextChange(formatCardList(cards))
     );
     const drop = useFileDrop(deckImport.importFiles);
-    const tooMany = cardNames.length > MAX_SEARCH_CARDS;
+    const tooMany = cardNames.length > MAX_CARDS_PER_REQUEST;
 
     function handleKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
         if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
@@ -201,8 +201,8 @@ function TooManyCardsNotice({ count }: { count: number }) {
     return (
         <p className='flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive'>
             <AlertTriangle className='size-4 shrink-0' />У списку{' '}
-            {plural(count, CARDS)}, а один пошук вміщує до {MAX_SEARCH_CARDS}.
-            Розбийте список на кілька пошуків.
+            {plural(count, CARDS)}, а один пошук вміщує до{' '}
+            {MAX_CARDS_PER_REQUEST}. Розбийте список на кілька пошуків.
         </p>
     );
 }
