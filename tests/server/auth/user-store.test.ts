@@ -1,10 +1,7 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
 import type { Database } from 'bun:sqlite';
-import { openDatabase } from '@/server/db/database';
 import { UserStore } from '@/server/auth/user-store';
-import { captureLogs } from '../capture-logs';
-
-captureLogs(); // the migration's log line
+import { openTestDatabase } from '../test-database';
 
 const profile = { telegramId: 1001, username: 'trader', displayName: 'Trader' };
 
@@ -12,7 +9,7 @@ describe('UserStore', () => {
     let db: Database;
     let users: UserStore;
     beforeEach(() => {
-        db = openDatabase(':memory:');
+        db = openTestDatabase();
         users = new UserStore(db);
     });
 

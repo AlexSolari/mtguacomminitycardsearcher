@@ -11,7 +11,6 @@ import {
 } from '@/shared/watches';
 import { MAX_SEARCH_RESULTS } from '@/shared/account';
 import { CHECK_CAPACITY } from '@/server/watches/watch-checker';
-import { openDatabase } from '@/server/db/database';
 import { UserStore, type User } from '@/server/auth/user-store';
 import type { SessionAuth } from '@/server/auth/signed-in';
 import type { NameResolver } from '@/server/scryfall/name-resolver';
@@ -22,6 +21,8 @@ import { ListRefreshFailure } from '@/server/lists/list-reader';
 import type { ListLink } from '@/server/lists/list-link';
 import type { ParsedList } from '@/server/lists/list-card';
 import { captureLogs } from '../capture-logs';
+import { request, seedUsers, xUserAuth } from '../route-requests';
+import { openTestDatabase } from '../test-database';
 
 const logs = captureLogs();
 const DAY = 24 * 60 * 60_000;
@@ -87,25 +88,11 @@ describe('watches routes', () => {
     let time: number;
 
     beforeEach(() => {
-        const db = openDatabase(':memory:');
+        const db = openTestDatabase();
         users = new UserStore(db);
         watches = new WatchStore(db);
-        alice = users.login(
-            { telegramId: 1, username: 'alice', displayName: 'Alice' },
-            0
-        );
-        bob = users.login(
-            { telegramId: 2, username: 'bob', displayName: 'Bob' },
-            0
-        );
-        mod = users.login(
-            { telegramId: 3, username: 'mod', displayName: 'Модератор' },
-            0
-        );
-        const auth: SessionAuth = {
-            currentUser: (req) => users.get(Number(req.headers.get('x-user'))),
-            isAdmin: (user) => user.id === mod.id
-        };
+        ({ alice, bob, mod } = seedUsers(users));
+        const auth = xUserAuth(users, (user) => user.id === mod.id);
         time = 1000;
         scryfallDown = false;
         resolved = [];
@@ -115,29 +102,8 @@ describe('watches routes', () => {
         listFailure = null;
         read = [];
         routes = watchesHandlers(watches, auth, names, bot, () => time, reader);
-        logs.length = 0;
     });
 
-    const request = (
-        path: string,
-        user: User | null,
-        init: { method?: string; body?: unknown; type?: string } = {}
-    ) =>
-        new Request(new URL(path, 'https://cards.example'), {
-            method: init.method ?? (init.body === undefined ? 'GET' : 'POST'),
-            headers: {
-                ...(user && { 'x-user': String(user.id) }),
-                ...(init.body !== undefined && {
-                    'content-type': init.type ?? 'application/json'
-                })
-            },
-            body:
-                init.body === undefined
-                    ? undefined
-                    : typeof init.body === 'string'
-                      ? init.body
-                      : JSON.stringify(init.body)
-        });
     const save = (user: User | null, body: unknown, type?: string) =>
         routes.save(request('/api/watches', user, { body, type }));
     const mine = async (user: User) =>
@@ -249,8 +215,8 @@ describe('watches routes', () => {
                     w.watches.map((x) => x.card)
                 ])
             ).toEqual([
-                ['alice', 'Alice', false, ['Bonecrusher Giant', 'Sol Ring']],
-                ['bob', 'Bob', true, ['Sol Ring']]
+                ['alice', 'ALICE', false, ['Bonecrusher Giant', 'Sol Ring']],
+                ['bob', 'BOB', true, ['Sol Ring']]
             ]);
             expect(body.watchers[0]!.watches[0]).toEqual(giant);
             // an expired watch is listed, but isn't a card the checker searches
@@ -541,11 +507,7 @@ describe('watches routes', () => {
         test('without a reader, or a session, there’s no import', async () => {
             const off = watchesHandlers(
                 watches,
-                {
-                    currentUser: (req) =>
-                        users.get(Number(req.headers.get('x-user'))),
-                    isAdmin: () => false
-                },
+                xUserAuth(users, () => false),
                 names,
                 null
             );

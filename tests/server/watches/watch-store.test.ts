@@ -1,11 +1,8 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
 import type { Database } from 'bun:sqlite';
-import { openDatabase } from '@/server/db/database';
 import { UserStore, type User } from '@/server/auth/user-store';
 import { WatchStore, type NewWatch } from '@/server/watches/watch-store';
-import { captureLogs } from '../capture-logs';
-
-captureLogs(); // the migration's log line
+import { openTestDatabase } from '../test-database';
 
 const solRing: NewWatch = {
     name: 'Sol Ring',
@@ -27,7 +24,7 @@ describe('WatchStore', () => {
     let alice: User;
     let bob: User;
     beforeEach(() => {
-        db = openDatabase(':memory:');
+        db = openTestDatabase();
         users = new UserStore(db);
         watches = new WatchStore(db);
         alice = users.login(

@@ -5,7 +5,7 @@ import {
     verifyIdToken,
     type Jwk
 } from '@/server/auth/id-token';
-import { ShopClient } from '@/server/outbound/shop-client';
+import { fakeApiClient } from '../fake-client';
 import { signingKey } from './signing-keys';
 
 const expected = { issuer: 'https://oauth.telegram.org', audience: '123456' };
@@ -134,13 +134,12 @@ describe('Jwks', () => {
     const url = `${base}/.well-known/jwks.json`;
     function fakeClient(answers: unknown[]) {
         const requests: string[] = [];
-        const client = {
-            url: new ShopClient(base).url.bind(new ShopClient(base)),
-            fetchJson: async (u: string) => {
+        const client = fakeApiClient(base, {
+            fetchJson: async (u) => {
                 requests.push(u);
                 return answers.shift();
             }
-        } as unknown as ShopClient;
+        });
         return { client, requests };
     }
     const keys = (...kids: string[]) => ({
@@ -197,12 +196,11 @@ describe('Jwks', () => {
 
     test('a failed fetch fails the lookup, and the next one tries again', async () => {
         const { client, requests } = fakeClient([keys('a')]);
-        const failing = {
-            url: client.url,
+        const failing = fakeApiClient(base, {
             fetchJson: async () => {
                 throw new Error('HTTP 502');
             }
-        } as unknown as ShopClient;
+        });
         const jwks = new Jwks(failing, '/.well-known/jwks.json');
         await expect(jwks.get()).rejects.toThrow('HTTP 502');
         (failing as any).fetchJson = client.fetchJson;

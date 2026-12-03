@@ -1,12 +1,13 @@
 import { describe, expect, test } from 'bun:test';
-import { HttpError, ShopClient } from '@/server/outbound/shop-client';
+import { HttpError } from '@/server/outbound/shop-client';
 import { parseManavault } from '@/server/shops/manavault/manavault-parser';
 import {
     ManavaultCardSearcher,
     manavaultSource
 } from '@/server/shops/manavault/manavault-card-searcher';
 import type { WindowBudget } from '@/server/outbound/window-budget';
-import { fixture } from '../fake-client';
+import { html } from '../../parser-fixtures';
+import { fakeApiClient } from '../../fake-client';
 import { captureLogs } from '../../capture-logs';
 
 const logs = captureLogs();
@@ -14,7 +15,6 @@ const logs = captureLogs();
 describe('ManavaultCardSearcher', () => {
     const base = 'https://manavaultstore.com';
     const apiUrl = `${base}/api/v1/prices`;
-    const real = new ShopClient(base);
 
     // one in-stock row per looked-up name
     const answers = (cards: string[]) => ({
@@ -42,15 +42,13 @@ describe('ManavaultCardSearcher', () => {
             init: RequestInit;
             body: { cards: string[]; source: string; offers: boolean };
         }[] = [];
-        const client = {
-            baseUrl: base,
-            url: real.url.bind(real),
+        const client = fakeApiClient(base, {
             fetchJson: async (url: string, init: RequestInit) => {
                 const body = JSON.parse(init.body as string);
                 requests.push({ url, init, body });
                 return answer(body.cards);
             }
-        } as unknown as ShopClient;
+        });
         return { client, requests };
     }
 
@@ -111,7 +109,7 @@ describe('ManavaultCardSearcher', () => {
     });
 
     test('POSTs the name with its source and parses the answer', async () => {
-        const body = await fixture('manavault-search.json');
+        const body = await html('manavault-search.json');
         const { client, requests } = fakeManavault(() => ({
             answers: [JSON.parse(body)]
         }));

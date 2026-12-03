@@ -5,22 +5,16 @@ import {
 } from '@/server/scryfall/name-resolver';
 import { CardIndex } from '@/server/scryfall/card-index';
 import { ShopUnavailableError } from '@/server/outbound/circuit-breaker';
-import {
-    HttpError,
-    RequestTimeoutError,
-    ShopClient
-} from '@/server/outbound/shop-client';
+import { HttpError, RequestTimeoutError } from '@/server/outbound/shop-client';
+import { fakeApiClient } from '../fake-client';
 import { captureLogs } from '../capture-logs';
 
 const base = 'https://api.scryfall.com';
 
 // A ShopClient whose JSON answers come from `answer` (by fuzzy query), recording each query and its options.
 function fakeScryfall(answer: (fuzzy: string) => unknown) {
-    const real = new ShopClient(base);
     const requests: { fuzzy: string; init?: RequestInit }[] = [];
-    const client = {
-        baseUrl: base,
-        url: real.url.bind(real),
+    const client = fakeApiClient(base, {
         fetchJson: async (url: string, init?: RequestInit) => {
             const fuzzy = new URL(url).searchParams.get('fuzzy')!;
             requests.push({ fuzzy, init });
@@ -28,7 +22,7 @@ function fakeScryfall(answer: (fuzzy: string) => unknown) {
             if (res instanceof Error) throw res;
             return res;
         }
-    } as unknown as ShopClient;
+    });
     return { client, requests };
 }
 
@@ -257,11 +251,8 @@ describe('ScryfallNameResolver.resolveAll', () => {
         fuzzy: (q: string) => unknown = () => new HttpError(404),
         collectionFails?: Error | ((names: string[]) => Error | undefined)
     ) {
-        const real = new ShopClient(base);
         const calls = { collection: [] as string[][], fuzzy: [] as string[] };
-        const client = {
-            baseUrl: base,
-            url: real.url.bind(real),
+        const client = fakeApiClient(base, {
             fetchJson: async (url: string, init?: RequestInit) => {
                 if (init?.method === 'POST') {
                     const names = (
@@ -285,7 +276,7 @@ describe('ScryfallNameResolver.resolveAll', () => {
                 if (res instanceof Error) throw res;
                 return res;
             }
-        } as unknown as ShopClient;
+        });
         return { client, calls };
     }
 
@@ -519,16 +510,13 @@ describe('ScryfallNameResolver after a 429', () => {
         let now = 0;
         let status = 429;
         const requests: string[] = [];
-        const real = new ShopClient(base);
-        const client = {
-            baseUrl: base,
-            url: real.url.bind(real),
+        const client = fakeApiClient(base, {
             fetchJson: async (url: string) => {
                 requests.push(url);
                 if (status !== 200) throw new HttpError(status);
                 return { name: 'Sol Ring' };
             }
-        } as unknown as ShopClient;
+        });
         const resolver = new ScryfallNameResolver(client, () => now, client);
         const asTyped = {
             name: 'sol rng',
@@ -566,16 +554,13 @@ describe('ScryfallNameResolver after a 429', () => {
 describe('ScryfallNameResolver for the first cards of a search', () => {
     // a fake per endpoint, recording what each was asked
     function endpoint(answer: (url: string) => unknown) {
-        const real = new ShopClient(base);
         const urls: string[] = [];
-        const client = {
-            baseUrl: base,
-            url: real.url.bind(real),
+        const client = fakeApiClient(base, {
             fetchJson: async (url: string) => {
                 urls.push(url);
                 return answer(url);
             }
-        } as unknown as ShopClient;
+        });
         return { client, urls };
     }
 

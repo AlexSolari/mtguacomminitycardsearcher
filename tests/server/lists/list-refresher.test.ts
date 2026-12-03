@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
 import type { IndexedCard } from '@/server/scryfall/card-index';
-import { openDatabase } from '@/server/db/database';
 import { ListStore, type StoredCard } from '@/server/lists/list-store';
 import { UserStore, type User } from '@/server/auth/user-store';
 import type { ListCard, ParsedList } from '@/server/lists/list-card';
@@ -13,6 +12,7 @@ import {
 } from '@/server/lists/list-refresher';
 import { isNight, nextSlot } from '@/server/lists/night-schedule';
 import { captureLogs } from '../capture-logs';
+import { openTestDatabase } from '../test-database';
 
 const logs = captureLogs();
 const HOUR = 60 * 60_000;
@@ -51,7 +51,7 @@ describe('ListRefresher', () => {
     let refresher: ListRefresher;
 
     beforeEach(() => {
-        const db = openDatabase(':memory:');
+        const db = openTestDatabase();
         lists = new ListStore(db);
         users = new UserStore(db);
         alice = users.login(
@@ -85,7 +85,6 @@ describe('ListRefresher', () => {
             index,
             () => now
         );
-        logs.length = 0; // the migration's log line
     });
 
     const approve = (link: ListLink) => {
@@ -438,7 +437,7 @@ describe('ListRefresher', () => {
     });
 
     test('by default it runs on the real clock', async () => {
-        const db = openDatabase(':memory:');
+        const db = openTestDatabase();
         const r = new ListRefresher(
             new ListStore(db),
             {

@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
 import type { ModeratedList, ModeratedSeller } from '@/shared/account';
-import { openDatabase } from '@/server/db/database';
 import { ListStore } from '@/server/lists/list-store';
 import { UserStore, type User } from '@/server/auth/user-store';
 import { adminHandlers } from '@/server/lists/admin-route';
@@ -26,13 +25,13 @@ import {
     ban,
     setUpRoutes
 } from './route-fixture';
+import { openTestDatabase } from '../test-database';
 
 const logs = captureLogs();
 
 describe('admin routes', () => {
     beforeEach(() => {
         setUpRoutes();
-        logs.length = 0; // the migration's log line
     });
 
     test('moderation needs a moderator', async () => {
@@ -310,7 +309,7 @@ describe('admin routes', () => {
 });
 
 test('by default, approving needs no listener and uses the clock', async () => {
-    const db = openDatabase(':memory:');
+    const db = openTestDatabase();
     const users = new UserStore(db);
     const lists = new ListStore(db);
     const mod = users.login({

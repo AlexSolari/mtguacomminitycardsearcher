@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
 import type { MyList, SubmittedLists } from '@/shared/account';
-import { openDatabase } from '@/server/db/database';
 import { ListStore } from '@/server/lists/list-store';
 import { UserStore, type User } from '@/server/auth/user-store';
 import { listsHandlers, MAX_LISTS_PER_USER } from '@/server/lists/lists-route';
@@ -24,13 +23,13 @@ import {
     post,
     setUpRoutes
 } from './route-fixture';
+import { openTestDatabase } from '../test-database';
 
 const logs = captureLogs();
 
 describe('lists routes', () => {
     beforeEach(() => {
         setUpRoutes();
-        logs.length = 0; // the migration's log line
     });
 
     test('a trader adds a list by its link; it waits for review', async () => {
@@ -270,7 +269,7 @@ describe('lists routes', () => {
 });
 
 test('by default, submitting needs no listener and uses the clock', async () => {
-    const db = openDatabase(':memory:');
+    const db = openTestDatabase();
     const users = new UserStore(db);
     const lists = new ListStore(db);
     const trader = users.login({

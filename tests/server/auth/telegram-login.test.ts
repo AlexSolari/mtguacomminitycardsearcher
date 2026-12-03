@@ -6,7 +6,7 @@ import {
     telegramLoginConfig,
     type TelegramLoginConfig
 } from '@/server/auth/telegram-login';
-import { ShopClient } from '@/server/outbound/shop-client';
+import { fakeApiClient } from '../fake-client';
 import { signingKey } from './signing-keys';
 
 const config: TelegramLoginConfig = {
@@ -71,17 +71,15 @@ describe('TelegramLogin', () => {
 
     // A client that answers the token request with `answer` and the JWKS with the test key.
     function login(answer: () => Promise<unknown> | unknown) {
-        const real = new ShopClient(TELEGRAM_OAUTH);
         const requests: { url: string; init?: RequestInit }[] = [];
-        const client = {
-            url: real.url.bind(real),
-            fetchJson: async (url: string, init?: RequestInit) => {
+        const client = fakeApiClient(TELEGRAM_OAUTH, {
+            fetchJson: async (url, init) => {
                 requests.push({ url, init });
                 if (url.endsWith('/.well-known/jwks.json'))
                     return { keys: [key.jwk] };
                 return answer();
             }
-        } as unknown as ShopClient;
+        });
         return {
             telegram: new TelegramLogin(
                 config,

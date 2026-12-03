@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
 import type { CardResult, SearchResult } from '@/shared/search-result';
-import { openDatabase } from '@/server/db/database';
 import { UserStore, type User } from '@/server/auth/user-store';
 import { WatchStore, type NewWatch } from '@/server/watches/watch-store';
 import type { FoundCard } from '@/server/watches/watch-notifier';
@@ -17,6 +16,7 @@ import {
 import { captureLogs } from '../capture-logs';
 import { captureSpans, idOf, parentOf } from '../capture-spans';
 import { SpanStatusCode, trace } from '@opentelemetry/api';
+import { openTestDatabase } from '../test-database';
 
 const logs = captureLogs();
 const spans = captureSpans();
@@ -60,7 +60,7 @@ describe('WatchChecker', () => {
     let checker: WatchChecker;
 
     beforeEach(() => {
-        const db = openDatabase(':memory:');
+        const db = openTestDatabase();
         users = new UserStore(db);
         watches = new WatchStore(db);
         alice = users.login(
@@ -90,7 +90,6 @@ describe('WatchChecker', () => {
             },
             () => time
         );
-        logs.length = 0;
     });
 
     const watch = (user: User, w: NewWatch, expiresAt = NOW + DAY) =>
@@ -351,7 +350,7 @@ describe('WatchChecker', () => {
 
 describe('WatchChecker spans', () => {
     test('a pass is a span with its counts, and its searches nest under it; a pass with nothing due has none', async () => {
-        const db = openDatabase(':memory:');
+        const db = openTestDatabase();
         const users = new UserStore(db);
         const watches = new WatchStore(db);
         const alice = users.login(
@@ -400,7 +399,7 @@ describe('WatchChecker spans', () => {
     });
 
     test('a shop pass names its shop; a pass that throws is an error span', async () => {
-        const db = openDatabase(':memory:');
+        const db = openTestDatabase();
         const users = new UserStore(db);
         const watches = new WatchStore(db);
         const alice = users.login(
@@ -442,7 +441,7 @@ describe('WatchChecker spans', () => {
 });
 
 test('by default it runs on the real clock and Bun.cron', async () => {
-    const watches = new WatchStore(openDatabase(':memory:'));
+    const watches = new WatchStore(openTestDatabase());
     const checker = new WatchChecker(
         watches,
         { search: async (card) => ({ card, links: [], errors: [] }) },
@@ -471,7 +470,7 @@ describe('WatchChecker.checkShop', () => {
     const time = NOW;
 
     beforeEach(() => {
-        const db = openDatabase(':memory:');
+        const db = openTestDatabase();
         users = new UserStore(db);
         watches = new WatchStore(db);
         alice = users.login(

@@ -1,5 +1,5 @@
 // Against a local stand-in for Telegram's Bot API, never the real one.
-import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
+import { beforeEach, describe, expect, test } from 'bun:test';
 import {
     AdminNotifier,
     adminNotifierConfig,
@@ -10,37 +10,18 @@ import {
 } from '@/server/lists/admin-notifier';
 import type { TraderList } from '@/server/lists/list-store';
 import type { User } from '@/server/auth/user-store';
-import { ShopClient } from '@/server/outbound/shop-client';
-import { TelegramBot } from '@/server/telegram/telegram-bot';
 import { captureLogs } from '../capture-logs';
+import {
+    BLOCKED,
+    fakeTelegram,
+    LATE,
+    NOON,
+    TOKEN
+} from '../telegram/fake-telegram';
 
-const TOKEN = '123456:secret-token';
-// moderator 2 hasn't pressed Start in the bot
-const BLOCKED = 2;
-
-const sent: { path: string; body: Record<string, unknown> }[] = [];
-const server = Bun.serve({
-    port: 0,
-    async fetch(req) {
-        const body = (await req.json()) as Record<string, unknown>;
-        sent.push({ path: new URL(req.url).pathname, body });
-        if (body.chat_id === BLOCKED)
-            return Response.json(
-                {
-                    ok: false,
-                    error_code: 403,
-                    description:
-                        "Forbidden: bot can't initiate conversation with a user"
-                },
-                { status: 403 }
-            );
-        return Response.json({ ok: true, result: { message_id: 1 } });
-    }
-});
-afterAll(() => server.stop(true));
+const { sent, bot } = fakeTelegram();
 
 const logs = captureLogs();
-beforeEach(() => (sent.length = 0));
 
 const user: User = {
     id: 7,
@@ -58,10 +39,6 @@ const lists = [
     list(2, 'mtggoldfish', '6906342')
 ];
 
-// 2025-06-01 12:00 and 23:30 in Kyiv (UTC+3)
-const NOON = Date.UTC(2025, 5, 1, 9, 0);
-const LATE = Date.UTC(2025, 5, 1, 20, 30);
-
 // the cooldowns' ends, run by hand
 let deferred: { run: () => void; ms: number }[] = [];
 beforeEach(() => (deferred = []));
@@ -72,16 +49,6 @@ const runDeferred = async (n: AdminNotifier) => {
     // the message the cooldown's end sends goes through the client's queue; wait until it's out
     await n.idle();
 };
-
-const bot = (now = NOON) =>
-    new TelegramBot(
-        TOKEN,
-        new ShopClient(`http://localhost:${server.port}`, {
-            intervalMs: 1,
-            secret: TOKEN
-        }),
-        () => now
-    );
 
 const notifier = (config: Partial<AdminNotifierConfig> = {}, now = NOON) =>
     new AdminNotifier(

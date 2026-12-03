@@ -14,6 +14,7 @@ import {
     TICK
 } from '@/server/shops/mwsingles/mwsingles-inventory';
 import type { MwsinglesOffer } from '@/server/shops/mwsingles/mwsingles-parser';
+import { fakeApiClient } from '../../fake-client';
 import { captureLogs } from '../../capture-logs';
 
 const logs = captureLogs();
@@ -47,8 +48,7 @@ type Answer = { json: unknown; headers?: Record<string, string> } | Error;
 // A client answering each inventory request with the next of `answers`; `requests` records the headers sent.
 function fakeShop(...answers: Answer[]) {
     const requests: Record<string, string>[] = [];
-    const client = {
-        url: (path: string) => `https://mwsingles.com${path}`,
+    const client = fakeApiClient('https://mwsingles.com', {
         fetchJsonWithHeaders: async (url: string, init: RequestInit) => {
             expect(url).toBe(`https://mwsingles.com${PATH}`);
             requests.push(init.headers as Record<string, string>);
@@ -57,7 +57,7 @@ function fakeShop(...answers: Answer[]) {
             if (answer instanceof Error) throw answer;
             return { json: answer.json, headers: new Headers(answer.headers) };
         }
-    } as unknown as ShopClient;
+    });
     return { client, requests };
 }
 

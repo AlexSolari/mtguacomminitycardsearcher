@@ -1,5 +1,5 @@
 // Against a local stand-in for Telegram's Bot API, never the real one.
-import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
+import { beforeEach, describe, expect, test } from 'bun:test';
 import type { CardResult } from '@/shared/search-result';
 import { CARDS, plural } from '@/shared/i18n';
 import {
@@ -11,48 +11,18 @@ import {
     USERNAME_RETRY_MS,
     WatchNotifier
 } from '@/server/watches/watch-notifier';
-import { ShopClient } from '@/server/outbound/shop-client';
-import { TelegramBot } from '@/server/telegram/telegram-bot';
 import { captureLogs } from '../capture-logs';
+import {
+    BLOCKED,
+    fakeTelegram,
+    LATE,
+    NOON,
+    TOKEN
+} from '../telegram/fake-telegram';
 
 captureLogs(); // a failed getMe is logged
 
-const TOKEN = '123456:secret-token';
-// this user hasn't pressed Start in the bot
-const BLOCKED = 2;
-
-const sent: { path: string; body: Record<string, unknown> }[] = [];
-// what getMe answers: the bot's username, or (null) an error
-let botName: string | null = 'cards_bot';
-let getMeCalls = 0;
-// how long getMe takes to answer
-let getMeDelay = 0;
-const server = Bun.serve({
-    port: 0,
-    async fetch(req) {
-        if (new URL(req.url).pathname.endsWith('/getMe')) {
-            getMeCalls++;
-            if (getMeDelay) await Bun.sleep(getMeDelay);
-            return botName
-                ? Response.json({ ok: true, result: { username: botName } })
-                : Response.json({ ok: false }, { status: 500 });
-        }
-        const body = (await req.json()) as Record<string, unknown>;
-        sent.push({ path: new URL(req.url).pathname, body });
-        if (body.chat_id === BLOCKED)
-            return Response.json(
-                { ok: false, error_code: 403, description: 'Forbidden' },
-                { status: 403 }
-            );
-        return Response.json({ ok: true, result: { message_id: 1 } });
-    }
-});
-afterAll(() => server.stop(true));
-beforeEach(() => (sent.length = 0));
-
-// 2025-06-01 12:00 and 23:30 in Kyiv (UTC+3)
-const NOON = Date.UTC(2025, 5, 1, 9, 0);
-const LATE = Date.UTC(2025, 5, 1, 20, 30);
+const { sent, getMe, bot } = fakeTelegram();
 
 const offer = (o: Partial<CardResult>): CardResult => ({
     shop: 'paytowin',
@@ -69,15 +39,7 @@ const notifier = (
     usernameWaitMs?: number
 ) => {
     const clock = typeof now === 'number' ? () => now : now;
-    const bot = new TelegramBot(
-        TOKEN,
-        new ShopClient(`http://localhost:${server.port}`, {
-            intervalMs: 1,
-            secret: TOKEN
-        }),
-        clock
-    );
-    return new WatchNotifier(bot, origin, clock, usernameWaitMs);
+    return new WatchNotifier(bot(clock), origin, clock, usernameWaitMs);
 };
 
 describe('foundMessage', () => {
@@ -209,40 +171,34 @@ describe('WatchNotifier', () => {
 });
 
 describe('the bot', () => {
-    beforeEach(() => {
-        botName = 'cards_bot';
-        getMeCalls = 0;
-        getMeDelay = 0;
-    });
-
     test('its username is asked of Telegram once', async () => {
         const n = notifier('https://cards.example', NOON);
         expect(await n.botUsername()).toBe('cards_bot');
         expect(await n.botUsername()).toBe('cards_bot');
-        expect(getMeCalls).toBe(1);
+        expect(getMe.calls).toBe(1);
     });
 
     test(`a failed lookup gives null, and is asked again after ${USERNAME_RETRY_MS / 60_000} minutes`, async () => {
         let time = NOON;
         const n = notifier('https://cards.example', () => time);
-        botName = null;
+        getMe.result = null;
         expect(await n.botUsername()).toBeNull();
-        botName = 'cards_bot';
+        getMe.result = { username: 'cards_bot' };
         time += USERNAME_RETRY_MS - 1;
         expect(await n.botUsername()).toBeNull();
-        expect(getMeCalls).toBe(1);
+        expect(getMe.calls).toBe(1);
         time += 1;
         expect(await n.botUsername()).toBe('cards_bot');
-        expect(getMeCalls).toBe(2);
+        expect(getMe.calls).toBe(2);
     });
 
     test('a slow lookup gives null at once, and its answer the next caller', async () => {
         const n = notifier('https://cards.example', NOON, 20);
-        getMeDelay = 100;
+        getMe.delayMs = 100;
         expect(await n.botUsername()).toBeNull();
         await Bun.sleep(150);
         expect(await n.botUsername()).toBe('cards_bot');
-        expect(getMeCalls).toBe(1);
+        expect(getMe.calls).toBe(1);
     });
 
     test('the test message links to the watches page', async () => {

@@ -1,12 +1,9 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
 import type { Database } from 'bun:sqlite';
-import { openDatabase } from '@/server/db/database';
 import { ListStore, type StoredCard } from '@/server/lists/list-store';
 import { UserStore, type User } from '@/server/auth/user-store';
 import type { ListLink } from '@/server/lists/list-link';
-import { captureLogs } from '../capture-logs';
-
-captureLogs(); // the migration's log line
+import { openTestDatabase } from '../test-database';
 
 const goldfish = { source: 'mtggoldfish', ref: '6906342' } as const;
 const manabox = { source: 'manabox', ref: 'Qsjv6XwMQ_SynKoo3V-epw' } as const;
@@ -38,7 +35,7 @@ describe('ListStore', () => {
     let alice: User;
     let bob: User;
     beforeEach(() => {
-        db = openDatabase(':memory:');
+        db = openTestDatabase();
         users = new UserStore(db);
         lists = new ListStore(db);
         alice = users.login(

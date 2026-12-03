@@ -2,14 +2,16 @@
 // three users, alice, bob and a moderator, and both route sets over it; requests are signed in as whoever a test
 // says. setUpRoutes reassigns the bindings below, and importers always see the current ones.
 import type { ModeratedList, MyLists, SubmittedLists } from '@/shared/account';
-import { openDatabase } from '@/server/db/database';
 import { ListStore } from '@/server/lists/list-store';
 import { UserStore, type User } from '@/server/auth/user-store';
-import type { SessionAuth } from '@/server/auth/signed-in';
 import { listsHandlers } from '@/server/lists/lists-route';
 import { adminHandlers } from '@/server/lists/admin-route';
+import { BASE, request, seedUsers, xUserAuth } from '../route-requests';
+import { openTestDatabase } from '../test-database';
 
-export const BASE = 'https://cards.example';
+// the route tests import these from here
+export { BASE, request };
+
 export const GOLDFISH = 'https://www.mtggoldfish.com/deck/6906342#paper';
 export const MANABOX = 'https://manabox.app/decks/Qsjv6XwMQ_SynKoo3V-epw';
 
@@ -25,27 +27,14 @@ export let routes: ReturnType<typeof listsHandlers> &
     ReturnType<typeof adminHandlers>;
 
 export function setUpRoutes() {
-    const db = openDatabase(':memory:');
+    const db = openTestDatabase();
     users = new UserStore(db);
     lists = new ListStore(db);
-    const login = (telegramId: number, username: string) =>
-        users.login(
-            { telegramId, username, displayName: username.toUpperCase() },
-            0
-        );
-    alice = login(1, 'alice');
-    bob = login(2, 'bob');
-    mod = login(3, 'mod');
+    ({ alice, bob, mod } = seedUsers(users));
     due = [];
     submitted = [];
     // the signed-in user is whoever the test says (x-user), unless they're banned
-    const auth: SessionAuth = {
-        currentUser: (req) => {
-            const user = users.get(Number(req.headers.get('x-user')));
-            return user && !user.banned ? user : null;
-        },
-        isAdmin: (user) => user.telegramId === mod.telegramId
-    };
+    const auth = xUserAuth(users, (user) => user.id === mod.id);
     routes = {
         ...listsHandlers(
             lists,
@@ -71,26 +60,6 @@ export function setUpRoutes() {
     };
 }
 
-export const request = (
-    path: string,
-    user: User | null,
-    init: { method?: string; body?: unknown; type?: string } = {}
-) =>
-    new Request(new URL(path, BASE), {
-        method: init.method ?? (init.body === undefined ? 'GET' : 'POST'),
-        headers: {
-            ...(user && { 'x-user': String(user.id) }),
-            ...(init.body !== undefined && {
-                'content-type': init.type ?? 'application/json'
-            })
-        },
-        body:
-            init.body === undefined
-                ? undefined
-                : typeof init.body === 'string'
-                  ? init.body
-                  : JSON.stringify(init.body)
-    });
 export const submit = (user: User | null, text: unknown) =>
     routes.submit(request('/api/lists', user, { body: { text } }));
 export const add = async (user: User, link: string) =>

@@ -1,12 +1,9 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
-import { openDatabase } from '@/server/db/database';
 import { ListStore, type StoredCard } from '@/server/lists/list-store';
 import { UserStore } from '@/server/auth/user-store';
 import type { ListLink } from '@/server/lists/list-link';
 import { TraderListSearcher } from '@/server/lists/trader-list-searcher';
-import { captureLogs } from '../capture-logs';
-
-captureLogs(); // the migration's log line
+import { openTestDatabase } from '../test-database';
 
 const IMAGE = 'https://cards.scryfall.io/normal/front/sol-ring.jpg';
 
@@ -15,7 +12,7 @@ describe('TraderListSearcher', () => {
     let users: UserStore;
     let searcher: TraderListSearcher;
     beforeEach(() => {
-        const db = openDatabase(':memory:');
+        const db = openTestDatabase();
         users = new UserStore(db);
         lists = new ListStore(db);
         searcher = new TraderListSearcher(lists);

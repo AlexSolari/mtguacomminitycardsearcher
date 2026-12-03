@@ -1,5 +1,4 @@
 import { describe, expect, test } from 'bun:test';
-import { ShopClient } from '@/server/outbound/shop-client';
 import {
     MAX_PAGES,
     MagicswampCardSearcher
@@ -8,7 +7,8 @@ import type {
     MagicswampCard,
     MagicswampResponse
 } from '@/server/shops/magicswamp/magicswamp-parser';
-import { fixture } from '../fake-client';
+import { html } from '../../parser-fixtures';
+import { fakeApiClient } from '../../fake-client';
 import { captureLogs } from '../../capture-logs';
 
 const logs = captureLogs();
@@ -19,16 +19,13 @@ const base = 'https://magicswamp.com.ua';
 function fakeSwamp(
     answer: (names: string[], page: number) => MagicswampResponse
 ) {
-    const real = new ShopClient(base);
     const requests: {
         url: string;
         init?: RequestInit;
         names: string[];
         page: number;
     }[] = [];
-    const client = {
-        baseUrl: base,
-        url: real.url.bind(real),
+    const client = fakeApiClient(base, {
         fetchJson: async (url: string, init?: RequestInit) => {
             const params = new URL(url).searchParams;
             const names = params.getAll('names[]');
@@ -36,7 +33,7 @@ function fakeSwamp(
             requests.push({ url, init, names, page });
             return answer(names, page);
         }
-    } as unknown as ShopClient;
+    });
     return { client, requests };
 }
 
@@ -66,7 +63,7 @@ const printing = (
 
 describe('MagicswampCardSearcher', () => {
     test('asks for the names in one request and gives each card its own printings', async () => {
-        const { data } = JSON.parse(await fixture('magicswamp-search.json'));
+        const { data } = JSON.parse(await html('magicswamp-search.json'));
         const { client, requests } = fakeSwamp((names) => {
             const asked = names.map((n) => n.toLowerCase());
             const found = data.filter((c: MagicswampCard) =>

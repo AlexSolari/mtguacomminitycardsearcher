@@ -1,13 +1,11 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
-import { openDatabase } from '@/server/db/database';
 import { PriceCache } from '@/server/lists/price-cache';
 import type { StoredCard } from '@/server/lists/list-store';
 import { ListPrices } from '@/server/lists/list-prices';
 import { ListRefreshFailure } from '@/server/lists/list-reader';
 import { HttpError, ShopClient } from '@/server/outbound/shop-client';
-import { captureLogs } from '../capture-logs';
-
-captureLogs(); // the migration's log line
+import { fakeApiClient } from '../fake-client';
+import { openTestDatabase } from '../test-database';
 
 const DAY = 24 * 60 * 60_000;
 
@@ -52,9 +50,7 @@ function scryfall(
 ) {
     const requests: Identifier[][] = [];
     const searches: string[] = [];
-    const real = new ShopClient('https://api.scryfall.com');
-    const client = {
-        url: real.url.bind(real),
+    const client = fakeApiClient('https://api.scryfall.com', {
         fetchJson: async (url: string, init: RequestInit) => {
             // /cards/search?q=!"<name>" game:paper&unique=prints: every printing of the name, or a 404
             const search = new URL(url);
@@ -96,7 +92,7 @@ function scryfall(
             });
             return { object: 'list', data };
         }
-    } as unknown as ShopClient;
+    });
     return { client, requests, searches };
 }
 
@@ -144,7 +140,7 @@ describe('ListPrices', () => {
             slept.push(ms);
         });
     beforeEach(() => {
-        cache = new PriceCache(openDatabase(':memory:'));
+        cache = new PriceCache(openTestDatabase());
         slept = [];
     });
 
@@ -453,10 +449,9 @@ describe('ListPrices', () => {
     });
 
     test('an answer without data finds nothing', async () => {
-        const client = {
-            url: (p: string) => `https://api.scryfall.com${p}`,
+        const client = fakeApiClient('https://api.scryfall.com', {
             fetchJson: async () => ({ object: 'error' })
-        } as unknown as ShopClient;
+        });
         const cards = await prices(client).price(
             [
                 row({ name: 'Sol Ring' }),

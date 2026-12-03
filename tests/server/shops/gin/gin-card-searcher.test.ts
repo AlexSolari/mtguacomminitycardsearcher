@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { ShopClient } from '@/server/outbound/shop-client';
 import { GinCardSearcher } from '@/server/shops/gin/gin-card-searcher';
+import { fakeApiClient } from '../../fake-client';
 import { captureLogs } from '../../capture-logs';
 
 const logs = captureLogs();
@@ -8,7 +8,6 @@ const logs = captureLogs();
 describe('GinCardSearcher', () => {
     const base = 'https://mtgin.kyiv.ua';
     const apiUrl = `${base}/api/public/v1/search`;
-    const real = new ShopClient(base);
 
     // one in-stock offer per looked-up name
     const offers = (names: string[]) => ({
@@ -40,9 +39,7 @@ describe('GinCardSearcher', () => {
     ) {
         const requests: { url: string; init: RequestInit; names: string[] }[] =
             [];
-        const client = {
-            baseUrl: base,
-            url: real.url.bind(real),
+        const client = fakeApiClient(base, {
             fetchJson: async (url: string, init: RequestInit) => {
                 const names = JSON.parse(init.body as string).cards.map(
                     (c: { name: string }) => c.name
@@ -50,7 +47,7 @@ describe('GinCardSearcher', () => {
                 requests.push({ url, init, names });
                 return answer(names, init);
             }
-        } as unknown as ShopClient;
+        });
         return { client, requests };
     }
 

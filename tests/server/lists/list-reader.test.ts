@@ -5,7 +5,8 @@ import {
     MAX_LIST_ROWS
 } from '@/server/lists/list-reader';
 import type { ListSource } from '@/server/lists/list-link';
-import { HttpError, ShopClient } from '@/server/outbound/shop-client';
+import { HttpError } from '@/server/outbound/shop-client';
+import { fakeApiClient } from '../fake-client';
 import { captureLogs } from '../capture-logs';
 import { html } from '../parser-fixtures';
 
@@ -15,18 +16,14 @@ const logs = captureLogs();
 function reader(answer: () => Promise<string> | string) {
     const urls: string[] = [];
     const headers: unknown[] = [];
-    const client = (base: string) => {
-        const real = new ShopClient(base);
-        return {
-            baseUrl: base,
-            url: real.url.bind(real),
-            fetchHtml: async (url: string, init?: RequestInit) => {
+    const client = (base: string) =>
+        fakeApiClient(base, {
+            fetchHtml: async (url, init) => {
                 urls.push(url);
                 headers.push(init?.headers);
                 return answer();
             }
-        } as unknown as ShopClient;
-    };
+        });
     return {
         reader: new ListReader({
             mtggoldfish: client('https://www.mtggoldfish.com'),

@@ -1,9 +1,6 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
-import { openDatabase } from '@/server/db/database';
 import { PriceCache, type CardPrice } from '@/server/lists/price-cache';
-import { captureLogs } from '../capture-logs';
-
-captureLogs(); // the migration's log line
+import { openTestDatabase } from '../test-database';
 
 const solRing: CardPrice = {
     usd: 1.5,
@@ -23,7 +20,7 @@ const unpriced: CardPrice = {
 describe('PriceCache', () => {
     let prices: PriceCache;
     beforeEach(() => {
-        prices = new PriceCache(openDatabase(':memory:'), 1000);
+        prices = new PriceCache(openTestDatabase(), 1000);
     });
 
     test('returns the fresh prices among the keys asked for', () => {

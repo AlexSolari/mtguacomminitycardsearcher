@@ -1,14 +1,13 @@
 import { describe, expect, test } from 'bun:test';
-import { ShopClient } from '@/server/outbound/shop-client';
 import { NerdikCardSearcher } from '@/server/shops/nerdik/nerdik-card-searcher';
-import { fixture } from '../fake-client';
+import { html } from '../../parser-fixtures';
+import { fakeApiClient } from '../../fake-client';
 import { captureLogs } from '../../capture-logs';
 
 captureLogs();
 
 describe('NerdikCardSearcher', () => {
     const base = 'https://hub.nerdik.club';
-    const real = new ShopClient(base);
 
     // A client whose POSTs are answered by `answer` (by default, the Counterspell fixture for every name).
     // `requests` records each request's URL, options and parsed body.
@@ -22,20 +21,16 @@ describe('NerdikCardSearcher', () => {
                 cards: { name: string; quantity: number }[];
             };
         }[] = [];
-        const client = {
-            baseUrl: base,
-            url: real.url.bind(real),
+        const client = fakeApiClient(base, {
             fetchJson: async (url: string, init: RequestInit) => {
                 const body = JSON.parse(init.body as string);
                 requests.push({ url, init, body });
                 const names = body.cards.map((c: { name: string }) => c.name);
                 if (answer) return answer(names);
-                const { results } = JSON.parse(
-                    await fixture('nerdik-batch.json')
-                );
+                const { results } = JSON.parse(await html('nerdik-batch.json'));
                 return { results: names.map(() => results[0]) };
             }
-        } as unknown as ShopClient;
+        });
         return { client, requests };
     }
 

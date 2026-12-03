@@ -15,11 +15,11 @@ import type {
     TelegramLogin
 } from '@/server/auth/telegram-login';
 import { codeChallenge, tokenHash } from '@/server/auth/tokens';
-import { openDatabase } from '@/server/db/database';
 import { ListStore } from '@/server/lists/list-store';
 import { UserStore } from '@/server/auth/user-store';
 import { RateLimiter } from '@/server/http/rate-limiter';
 import { captureLogs } from '../capture-logs';
+import { openTestDatabase } from '../test-database';
 
 const logs = captureLogs();
 const BASE = 'https://cards.example';
@@ -68,8 +68,7 @@ describe('auth routes', () => {
     let users: UserStore;
     let now: number;
     beforeEach(() => {
-        users = new UserStore(openDatabase(':memory:'));
-        logs.length = 0; // the migration's log line
+        users = new UserStore(openTestDatabase());
         now = 1_000_000;
     });
     const handlers = (
@@ -338,7 +337,7 @@ describe('auth routes', () => {
     });
 
     test('deleting the account removes the user, their sessions and lists, and signs them out', async () => {
-        const db = openDatabase(':memory:');
+        const db = openTestDatabase();
         users = new UserStore(db);
         const lists = new ListStore(db);
         const { auth } = handlers();

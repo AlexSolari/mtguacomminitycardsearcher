@@ -15,6 +15,7 @@ import {
     NEXT_PAGE_PRODUCTS,
     OFFERS_PER_PRODUCT
 } from '@/server/shops/carton/carton-card-searcher';
+import { fakeApiClient } from '../../fake-client';
 import { captureLogs } from '../../capture-logs';
 
 const logs = captureLogs();
@@ -22,7 +23,6 @@ const logs = captureLogs();
 describe('CartonCardSearcher', () => {
     const base = 'https://carton.cards';
     const apiUrl = `${base}/graphql`;
-    const real = new ShopClient(base);
 
     // a lookup as the fake reads it back from a request's alias: a search page's `after` and `first`, or a
     // printing's `expansion`
@@ -43,9 +43,7 @@ describe('CartonCardSearcher', () => {
             init: RequestInit;
             lookups: Lookup[];
         }[] = [];
-        const client = {
-            baseUrl: base,
-            url: real.url.bind(real),
+        const client = fakeApiClient(base, {
             fetchJson: async (url: string, init: RequestInit) => {
                 const { query, variables } = JSON.parse(init.body as string);
                 const lookups = Object.keys(variables)
@@ -69,7 +67,7 @@ describe('CartonCardSearcher', () => {
                 requests.push({ url, init, lookups });
                 return respond(lookups);
             }
-        } as unknown as ShopClient;
+        });
         return { client, requests };
     }
 
