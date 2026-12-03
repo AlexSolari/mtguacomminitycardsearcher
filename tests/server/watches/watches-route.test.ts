@@ -26,7 +26,8 @@ import { captureLogs } from '../capture-logs';
 const logs = captureLogs();
 const DAY = 24 * 60 * 60_000;
 
-// Knows a few cards the way Scryfall names them; anything else it can't place.
+// Knows a few cards the way Scryfall names them; anything else it can't place. While `scryfallDown`, it places nothing,
+// as when Scryfall is paused or failing. `resolved` records what it was asked.
 const CARDS: Record<string, { name: string; fullName: string }> = {
     'sol ring': { name: 'Sol Ring', fullName: 'Sol Ring' },
     'bonecrusher giant': {
@@ -34,8 +35,13 @@ const CARDS: Record<string, { name: string; fullName: string }> = {
         fullName: 'Bonecrusher Giant // Stomp'
     }
 };
+let scryfallDown: boolean;
+let resolved: string[];
 const names: NameResolver = {
     resolve: async (card) => {
+        resolved.push(card);
+        if (scryfallDown)
+            return { name: card, fullName: card, unavailable: true };
         const found = CARDS[card.toLowerCase()];
         return found
             ? { ...found, foundBy: 'index' }
@@ -101,6 +107,8 @@ describe('watches routes', () => {
             isAdmin: (user) => user.id === mod.id
         };
         time = 1000;
+        scryfallDown = false;
+        resolved = [];
         tests = [];
         refuse = null;
         list = { cards: [] };
@@ -361,6 +369,36 @@ describe('watches routes', () => {
                 'invalid-price'
             ]);
         expect(watches.count(alice.id)).toBe(0);
+    });
+
+    test('while Scryfall can’t be asked, a new card is refused as unavailable, not unknown', async () => {
+        scryfallDown = true;
+        const res = await save(alice, { card: 'Sol Ring' });
+        expect(res.status).toBe(503);
+        expect(await res.json()).toEqual({ error: 'lookup-unavailable' });
+        expect(watches.count(alice.id)).toBe(0);
+    });
+
+    test('a card already watched is updated without asking Scryfall again', async () => {
+        await save(alice, { card: 'Bonecrusher Giant' });
+        resolved = [];
+        scryfallDown = true;
+        const res = await save(alice, {
+            card: 'bonecrusher giant',
+            maxPrice: 50
+        });
+        expect(res.status).toBe(200);
+        expect(await res.json()).toMatchObject({
+            card: 'Bonecrusher Giant',
+            maxPrice: 50
+        });
+        expect(resolved).toEqual([]);
+        expect(watches.ofUser(alice.id)).toMatchObject([
+            {
+                card: 'Bonecrusher Giant',
+                fullName: 'Bonecrusher Giant // Stomp'
+            }
+        ]);
     });
 
     test(`a user may watch at most ${MAX_WATCHES_PER_USER} cards, but may still renew those`, async () => {

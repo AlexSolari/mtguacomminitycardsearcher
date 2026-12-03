@@ -1,11 +1,14 @@
 // Against a local stand-in for Telegram's Bot API, never the real one.
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
 import type { CardResult } from '@/shared/search-result';
+import { CARDS, plural } from '@/shared/i18n';
 import {
     foundMessage,
+    MAX_MESSAGE_LENGTH,
     MAX_OFFERS_PER_CARD,
     searchLink,
     TEST_MESSAGE,
+    USERNAME_RETRY_MS,
     WatchNotifier
 } from '@/server/watches/watch-notifier';
 import { ShopClient } from '@/server/outbound/shop-client';
@@ -21,11 +24,14 @@ const sent: { path: string; body: Record<string, unknown> }[] = [];
 // what getMe answers: the bot's username, or (null) an error
 let botName: string | null = 'cards_bot';
 let getMeCalls = 0;
+// how long getMe takes to answer
+let getMeDelay = 0;
 const server = Bun.serve({
     port: 0,
     async fetch(req) {
         if (new URL(req.url).pathname.endsWith('/getMe')) {
             getMeCalls++;
+            if (getMeDelay) await Bun.sleep(getMeDelay);
             return botName
                 ? Response.json({ ok: true, result: { username: botName } })
                 : Response.json({ ok: false }, { status: 500 });
@@ -56,7 +62,11 @@ const offer = (o: Partial<CardResult>): CardResult => ({
     ...o
 });
 
-const notifier = (origin: string, now: number) =>
+const notifier = (
+    origin: string,
+    now: number | (() => number),
+    usernameWaitMs?: number
+) =>
     new WatchNotifier(
         TOKEN,
         origin,
@@ -64,7 +74,8 @@ const notifier = (origin: string, now: number) =>
             intervalMs: 1,
             secret: TOKEN
         }),
-        () => now
+        typeof now === 'number' ? () => now : now,
+        usernameWaitMs
     );
 
 describe('foundMessage', () => {
@@ -81,7 +92,7 @@ describe('foundMessage', () => {
                             foil: true,
                             condition: 'NM',
                             language: 'EN',
-                            url: 'https://paytowin.example/a?b=1&c=<2>'
+                            url: 'https://paytowin.example/a?b=1&c=<2>&d="3"'
                         }),
                         offer({
                             shop: 'traders',
@@ -106,7 +117,7 @@ describe('foundMessage', () => {
                 '🔔 <b>З’явилися в наявності</b>',
                 '',
                 '<b>Sol Ring</b>',
-                '• <a href="https://paytowin.example/a?b=1&amp;c=&lt;2&gt;">PayToWin</a>: 45 ₴ · foil · NM · EN',
+                '• <a href="https://paytowin.example/a?b=1&amp;c=&lt;2&gt;&amp;d=&quot;3&quot;">PayToWin</a>: 45 ₴ · foil · NM · EN',
                 '• <a href="https://t.me/trader">Гравці</a>: @trader',
                 '• <a href="https://paytowin.example/sol-ring">Mana Vault</a>: від 30 ₴',
                 '',
@@ -119,6 +130,26 @@ describe('foundMessage', () => {
                 '• і ще 2 пропозиції'
             ].join('\n')
         );
+    });
+
+    test('lists the cards that fit in one message and counts the rest', () => {
+        const long = (i: number) =>
+            offer({ url: `https://paytowin.example/${'x'.repeat(150)}/${i}` });
+        const found = Array.from({ length: 30 }, (_, i) => ({
+            card: `Card ${i}`,
+            offers: Array.from({ length: MAX_OFFERS_PER_CARD }, (_, j) =>
+                long(j)
+            )
+        }));
+        const message = foundMessage(found);
+        expect(message.length).toBeLessThanOrEqual(MAX_MESSAGE_LENGTH + 30);
+        const listed = message.match(/<b>Card \d+<\/b>/g)!.length;
+        expect(listed).toBeGreaterThan(0);
+        expect(listed).toBeLessThan(30);
+        expect(
+            message.endsWith(`<b>і ще ${plural(30 - listed, CARDS)}</b>`)
+        ).toBe(true);
+        expect(foundMessage(found.slice(0, listed))).not.toContain('і ще');
     });
 
     test('searchLink opens the site with the cards searched', () => {
@@ -186,6 +217,7 @@ describe('the bot', () => {
     beforeEach(() => {
         botName = 'cards_bot';
         getMeCalls = 0;
+        getMeDelay = 0;
     });
 
     test('its username is asked of Telegram once', async () => {
@@ -195,13 +227,27 @@ describe('the bot', () => {
         expect(getMeCalls).toBe(1);
     });
 
-    test('a failed lookup gives null, and is asked again next time', async () => {
-        const n = notifier('https://cards.example', NOON);
+    test(`a failed lookup gives null, and is asked again after ${USERNAME_RETRY_MS / 60_000} minutes`, async () => {
+        let time = NOON;
+        const n = notifier('https://cards.example', () => time);
         botName = null;
         expect(await n.botUsername()).toBeNull();
         botName = 'cards_bot';
+        time += USERNAME_RETRY_MS - 1;
+        expect(await n.botUsername()).toBeNull();
+        expect(getMeCalls).toBe(1);
+        time += 1;
         expect(await n.botUsername()).toBe('cards_bot');
         expect(getMeCalls).toBe(2);
+    });
+
+    test('a slow lookup gives null at once, and its answer the next caller', async () => {
+        const n = notifier('https://cards.example', NOON, 20);
+        getMeDelay = 100;
+        expect(await n.botUsername()).toBeNull();
+        await Bun.sleep(150);
+        expect(await n.botUsername()).toBe('cards_bot');
+        expect(getMeCalls).toBe(1);
     });
 
     test('the test message links to the watches page', async () => {

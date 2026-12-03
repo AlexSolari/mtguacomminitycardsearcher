@@ -186,12 +186,13 @@ describe('ScryfallNameResolver', () => {
         expect(requests).toHaveLength(10_002);
     });
 
-    test('any other failure is logged, searched as typed, and retried next time', async () => {
+    test('any other failure is logged, searched as typed, marked unavailable, and retried next time', async () => {
         const { client, requests } = fakeScryfall(() => new HttpError(503));
         const resolver = new ScryfallNameResolver(client);
         expect(await resolver.resolve('Sol Ring')).toEqual({
             name: 'Sol Ring',
-            fullName: 'Sol Ring'
+            fullName: 'Sol Ring',
+            unavailable: true
         });
         await resolver.resolve('Sol Ring');
         expect(requests).toHaveLength(2);
@@ -209,7 +210,8 @@ describe('ScryfallNameResolver', () => {
         const resolver = new ScryfallNameResolver(client);
         expect(await resolver.resolve('Sol Ring')).toEqual({
             name: 'Sol Ring',
-            fullName: 'Sol Ring'
+            fullName: 'Sol Ring',
+            unavailable: true
         });
         await resolver.resolve('Sol Ring');
         expect(requests).toHaveLength(2); // not cached: the next search tries again
@@ -528,12 +530,19 @@ describe('ScryfallNameResolver after a 429', () => {
             }
         } as unknown as ShopClient;
         const resolver = new ScryfallNameResolver(client, () => now, client);
-        const asTyped = { name: 'sol rng', fullName: 'sol rng' };
+        const asTyped = {
+            name: 'sol rng',
+            fullName: 'sol rng',
+            unavailable: true
+        } as const;
         expect(await resolver.resolve('sol rng')).toEqual(asTyped);
         expect(await resolver.resolve('sol rng')).toEqual(asTyped);
         expect(
             await Promise.all(resolver.resolveAll(['sol rng', 'daze']))
-        ).toEqual([asTyped, { name: 'daze', fullName: 'daze' }]);
+        ).toEqual([
+            asTyped,
+            { name: 'daze', fullName: 'daze', unavailable: true as const }
+        ]);
         expect(requests).toHaveLength(1);
         expect(logs).toMatchObject([
             {

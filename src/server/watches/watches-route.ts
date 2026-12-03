@@ -15,7 +15,10 @@ import {
 } from '@/shared/watches';
 import { normalize } from '@/shared/matching';
 import { MAX_SEARCH_RESULTS } from '@/shared/account';
-import type { NameResolver } from '@/server/scryfall/name-resolver';
+import type {
+    NameResolver,
+    ResolvedName
+} from '@/server/scryfall/name-resolver';
 import { isSearchableName } from '@/server/search/search-route';
 import { sessionGuard, type SessionAuth } from '@/server/auth/signed-in';
 import type { User } from '@/server/auth/user-store';
@@ -39,7 +42,7 @@ import type { WatchNotifier } from '@/server/watches/watch-notifier';
 
 // A user's card watches:
 //   GET    /api/watches                    → MyWatches
-//   POST   /api/watches {card, maxPrice?}  → Watch: added, or updated and renewed | 400 {error: WatchError}
+//   POST   /api/watches {card, maxPrice?}  → Watch: added, or updated and renewed | 400/503 {error: WatchError}
 //   DELETE /api/watches/:id                → 204
 //   POST   /api/watches/test               → 204: a message from the bot | 4xx/5xx {error: TestMessageError}
 //   POST   /api/watches/import {link}      → ImportedCards: a list's cards, to pick from | 4xx/5xx {error: WatchImportError}
@@ -195,17 +198,23 @@ export function watchesHandlers(
             const price = maxPrice(body?.maxPrice);
             if (price === undefined)
                 return error('invalid-price' satisfies WatchError, 400);
-            const { name, fullName, foundBy } = await names.resolve(
-                typed,
-                req.signal
-            );
+            const mine = watches.ofUser(user.id);
+            // a card already watched, as /watches sends it to change its price, is known: Scryfall isn't asked again
+            const known = mine.find((w) => w.nameKey === normalize(typed));
+            const { name, fullName, foundBy, unavailable }: ResolvedName = known
+                ? {
+                      name: known.card,
+                      fullName: known.fullName,
+                      foundBy: 'scryfall'
+                  }
+                : await names.resolve(typed, req.signal);
+            if (unavailable)
+                return error('lookup-unavailable' satisfies WatchError, 503);
             // a name nothing could place would be checked forever for a card that doesn't exist
             if (!foundBy)
                 return error('unknown-card' satisfies WatchError, 400);
             const nameKey = normalize(name);
-            const existing = watches
-                .ofUser(user.id)
-                .some((w) => w.nameKey === nameKey);
+            const existing = mine.some((w) => w.nameKey === nameKey);
             if (!existing && watches.count(user.id) >= MAX_WATCHES_PER_USER)
                 return error('too-many' satisfies WatchError, 400);
             const at = now();

@@ -65,6 +65,7 @@ export type WatchRequest = { card: string; maxPrice?: number | null };
 export type WatchError =
     | 'invalid-card' // not a name a card could have
     | 'unknown-card' // Scryfall knows no such card
+    | 'lookup-unavailable' // Scryfall couldn't be asked just now (503): the card may exist, try again later
     | 'invalid-price' // not a whole number from 1 to MAX_WATCH_PRICE (or null)
     | 'too-many'; // the user has MAX_WATCHES_PER_USER already
 

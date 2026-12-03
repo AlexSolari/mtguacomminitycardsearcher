@@ -15,11 +15,13 @@ const MAX_CACHED = 10_000;
 // `name` is what shops search for: the typed name when it already is the card or one of its faces, else the front
 // face. `fullName` is Scryfall's name for the whole card ("Bonecrusher Giant // Stomp"), for APIs that match only
 // that (Nerdik's batch search). Both are the typed name when Scryfall can't place it. `foundBy` says what placed it:
-// the local index or Scryfall's API (or its answer, cached); absent when nothing did.
+// the local index or Scryfall's API (or its answer, cached); absent when nothing did. `unavailable`: Scryfall wasn't
+// asked or didn't answer (paused after a 429, down, failing), so the name may still be a card.
 export type ResolvedName = {
     name: string;
     fullName: string;
     foundBy?: 'index' | 'scryfall';
+    unavailable?: true;
 };
 
 // `resolveAll` resolves a whole list, a promise per name in list order; without it, each name is resolved alone.
@@ -129,14 +131,14 @@ export class ScryfallNameResolver implements NameResolver {
             if (signal?.aborted) throw err;
             if (err instanceof HttpError && err.status === 404) found = null;
             // already logged once, when the pause began; not cached
-            else if (err instanceof LookupsPaused) return resolveAs(card, null);
+            else if (err instanceof LookupsPaused) return unavailable(card);
             else {
                 // not cached: the next search tries again
                 logger.warn('name lookup failed, searching as typed', {
                     card,
                     error: err
                 });
-                return resolveAs(card, null);
+                return unavailable(card);
             }
         }
         this.remember(key, found);
@@ -269,6 +271,11 @@ function resolveAs(
         ? { name: pickName(typed, found), fullName: found.name, foundBy }
         : { name: typed, fullName: typed };
 }
+
+const unavailable = (typed: string): ResolvedName => ({
+    ...resolveAs(typed, null),
+    unavailable: true
+});
 
 // Keeps the typed name when it already is the card (or one of its faces), so "Insectile Aberration" isn't
 // swapped for the front face, and "aether vial" isn't rewritten for nothing. Otherwise, the front face: shops
