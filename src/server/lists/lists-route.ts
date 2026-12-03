@@ -12,7 +12,7 @@ import { sessionGuard, type SessionAuth } from '@/server/auth/signed-in';
 import { findListLinks, LIST_SOURCES } from '@/server/lists/list-link';
 import { logger } from '@/server/observability/logger';
 import { error, noContent, noStore, rowId } from '@/server/http/json-route';
-import { readJson } from '@/server/http/read-body';
+import { readJson, SMALL_BODY_BYTES } from '@/server/http/read-body';
 
 // A trader's own lists (their moderation is in admin-route.ts):
 //   GET    /api/lists                    → MyLists
@@ -24,8 +24,6 @@ import { readJson } from '@/server/http/read-body';
 // send them with it, and a cross-site JSON POST would need a CORS preflight.
 
 export const MAX_LISTS_PER_USER = 25;
-// An exchange rate; anything bigger isn't from our frontend.
-const MAX_BODY_BYTES = 2048;
 // A trader's message with their links: a Telegram message is at most 4096 characters, a few more once in JSON.
 const MAX_MESSAGE_BYTES = 16384;
 
@@ -137,7 +135,7 @@ export function listsHandlers(
 
         setRate: signedIn(async (user, req) => {
             const rate = usdRate(
-                (await readJson(req, MAX_BODY_BYTES))?.usdRate
+                (await readJson(req, SMALL_BODY_BYTES))?.usdRate
             );
             if (rate === undefined)
                 return error('invalid-rate' satisfies RateError, 400);
@@ -149,7 +147,7 @@ export function listsHandlers(
         setListRate: signedIn(async (user, req, id: string) => {
             const listId = rowId(id);
             const rate = usdRate(
-                (await readJson(req, MAX_BODY_BYTES))?.usdRate
+                (await readJson(req, SMALL_BODY_BYTES))?.usdRate
             );
             if (rate === undefined)
                 return error('invalid-rate' satisfies RateError, 400);

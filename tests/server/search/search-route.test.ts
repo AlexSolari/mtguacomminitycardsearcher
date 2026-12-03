@@ -11,11 +11,8 @@ import type { CardSearcher } from '@/server/search/card-searcher';
 import { CardSearchService } from '@/server/search/card-search-service';
 import { InFlightLimiter } from '@/server/http/in-flight-limiter';
 import { RateLimiter } from '@/server/http/rate-limiter';
-import {
-    MAX_NAME_LENGTH,
-    MAX_SEARCH_BYTES,
-    searchHandler
-} from '@/server/search/search-route';
+import { MAX_NAME_LENGTH } from '@/server/search/searchable-name';
+import { MAX_SEARCH_BYTES, searchHandler } from '@/server/search/search-route';
 import { withSpan } from '@/server/observability/tracing';
 import { VisitorIds } from '@/server/observability/visitor-id';
 import { captureLogs } from '../capture-logs';

@@ -32,7 +32,7 @@ Where: `search` in `gin-card-searcher.ts`, `nerdik-card-searcher.ts`, `magicswam
 
 ## Consequences
 
-- A rejected name costs extra requests from a shared budget. `isSearchableName` in `src/server/search/search-route.ts` drops names that can't be cards before they reach the shops.
+- A rejected name costs extra requests from a shared budget. `isSearchableName` in `src/server/search/searchable-name.ts` drops names that can't be cards before they reach the shops.
 - A new batched API needs an echo field passed to `pairAnswers`, or a way to sort answers back by name; without one, a dropped answer can only be caught when the counts differ.
 - Moving parsing into `send` would let one bad answer fail every card in the batch.
 - Don't add 401, 403 or 429 to `rejectsInput`.

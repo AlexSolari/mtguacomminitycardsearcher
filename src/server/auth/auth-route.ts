@@ -6,6 +6,7 @@ import {
 import type { User, UserStore } from '@/server/auth/user-store';
 import { logger } from '@/server/observability/logger';
 import { RateLimiter, type Bucket } from '@/server/http/rate-limiter';
+import { error, noStore } from '@/server/http/json-route';
 import type { TelegramLogin } from '@/server/auth/telegram-login';
 import { codeChallenge, randomToken, tokenHash } from '@/server/auth/tokens';
 
@@ -65,10 +66,7 @@ const cookie = (name: string, value: string, path: string, maxAgeMs: number) =>
     `${name}=${value}; Path=${path}; Max-Age=${Math.floor(maxAgeMs / 1000)}; HttpOnly; Secure; SameSite=Lax`;
 
 const redirect = (location: string, ...cookies: string[]) => {
-    const headers = new Headers({
-        Location: location,
-        'Cache-Control': 'no-store'
-    });
+    const headers = new Headers({ Location: location, ...noStore });
     for (const c of cookies) headers.append('Set-Cookie', c);
     return new Response(null, { status: 302, headers });
 };
@@ -96,20 +94,22 @@ export function authHandlers(
         const token = readCookie(req, SESSION_COOKIE);
         return token ? users.sessionUser(tokenHash(token), now()) : null;
     };
+    const isAdmin = (user: User) => admins.has(user.telegramId);
     const clearLogin = cookie(LOGIN_COOKIE, '', '/api/auth', 0);
+    // the answer to signing out and to deleting the account: the session cookie, cleared
+    const signedOut = () =>
+        new Response(null, {
+            status: 204,
+            headers: { 'Set-Cookie': cookie(SESSION_COOKIE, '', '/', 0) }
+        });
 
     return {
         currentUser,
-
-        isAdmin: (user: User) => admins.has(user.telegramId),
+        isAdmin,
 
         // `req`'s `?next=` is the page to come back to (see returnPage), kept in the login cookie.
         login(req?: Request): Response {
-            if (!telegram)
-                return Response.json(
-                    { error: 'Sign-in is not configured' },
-                    { status: 503 }
-                );
+            if (!telegram) return error('Sign-in is not configured', 503);
             const state = randomToken(16);
             const verifier = randomToken();
             const next = returnPage(
@@ -195,39 +195,27 @@ export function authHandlers(
                 user: user && {
                     username: user.username,
                     displayName: user.displayName,
-                    admin: admins.has(user.telegramId)
+                    admin: isAdmin(user)
                 },
                 loginEnabled: telegram !== null
             };
-            return Response.json(state, {
-                headers: { 'Cache-Control': 'no-store' }
-            });
+            return Response.json(state, { headers: noStore });
         },
 
         logout(req: Request): Response {
             const token = readCookie(req, SESSION_COOKIE);
             if (token) users.endSession(tokenHash(token));
-            return new Response(null, {
-                status: 204,
-                headers: { 'Set-Cookie': cookie(SESSION_COOKIE, '', '/', 0) }
-            });
+            return signedOut();
         },
 
         // Everything stored about the user goes: their sessions, lists, the lists' cards and their watches go with
         // them (the tables' ON DELETE CASCADE). Signing in again starts a new account.
         deleteAccount(req: Request): Response {
             const user = currentUser(req);
-            if (!user)
-                return Response.json(
-                    { error: 'Not signed in' },
-                    { status: 401 }
-                );
+            if (!user) return error('Not signed in', 401);
             users.remove(user.id);
             logger.info('account deleted', { user: user.id });
-            return new Response(null, {
-                status: 204,
-                headers: { 'Set-Cookie': cookie(SESSION_COOKIE, '', '/', 0) }
-            });
+            return signedOut();
         }
     };
 }

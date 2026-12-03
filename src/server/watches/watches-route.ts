@@ -19,7 +19,7 @@ import type {
     NameResolver,
     ResolvedName
 } from '@/server/scryfall/name-resolver';
-import { isSearchableName } from '@/server/search/search-route';
+import { isSearchableName } from '@/server/search/searchable-name';
 import { sessionGuard, type SessionAuth } from '@/server/auth/signed-in';
 import type { User } from '@/server/auth/user-store';
 import type {
@@ -28,15 +28,21 @@ import type {
     WatchStore
 } from '@/server/watches/watch-store';
 import { CHECK_CAPACITY } from '@/server/watches/watch-checker';
-import { sellerMatcher } from '@/server/lists/admin-route';
+import { userMatcher } from '@/server/auth/user-matcher';
 import { parseListLink } from '@/server/lists/list-link';
 import {
     ListRefreshFailure,
     type ListReader
 } from '@/server/lists/list-reader';
 import { logger } from '@/server/observability/logger';
-import { error, noContent, noStore, rowId } from '@/server/http/json-route';
-import { readJson } from '@/server/http/read-body';
+import {
+    error,
+    noContent,
+    noStore,
+    rowId,
+    searchQuery
+} from '@/server/http/json-route';
+import { readJson, SMALL_BODY_BYTES } from '@/server/http/read-body';
 import { HttpError } from '@/server/outbound/shop-client';
 import type { WatchNotifier } from '@/server/watches/watch-notifier';
 
@@ -50,17 +56,12 @@ import type { WatchNotifier } from '@/server/watches/watch-notifier';
 //   DELETE /api/admin/watches/:id          → 204: any user's watch, for moderators (bans are admin-route.ts's)
 // Everything needs a session; writes take JSON only (see lists-route.ts).
 
-// A card name and a price; anything bigger isn't from our frontend.
-const MAX_BODY_BYTES = 2048;
 const WATCH_MS = WATCH_DAYS * 24 * 60 * 60_000;
-
-// Longer than any username or card name; anything longer is cut.
-const MAX_QUERY = 200;
 
 // A moderator's search: "@name" or a piece of a username or Telegram name finds a user with all their watches;
 // anything else also finds the watches on cards whose name has it.
 function watcherMatcher(query: string): (w: OwnedWatch) => boolean {
-    const user = sellerMatcher(query);
+    const user = userMatcher(query);
     if (query.startsWith('@')) return (w) => user(w.owner);
     const needle = normalize(query);
     return (w) => user(w.owner) || normalize(w.card).includes(needle);
@@ -190,7 +191,7 @@ export function watchesHandlers(
         // The card is looked up as a search would, and stored by Scryfall's name, so every user watching it shares
         // one check, and the checker never asks Scryfall again.
         save: signedIn(async (user, req) => {
-            const body = await readJson(req, MAX_BODY_BYTES);
+            const body = await readJson(req, SMALL_BODY_BYTES);
             const typed =
                 typeof body?.card === 'string' ? body.card.trim() : '';
             if (!isSearchableName(typed))
@@ -245,7 +246,7 @@ export function watchesHandlers(
         // Reads the list now, through its source's client, and answers its cards; adding them is the client's, card by
         // card, so each is checked as any other.
         importList: signedIn(async (user, req) => {
-            const body = await readJson(req, MAX_BODY_BYTES);
+            const body = await readJson(req, SMALL_BODY_BYTES);
             const link =
                 typeof body?.link === 'string'
                     ? parseListLink(body.link.trim())
@@ -279,10 +280,7 @@ export function watchesHandlers(
         }),
 
         everyone: signedIn((_user, req) => {
-            const query = new URL(req.url).searchParams
-                .get('q')
-                ?.trim()
-                .slice(0, MAX_QUERY);
+            const query = searchQuery(req);
             const all = watches.everyone();
             const body: ModeratedWatches = {
                 watchers: byWatcher(

@@ -1,3 +1,7 @@
+// A body from one of our forms (a moderator's decision, an exchange rate, a card and its price); anything bigger
+// isn't from our frontend.
+export const SMALL_BODY_BYTES = 2048;
+
 // The request's body as text, or null when it's over `maxBytes` (or the read fails). Bytes are counted as they're
 // read, since Content-Length can be missing or lie (ADR 0004).
 export async function readText(

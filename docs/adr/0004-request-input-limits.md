@@ -24,7 +24,7 @@ Bun's default `maxRequestBodySize` is 128 MB. It's set to 1 MB: a search of 100 
 - holding any of `{}<>$=`, which no card name uses but injection probes do (`{"$ne": null}`, `<machineKey …>`),
 - empty after `normalize` (`"!!!"` would otherwise match every listing).
 
-A dropped name gets an empty result at once. The reason is cost: in a batched API, a name the shop rejects makes the whole batch fail, and `Batcher` spends extra requests halving it to isolate the bad one. Where: `src/server/search/search-route.ts` (`isSearchableName`, `NOT_IN_NAMES`).
+A dropped name gets an empty result at once. The reason is cost: in a batched API, a name the shop rejects makes the whole batch fail, and `Batcher` spends extra requests halving it to isolate the bad one. Where: `src/server/search/searchable-name.ts` (`isSearchableName`, `NOT_IN_NAMES`), which searches (`search-route.ts`) and card watches (`watches-route.ts`) both check.
 
 ### 4. The 100-card cap counts every entry sent, searchable or not
 

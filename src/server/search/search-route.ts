@@ -1,10 +1,13 @@
 import { SpanKind, SpanStatusCode, type Span } from '@opentelemetry/api';
-import { normalize } from '@/shared/matching';
 import {
     FIRST_REQUEST_CARDS,
     MAX_CARDS_PER_REQUEST
 } from '@/shared/search-request';
 import { readText } from '@/server/http/read-body';
+import {
+    isSearchableName,
+    MAX_NAME_LENGTH
+} from '@/server/search/searchable-name';
 import type { SearchResult, SearchUpdate } from '@/shared/search-result';
 import type { ShopLimit } from '@/server/search/card-search-service';
 import type { InFlightLimiter } from '@/server/http/in-flight-limiter';
@@ -28,24 +31,9 @@ import { VisitorIds } from '@/server/observability/visitor-id';
 
 const LOGGED_NAMES = 5;
 
-// The longest card name is 141 characters (ADR 0004).
-export const MAX_NAME_LENGTH = 150;
 // A full request is at most MAX_CARDS_PER_REQUEST names of MAX_NAME_LENGTH characters, 4 UTF-8 bytes each at worst,
 // plus the JSON around them (ADR 0004).
 export const MAX_SEARCH_BYTES = 64 * 1024;
-// No card name uses these; injection probes do (ADR 0004).
-const NOT_IN_NAMES = /[{}<>$=]/;
-
-// Whether a name could be a card; anything else never reaches the shops (ADR 0004).
-// `normalize` leaves nothing of a name with nothing searchable ("!!!" would otherwise match every listing).
-export function isSearchableName(name: string) {
-    return (
-        name.length <= MAX_NAME_LENGTH &&
-        !NOT_IN_NAMES.test(name) &&
-        normalize(name) !== ''
-    );
-}
-
 type CardSearch = {
     search(
         card: string,

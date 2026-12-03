@@ -10,8 +10,15 @@ import { sessionGuard, type SessionAuth } from '@/server/auth/signed-in';
 import { LIST_SOURCES, parseListLink } from '@/server/lists/list-link';
 import { myList } from '@/server/lists/lists-route';
 import { logger } from '@/server/observability/logger';
-import { error, noContent, noStore, rowId } from '@/server/http/json-route';
-import { readJson } from '@/server/http/read-body';
+import {
+    error,
+    noContent,
+    noStore,
+    rowId,
+    searchQuery
+} from '@/server/http/json-route';
+import { readJson, SMALL_BODY_BYTES } from '@/server/http/read-body';
+import { userMatcher } from '@/server/auth/user-matcher';
 
 // Moderation of traders' lists and of the traders themselves:
 //   GET    /api/admin/lists?status=…     → ModeratedList[] (pending by default)
@@ -22,29 +29,12 @@ import { readJson } from '@/server/http/read-body';
 //   POST   /api/admin/users/:id {banned} → 204
 // All need a moderator's session. Writes take JSON only, as in lists-route.ts.
 
-// A moderator's decision; anything bigger isn't from our frontend.
-const MAX_BODY_BYTES = 2048;
-
 const STATUSES = new Set<ListStatus>(['pending', 'approved', 'rejected']);
 
 // A moderator's search gives at most MAX_SEARCH_RESULTS lists (newest first) or sellers (most recently signed in
 // first).
-// Longer than any username, title or link; anything longer is cut.
-const MAX_QUERY = 200;
 
 const lower = (text: string) => text.toLocaleLowerCase('uk');
-
-// "@name" is the start of a seller's username (what "Показати списки" sends); anything else, a piece of their
-// username or Telegram name. Ignoring case, Cyrillic too, which SQLite's LIKE wouldn't.
-export function sellerMatcher(query: string) {
-    if (query.startsWith('@')) {
-        const start = lower(query.slice(1));
-        return (s: { username: string }) => lower(s.username).startsWith(start);
-    }
-    const needle = lower(query);
-    return (s: { username: string; displayName: string }) =>
-        [s.username, s.displayName].some((f) => lower(f).includes(needle));
-}
 
 // Whether a list matches a moderator's search: a pasted link finds its list however it's spelled
 // (parseListLink); "@name" finds the seller's lists; anything else is a piece of the seller's username or name,
@@ -54,7 +44,7 @@ function listMatcher(query: string) {
     if (link)
         return (l: ReviewedList) =>
             l.source === link.source && l.ref === link.ref;
-    const seller = sellerMatcher(query);
+    const seller = userMatcher(query);
     if (query.startsWith('@')) return seller;
     const needle = lower(query);
     return (l: ReviewedList) =>
@@ -107,8 +97,7 @@ export function adminHandlers(
 
     return {
         queue: signedIn((_user, req) => {
-            const params = new URL(req.url).searchParams;
-            const query = params.get('q')?.trim().slice(0, MAX_QUERY);
+            const query = searchQuery(req);
             if (query) {
                 const body: ModeratedList[] = lists
                     .withStatus()
@@ -117,7 +106,8 @@ export function adminHandlers(
                     .map(moderatedList);
                 return Response.json(body, { headers: noStore });
             }
-            const status = params.get('status') ?? 'pending';
+            const status =
+                new URL(req.url).searchParams.get('status') ?? 'pending';
             if (!STATUSES.has(status as ListStatus))
                 return error('Unknown status', 400);
             const body: ModeratedList[] = lists
@@ -128,7 +118,7 @@ export function adminHandlers(
 
         review: signedIn(async (user, req, id: string) => {
             const listId = rowId(id);
-            const status = (await readJson(req, MAX_BODY_BYTES))?.status;
+            const status = (await readJson(req, SMALL_BODY_BYTES))?.status;
             if (status !== 'approved' && status !== 'rejected')
                 return error('Unknown status', 400);
             if (!listId || !lists.review(listId, status, now()))
@@ -143,7 +133,7 @@ export function adminHandlers(
         }, true),
 
         refresh: signedIn(async (user, req) => {
-            const body = await readJson(req, MAX_BODY_BYTES);
+            const body = await readJson(req, SMALL_BODY_BYTES);
             const ids = body?.ids;
             const which =
                 body?.all === true
@@ -165,13 +155,10 @@ export function adminHandlers(
         }, true),
 
         sellers: signedIn((_user, req) => {
-            const query = new URL(req.url).searchParams
-                .get('q')
-                ?.trim()
-                .slice(0, MAX_QUERY);
+            const query = searchQuery(req);
             const body: ModeratedSeller[] = users
                 .sellers()
-                .filter(query ? sellerMatcher(query) : () => true)
+                .filter(query ? userMatcher(query) : () => true)
                 .slice(0, MAX_SEARCH_RESULTS)
                 .map((s) => moderatedSeller(s, auth.isAdmin));
             return Response.json(body, { headers: noStore });
@@ -179,7 +166,7 @@ export function adminHandlers(
 
         ban: signedIn(async (user, req, id: string) => {
             const userId = rowId(id);
-            const banned = (await readJson(req, MAX_BODY_BYTES))?.banned;
+            const banned = (await readJson(req, SMALL_BODY_BYTES))?.banned;
             if (typeof banned !== 'boolean') return error('Bad request', 400);
             const target = userId ? users.get(userId) : null;
             if (!target) return error('Not found', 404);
