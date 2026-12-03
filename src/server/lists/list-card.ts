@@ -33,8 +33,12 @@ export type ParsedList = {
     cards: ListCard[];
 };
 
+// More copies than any trader holds. A row past it ("99999999999999999999 Sol Ring") would overflow the STRICT
+// INTEGER column and fail the list's every refresh, so rows are capped at it.
+export const MAX_QUANTITY = 10_000;
+
 // Adds up rows for the same printing, which lists repeat across sections (a card in the main deck and the
-// sideboard), keeping the first row's order.
+// sideboard), keeping the first row's order. Each row, summed or not, is capped at MAX_QUANTITY.
 export function mergeRows(cards: ListCard[]): ListCard[] {
     const rows = new Map<string, ListCard>();
     for (const card of cards) {
@@ -50,5 +54,7 @@ export function mergeRows(cards: ListCard[]): ListCard[] {
         if (seen) seen.quantity += card.quantity;
         else rows.set(key, { ...card });
     }
+    for (const row of rows.values())
+        row.quantity = Math.min(row.quantity, MAX_QUANTITY);
     return [...rows.values()];
 }

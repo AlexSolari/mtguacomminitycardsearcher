@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { MAX_QUANTITY } from '@/server/lists/list-card';
 import { parseMtggoldfish } from '@/server/lists/parsers/mtggoldfish';
 import { html } from '../../parser-fixtures';
 
@@ -145,6 +146,21 @@ describe('mtggoldfish', () => {
                 )
             )
         ).toEqual({ cards: [] });
+    });
+
+    // past the cap, the row wouldn't fit the STRICT INTEGER column and the list's every refresh would fail
+    test('a quantity past MAX_QUANTITY is capped', () => {
+        expect(parseMtggoldfish(page('99999999999999999999 Sol Ring'))).toEqual(
+            {
+                cards: [
+                    {
+                        name: 'Sol Ring',
+                        quantity: MAX_QUANTITY,
+                        finish: 'nonfoil'
+                    }
+                ]
+            }
+        );
     });
 
     // a page without the deck field is how a redesign shows up; the caller reports it rather than emptying the list

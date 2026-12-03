@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'bun:test';
-import { mergeRows, type ListCard } from '@/server/lists/list-card';
+import {
+    MAX_QUANTITY,
+    mergeRows,
+    type ListCard
+} from '@/server/lists/list-card';
 
 describe('mergeRows', () => {
     test('adds up the same printing, keeping first-seen order; other printings stay apart', () => {
@@ -37,6 +41,17 @@ describe('mergeRows', () => {
                 variant: 'Retro'
             }
         ]);
+    });
+
+    test('caps each row at MAX_QUANTITY, whether one row is past it or the rows add up past it', () => {
+        expect(
+            mergeRows([
+                { name: 'Sol Ring', quantity: 1e20, finish: 'nonfoil' },
+                { name: 'Counterspell', quantity: 6000, finish: 'nonfoil' },
+                { name: 'Counterspell', quantity: 6000, finish: 'nonfoil' },
+                { name: 'Opt', quantity: MAX_QUANTITY, finish: 'nonfoil' }
+            ]).map((c) => c.quantity)
+        ).toEqual([MAX_QUANTITY, MAX_QUANTITY, MAX_QUANTITY]);
     });
 
     test("doesn't change the rows it was given", () => {
