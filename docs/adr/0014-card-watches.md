@@ -48,7 +48,7 @@ The messages come from the sign-in bot (`TELEGRAM_BOT_TOKEN`); without a token, 
 
 ### 7. Buyers use the traders' accounts
 
-Watching needs the same Telegram sign-in as `/lists`, so one account serves both. Sign-in takes `?next=` and returns there (`returnPage`), but only to `/lists` or `/watches`, so a link to our sign-in can't send anyone to another site. Moderators' "Продавці" tab leaves out users with watches and no lists: they aren't sellers. Their watches are on a "Стеження" tab of their own, where a moderator can remove a watch or ban its owner (a banned user's watches aren't checked), with how many distinct cards are watched against the 480 the checker can search every 4 hours (`CHECK_CAPACITY`): the number to watch before the pace needs revisiting. Deleting the account deletes the watches with it.
+Watching needs the same Telegram sign-in as `/lists`, so one account serves both. Sign-in takes `?next=` and returns there (`returnPage`), but only to `/lists` or `/watches`, so a link to our sign-in can't send anyone to another site. Moderators' "Користувачі" tab (once "Продавці", which left buyers out) lists every user, a badge counting the cards each watches, so one search finds anyone to ban, buyer or trader. Their watches are on a "Стеження" tab of their own, where a moderator can remove a watch or ban its owner (a banned user's watches aren't checked), with how many distinct cards are watched against the 480 the checker can search every 4 hours (`CHECK_CAPACITY`): the number to watch before the pace needs revisiting. Deleting the account deletes the watches with it.
 
 ### 9. Importing a list to watch
 

@@ -86,8 +86,8 @@ export type SubmitListError = 'no-links';
 // POST /api/admin/refresh: the approved lists queued to be read again now (lists already queued aren't repeated).
 export type ListsRefreshed = { refreshed: number[] };
 
-// A seller as moderators see them (GET /api/admin/sellers?q=…): every signed-up user with lists or without, except
-// buyers who only watch cards (UserStore.sellers).
+// A user as moderators see them (GET /api/admin/sellers?q=…): every signed-up user, traders and buyers who only
+// watch cards alike (UserStore.sellers).
 export type ModeratedSeller = {
     id: number;
     username: string;
@@ -98,6 +98,7 @@ export type ModeratedSeller = {
     createdAt: number;
     lastLoginAt: number;
     lists: Record<ListStatus, number>; // how many of their lists are in each state
+    watches: number; // how many cards they watch
 };
 
 // A list in the moderation queue, with its owner (GET /api/admin/lists?status=…).

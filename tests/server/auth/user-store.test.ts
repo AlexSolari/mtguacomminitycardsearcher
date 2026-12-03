@@ -103,20 +103,22 @@ describe('UserStore', () => {
                 usdRate: null,
                 pending: 0,
                 approved: 0,
-                rejected: 0
+                rejected: 0,
+                watches: 0
             },
             {
                 ...users.get(a.id)!,
                 usdRate: 41,
                 pending: 1,
                 approved: 2,
-                rejected: 1
+                rejected: 1,
+                watches: 0
             }
         ]);
         expect(users.sellers()[0]?.banned).toBe(true);
     });
 
-    test('sellers leaves out buyers who only watch cards', () => {
+    test('sellers include buyers who only watch cards, with their watches counted', () => {
         const watch = (userId: number, key: string) =>
             db.run(
                 `INSERT INTO watches (user_id, name, name_key, full_name, created_at, expires_at)
@@ -136,14 +138,20 @@ describe('UserStore', () => {
             300
         );
         watch(buyer.id, 'sol ring');
+        watch(buyer.id, 'opt');
         watch(trader.id, 'sol ring');
-        db.run(
-            `INSERT INTO lists (user_id, source, ref, created_at) VALUES (?, 'manabox', 'x', 0)`,
-            [trader.id]
-        );
-        expect(users.sellers().map((s) => s.username)).toEqual([
-            newcomer.username,
-            trader.username
+        // two lists: the watches aren't counted once per list
+        for (const ref of ['x', 'y'])
+            db.run(
+                `INSERT INTO lists (user_id, source, ref, created_at) VALUES (?, 'manabox', ?, 0)`,
+                [trader.id, ref]
+            );
+        expect(
+            users.sellers().map((s) => [s.username, s.pending, s.watches])
+        ).toEqual([
+            [newcomer.username, 0, 0],
+            [trader.username, 2, 1],
+            [buyer.username, 0, 2]
         ]);
     });
 

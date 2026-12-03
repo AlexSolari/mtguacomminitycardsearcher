@@ -1,12 +1,14 @@
-import { List } from 'lucide-react';
+import { Bell, List } from 'lucide-react';
 import type { ModeratedSeller } from '@/shared/account';
+import { CARDS, plural } from '@/shared/i18n';
 import { formatDate } from '@/lib/format';
 import { BanButton, type Act } from '@/components/lists/moderated-list-item';
 import { Button } from '@/components/ui/button';
 import { setBanned } from '@/lib/account-api';
 
-// A seller on /admin's "Продавці" tab: who they are, their lists' states, exchange rate and dates. "Показати
-// списки" opens their lists; a moderator can't be banned.
+// A user on /admin's "Користувачі" tab: who they are, their lists' states, how many cards they watch (a badge, so
+// buyers who only watch stand out), exchange rate and dates. "Показати списки" opens their lists; a moderator
+// can't be banned.
 export function SellerItem({
     seller,
     busy,
@@ -41,6 +43,15 @@ export function SellerItem({
                         <span className='font-normal text-destructive'>
                             {' '}
                             · заблоковано
+                        </span>
+                    )}
+                    {seller.watches > 0 && (
+                        <span
+                            title='Стежить за картами'
+                            className='ml-2 inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 align-middle text-xs font-normal text-muted-foreground tabular-nums'
+                        >
+                            <Bell className='size-3' />
+                            {plural(seller.watches, CARDS)}
                         </span>
                     )}
                 </p>

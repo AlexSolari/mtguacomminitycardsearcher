@@ -16,6 +16,7 @@ export type SellerRow = User & {
     pending: number;
     approved: number;
     rejected: number;
+    watches: number;
 };
 
 export type TelegramProfile = {
@@ -56,20 +57,18 @@ export class UserStore {
         )!;
     }
 
-    // Every user with how many lists they have in each state, most recently signed in first: the moderators'
-    // "Продавці" tab. Buyers who only watch cards (they have watches and no lists) aren't sellers, and are left out;
-    // someone signed in with neither may be a trader about to add a list.
+    // Every user with how many lists they have in each state and how many cards they watch, most recently signed in
+    // first: the moderators' "Користувачі" tab, traders and buyers who only watch cards alike.
     sellers(): SellerRow[] {
         return this.db
             .query<Omit<SellerRow, 'banned'> & { banned: number }, []>(
                 `SELECT ${USER_COLUMNS}, users.usd_rate AS usdRate,
                         COUNT(CASE WHEN lists.status = 'pending' THEN 1 END) AS pending,
                         COUNT(CASE WHEN lists.status = 'approved' THEN 1 END) AS approved,
-                        COUNT(CASE WHEN lists.status = 'rejected' THEN 1 END) AS rejected
+                        COUNT(CASE WHEN lists.status = 'rejected' THEN 1 END) AS rejected,
+                        (SELECT COUNT(*) FROM watches WHERE watches.user_id = users.id) AS watches
                  FROM users LEFT JOIN lists ON lists.user_id = users.id
                  GROUP BY users.id
-                 HAVING COUNT(lists.id) > 0
-                     OR NOT EXISTS (SELECT 1 FROM watches WHERE watches.user_id = users.id)
                  ORDER BY users.last_login_at DESC, users.id DESC`
             )
             .all()

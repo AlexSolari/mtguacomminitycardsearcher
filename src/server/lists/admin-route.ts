@@ -16,7 +16,7 @@ import { readJson } from '@/server/http/read-body';
 // Moderation of traders' lists and of the traders themselves:
 //   GET    /api/admin/lists?status=…     → ModeratedList[] (pending by default)
 //   GET    /api/admin/lists?q=…          → ModeratedList[]: lists in any state, by seller, title or link
-//   GET    /api/admin/sellers?q=…        → ModeratedSeller[]: every seller, or those matching by name or @username
+//   GET    /api/admin/sellers?q=…        → ModeratedSeller[]: every user, or those matching by name or @username
 //   POST   /api/admin/lists/:id {status} → 204; approving reads the list at once (`onDue`)
 //   POST   /api/admin/refresh {ids}|{all: true} → {refreshed: number[]}: approved lists read again now (`onDue`)
 //   POST   /api/admin/users/:id {banned} → 204
@@ -76,7 +76,8 @@ const moderatedSeller = (
     usdRate: s.usdRate,
     createdAt: s.createdAt,
     lastLoginAt: s.lastLoginAt,
-    lists: { pending: s.pending, approved: s.approved, rejected: s.rejected }
+    lists: { pending: s.pending, approved: s.approved, rejected: s.rejected },
+    watches: s.watches
 });
 
 const moderatedList = (l: ReviewedList): ModeratedList => ({

@@ -182,7 +182,8 @@ describe('admin routes', () => {
             usdRate: 42,
             createdAt: 0,
             lastLoginAt: 0,
-            lists: { pending: 1, approved: 1, rejected: 0 }
+            lists: { pending: 1, approved: 1, rejected: 0 },
+            watches: 0
         });
         expect(all.find((s) => s.username === 'bob')?.banned).toBe(true);
         expect(all.find((s) => s.username === 'mod')?.admin).toBe(true);

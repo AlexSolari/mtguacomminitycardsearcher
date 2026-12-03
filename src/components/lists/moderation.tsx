@@ -35,19 +35,19 @@ const TABS: { tab: Tab; label: string }[] = [
     { tab: 'pending', label: 'На перевірці' },
     { tab: 'approved', label: 'Схвалені' },
     { tab: 'rejected', label: 'Відхилені' },
-    { tab: 'sellers', label: 'Продавці' },
+    { tab: 'sellers', label: 'Користувачі' },
     { tab: 'watches', label: 'Стеження' }
 ];
 
-// The tabs of lists; the others (sellers, watches) load and search their own
+// The tabs of lists; the others (users, watches) load and search their own
 const isListTab = (t: Tab): t is ListStatus =>
     t !== 'sellers' && t !== 'watches';
 const SEARCH_PLACEHOLDERS: Partial<Record<Tab, [string, string]>> = {
-    sellers: ['Пошук продавця: @username або ім’я', 'Пошук продавців'],
+    sellers: ['Пошук користувача: @username або ім’я', 'Пошук користувачів'],
     watches: ['Пошук: @користувач, ім’я або карта', 'Пошук стежень']
 };
 
-// The moderators' page (/admin, see AdminPage): the lists by state or found by the search, the sellers, and who
+// The moderators' page (/admin, see AdminPage): the lists by state or found by the search, the users, and who
 // watches which cards.
 export function Moderation() {
     const [tab, setTab] = useState<Tab>('pending');
@@ -236,7 +236,8 @@ export function Moderation() {
     );
 }
 
-// The "Продавці" tab: every seller (or those the search finds), most recently signed in first.
+// The "Користувачі" tab: every user, traders and card watchers (or those the search finds), most recently signed
+// in first.
 function Sellers({
     query,
     busy,
@@ -261,7 +262,7 @@ function Sellers({
     if (sellers.length === 0)
         return (
             <p className='text-muted-foreground'>
-                {query ? 'Нікого не знайдено.' : 'Продавців ще немає.'}
+                {query ? 'Нікого не знайдено.' : 'Користувачів ще немає.'}
             </p>
         );
     return (
