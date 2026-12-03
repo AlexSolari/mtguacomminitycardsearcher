@@ -1,4 +1,5 @@
 // How a card's offers are grouped and priced, for the result sections and the summary. Browser-only, pure.
+import { MAX_COUNT } from '@/lib/decklist';
 import { isArtSeries, isExactMatch, normalize } from '@/shared/matching';
 import type { CardResult, SearchResult } from '@/shared/search-result';
 import type { ShopId } from '@/shared/shops';
@@ -92,7 +93,7 @@ export function cheapestCopies(offers: CardResult[], count: number) {
     return { cost, copies };
 }
 
-// A list's entries with those for the same card merged, their counts added up (ADR 0011). Keyed by the card its
+// A list's entries with those for the same card merged, their counts added up to MAX_COUNT (ADR 0011). Keyed by the card its
 // search found, else the name as typed; the first entry's fields and result win, unless its result is still pending
 // and a later one's isn't. Entries keep their order, at their first line.
 export function mergeSameCard<
@@ -109,7 +110,7 @@ export function mergeSameCard<
         const pending = (r: SearchResult | null) => !!r?.pending?.length;
         merged.set(key, {
             ...seen,
-            count: seen.count + e.count,
+            count: Math.min(seen.count + e.count, MAX_COUNT),
             result:
                 pending(seen.result) && !pending(e.result)
                     ? e.result

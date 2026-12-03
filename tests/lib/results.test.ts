@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { MAX_COUNT } from '@/lib/decklist';
 import {
     cheapestCopies,
     discountOf,
@@ -296,6 +297,14 @@ describe('mergeSameCard', () => {
             { card: 'Bonecrusher Giant', count: 3, result: giant },
             { card: 'Shock', count: 4, result: result('Shock', []) }
         ]);
+    });
+
+    test('the counts added up are capped at MAX_COUNT', () => {
+        const [merged] = mergeSameCard([
+            { card: 'Bonecrusher Giant', count: 6000, result: giant },
+            { card: 'Bonecrusher Giant // Stomp', count: 6000, result: giant }
+        ]);
+        expect(merged!.count).toBe(MAX_COUNT);
     });
 
     test('before its result is in, an entry is keyed by its name as typed', () => {

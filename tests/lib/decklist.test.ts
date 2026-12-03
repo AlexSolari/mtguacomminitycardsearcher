@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { formatCardList, parseCardList } from '@/lib/decklist';
+import { formatCardList, MAX_COUNT, parseCardList } from '@/lib/decklist';
 
 describe('parseCardList', () => {
     test('plain names count once each', () => {
@@ -66,6 +66,20 @@ describe('parseCardList', () => {
         expect(parseCardList(text).cards).toEqual([
             { name: 'Lightning Bolt', count: 4 },
             { name: 'Pyroblast', count: 2 }
+        ]);
+    });
+
+    test('counts are capped at MAX_COUNT, whether one line is past it or repeats add up past it', () => {
+        const text = [
+            '100000000000000000000000000000000000000 Sol Ring',
+            '6000 Opt',
+            '6000x Opt',
+            '9999 Shock'
+        ].join('\n');
+        expect(parseCardList(text).cards).toEqual([
+            { name: 'Sol Ring', count: MAX_COUNT },
+            { name: 'Opt', count: MAX_COUNT },
+            { name: 'Shock', count: 9999 }
         ]);
     });
 

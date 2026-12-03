@@ -4,7 +4,8 @@ import { normalize } from '@/shared/matching';
 // common decklist exports — MTGGoldfish / MTGO (.txt) and MTG Arena:
 //
 //   Deck                          ← section headers are skipped
-//   4 Lightning Bolt              ← quantity ("4", "4x") becomes the count; 1 without one; repeats add up
+//   4 Lightning Bolt              ← quantity ("4", "4x") becomes the count; 1 without one; repeats add up,
+//                                   to MAX_COUNT at most
 //   1 Sol Ring (C21) 263          ← Arena set code + collector number stripped
 //   1 Fire // Ice (MH3) 290 *F*   ← foil marker stripped, split names kept
 //   SB: 2 Pyroblast               ← MTGO sideboard prefix stripped
@@ -15,6 +16,9 @@ import { normalize } from '@/shared/matching';
 const SECTION_HEADER =
     /^(deck|main ?deck|sideboard|side ?board|commander|companion|maybeboard|considering|about|name\b.*)$/i;
 const URL = /^https?:\/\/\S+$/i;
+
+// More copies than anyone buys. Past it, a count reads as "1e+38" and the totals and the plan run off the page.
+export const MAX_COUNT = 10_000;
 
 export type CardEntry = { name: string; count: number };
 export type ParsedList = { cards: CardEntry[]; links: string[] };
@@ -51,8 +55,8 @@ export function parseCardList(text: string): ParsedList {
 
         const count = Number(quantity?.[1] ?? 1) || 1;
         const seen = cards.get(key);
-        if (seen) seen.count += count;
-        else cards.set(key, { name, count });
+        if (seen) seen.count = Math.min(seen.count + count, MAX_COUNT);
+        else cards.set(key, { name, count: Math.min(count, MAX_COUNT) });
     }
 
     return { cards: [...cards.values()], links };
