@@ -105,6 +105,18 @@ describe('username', () => {
     });
 });
 
+test("by default the quiet hours go by the server's clock", async () => {
+    const client = new ShopClient(`http://localhost:${server.port}`, {
+        intervalMs: 1,
+        secret: TOKEN
+    });
+    await new TelegramBot(TOKEN, client).sendMessage(1, 'hi', {
+        text: 'Open',
+        url: 'https://cards.example/'
+    });
+    expect(sent[0]!.body.disable_notification).toBe(isQuietHour(Date.now()));
+});
+
 test('by default it writes through its own client to Telegram', () => {
     // nothing is sent: building it is what's checked
     expect(new TelegramBot(TOKEN)).toBeInstanceOf(TelegramBot);
