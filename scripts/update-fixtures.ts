@@ -125,7 +125,11 @@ const [mv] = (
     await manavault.fetchJson<any>(manavault.url('/api/v1/prices'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cards: [CARD], source: manavaultSource() })
+        body: JSON.stringify({
+            cards: [CARD],
+            source: manavaultSource(),
+            offers: true
+        })
     })
 ).answers;
 await save(

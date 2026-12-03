@@ -3,7 +3,7 @@ import { parseManavault } from '@/server/shops/manavault/manavault-parser';
 import { expectWellFormed, json } from '../../parser-fixtures';
 
 describe('manavault', () => {
-    test('API response: one result per printing, finish, condition and language', async () => {
+    test('API response: one result per offer', async () => {
         const results = parseManavault(await json('manavault-search.json'));
         expectWellFormed(results, 'manavault');
         expect(results).toMatchSnapshot();
@@ -65,6 +65,22 @@ describe('manavault', () => {
             foil: true,
             fromPrice: true
         });
+    });
+
+    test("sellers' offers alike but for stock merge, adding up their stock; any other difference keeps them apart", () => {
+        const results = parseManavault({
+            results: [
+                row,
+                { ...row, stock: 3 },
+                { ...row, price: 800 },
+                { ...row, language: 'RU' }
+            ]
+        });
+        expect(results.map((r) => [r.price, r.language, r.stock])).toEqual([
+            [770, 'EN', 5],
+            [800, 'EN', 2],
+            [770, 'RU', 2]
+        ]);
     });
 
     test('drops sold-out rows; a missing or zero price is unknown, not 0', () => {

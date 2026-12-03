@@ -160,6 +160,7 @@ Traders sign in with Telegram, add their MTGGoldfish, ManaBox or Moxfield lists 
     - The minute is a fixed window that starts at the API's first request after the last one ended (not at :00, not rolling). `WindowBudget` (`src/server/outbound/window-budget.ts`) mirrors it: requests go out at once until 55 are spent, then wait for the next window.
     - Our window is timed from when its first request _settles_, which is always after the API received it, plus a second. Timing it from the send could end ours before theirs. The 55 (not 60) covers a request that straddles two windows.
     - `POST /api/v1/prices` takes up to 50 names, and every 10 names count as one request. `ManavaultCardSearcher` sends batches of up to 50 and charges each `ceil(names / 10)`.
+    - Mana Vault is a marketplace. The searcher sends `offers: true`, for a row per seller's offer with its own price and stock; without it, a printing's offers in one finish, condition and language come as one "from" row with their stock added up, and the total prices every copy at the cheapest. Rows name no seller.
     - A 429 spends the rest of the window (`exhaust()`): the API has counted more than we have, e.g. another client on our IP.
     - A name the API rejects (under 2 letters) gets an `error` in its own answer rather than failing the batch; the searcher fails only that card.
 - **CartOn's GraphQL API allows 120 requests a minute per key**, shared by every user, and refuses any query scoring over 500 (`products`' and `offers`' `first` must also be 1–50).

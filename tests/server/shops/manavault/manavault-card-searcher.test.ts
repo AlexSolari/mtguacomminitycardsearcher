@@ -40,7 +40,7 @@ describe('ManavaultCardSearcher', () => {
         const requests: {
             url: string;
             init: RequestInit;
-            body: { cards: string[]; source: string };
+            body: { cards: string[]; source: string; offers: boolean };
         }[] = [];
         const client = {
             baseUrl: base,
@@ -129,7 +129,8 @@ describe('ManavaultCardSearcher', () => {
         });
         expect(requests[0]!.body).toEqual({
             cards: ['Counterspell'],
-            source: 'example.up.railway.app'
+            source: 'example.up.railway.app',
+            offers: true
         });
     });
 

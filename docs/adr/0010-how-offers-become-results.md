@@ -10,8 +10,8 @@ Each shop's parser turns its listings into `CardResult`s, the server keeps those
 
 ### 1. One result per offer, not per printing
 
-The total fills from the cheapest offer up to its stock, so each price must come with its own stock. A printing's offers at different prices are separate results: Nerdik's `offers` (`parseNerdik`), Magic Swamp's sellers, each linked to its own listing `/mtg/listing/<id>` (`parseMagicswamp`), as MTGin's API already gives them. CartOn is the exception in one direction only: its offers alike in finish, language, condition and price are merged into one result with their stock added up (`parseCarton`), so no two results share the product's URL and a price for the same kind of copy.
-Where: `src/server/shops/nerdik/nerdik-parser.ts`, `src/server/shops/magicswamp/magicswamp-parser.ts`, `src/server/shops/carton/carton-parser.ts`.
+The total fills from the cheapest offer up to its stock, so each price must come with its own stock. A printing's offers at different prices are separate results: Nerdik's `offers` (`parseNerdik`), Magic Swamp's sellers, each linked to its own listing `/mtg/listing/<id>` (`parseMagicswamp`), as MTGin's API already gives them, and Mana Vault's when asked with `offers: true` (its default answer merges a printing's offers in one finish, condition and language into a "from" row). CartOn and Mana Vault are the exception in one direction only: their offers alike in finish, language, condition and price are merged into one result with their stock added up (`parseCarton`, `parseManavault`), so no two results share the printing's URL and a price for the same kind of copy.
+Where: `src/server/shops/nerdik/nerdik-parser.ts`, `src/server/shops/magicswamp/magicswamp-parser.ts`, `src/server/shops/carton/carton-parser.ts`, `src/server/shops/manavault/manavault-parser.ts`.
 
 ### 2. Keep only offers whose name contains the searched name
 
