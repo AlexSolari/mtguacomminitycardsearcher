@@ -16,9 +16,8 @@ import { WindowBudget } from '@/server/outbound/window-budget';
 const MAX_BATCH = 50;
 const NAMES_PER_REQUEST = 10;
 
-// The API allows 60 requests a minute per IP, shared by all our users, in a fixed minute that starts at its first
-// request. 55 leaves room for a request that straddles two windows (up to 5) and a second for network jitter; see
-// WindowBudget.
+// The API allows 60 requests a minute per IP, shared by all our users; 55 and a minute and a second leave room for a
+// request that straddles two windows and for network jitter (ADR 0002).
 const BUDGET = 55;
 const WINDOW_MS = 61_000;
 

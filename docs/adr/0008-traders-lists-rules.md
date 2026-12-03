@@ -45,10 +45,11 @@ A `ListRefreshFailure` (the list is gone or private, unreadable, too large, or t
 ### 9. Moderators' notifications stay inside Telegram's limits
 
 - A message links at most 20 lists (`MAX_ROWS`) and counts the rest: Telegram's limit is 4096 characters, about 40 rows.
+- After a message about a trader's lists, the next about theirs waits 10 minutes (`COOLDOWN_MS`): lists they submit meanwhile are held, and go in one message when it ends. Someone adding lists one at a time, or a script adding and deleting them in a loop, sends each moderator a message per window rather than one per submission, and no list goes unannounced. What's held is capped at `MAX_ROWS` lists, the rest counted, so a loop can't grow it.
 - The bot's `ShopClient` spaces messages 100 ms apart: Telegram allows a bot about 30 messages a second, and a message per moderator needs far fewer.
 - Telegram rejects an inline button that links to localhost, so the "Відкрити модерацію" button is sent only when the admin URL is `https://`; otherwise (in dev) the link goes in the text.
 
-Where: `src/server/lists/admin-notifier.ts` (`MAX_ROWS`), `src/server/telegram/telegram-bot.ts` (`TelegramBot`'s client and `sendMessage`).
+Where: `src/server/lists/admin-notifier.ts` (`MAX_ROWS`, `COOLDOWN_MS`), `src/server/telegram/telegram-bot.ts` (`TelegramBot`'s client and `sendMessage`).
 
 ### 10. MTGGoldfish lines: unknown finish markers and Goldfish ids are tolerated
 

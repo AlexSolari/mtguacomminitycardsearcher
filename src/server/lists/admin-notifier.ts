@@ -31,9 +31,8 @@ export function adminNotifierConfig(
     };
 }
 
-// After a message about a trader's lists, the next about theirs waits this long: lists they submit meanwhile are
-// held, and go in one message when it ends. Someone adding lists one at a time, or a script adding and deleting them
-// in a loop, sends each moderator a message per window rather than one per submission, and no list goes unannounced.
+// After a message about a trader's lists, the next about theirs waits this long, with what they submit meanwhile
+// (ADR 0008).
 export const COOLDOWN_MS = 10 * 60_000;
 // The most lists one message links; the rest are counted. Telegram's limit is 4096 characters (ADR 0008).
 export const MAX_ROWS = 20;

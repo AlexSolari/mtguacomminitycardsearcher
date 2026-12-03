@@ -1,12 +1,6 @@
-// A request budget for an API that allows `capacity` requests in a fixed window opened by its first request, then
-// starts over at the next request (Mana Vault: 60 a minute, counted from the first, not from :00 and not rolling).
-// Requests go out at once while the window has budget left, so a search that fits doesn't wait at all; once it's
-// spent, requests wait for the next window.
-//
-// The API opens its window when it *receives* the first request, which we can't see. It's always before that request
-// settles here, so the window is timed from then: our window then never ends before the API's does.
-// A request that straddles the boundary (sent in our window, received in the API's next) isn't counted in our next
-// window, so `capacity` should stay below the API's limit by the most one request can cost.
+// A request budget for an API that allows `capacity` requests in a fixed window opened by its first request (Mana
+// Vault's). Requests go out at once while the window has budget left; once it's spent, they wait for the next one.
+// The window is timed from when its first request settles, so it never ends before the API's (ADR 0002).
 export class WindowBudget {
     private used = 0;
     private windowEnd = 0; // when the current window ends; Infinity while its first request is in flight

@@ -7,14 +7,14 @@ A comment that relies on one ends with `(ADR NNNN)`.
 | ADR                                               | Area                                                                                       |
 | ------------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | [0001](0001-scryfall-name-lookups.md)             | Scryfall name lookups: the name cache, bulk lookups, request headers, the index's contents |
-| [0002](0002-batched-shop-apis.md)                 | Batched shop APIs: splitting rejected batches, pairing answers with names                  |
+| [0002](0002-batched-shop-apis.md)                 | Batched shop APIs: splitting rejected batches, pairing answers, Mana Vault's window budget |
 | [0003](0003-shop-client-requests.md)              | Shop client requests: request spacing, error details, the client span                      |
 | [0004](0004-request-input-limits.md)              | Request input limits: body sizes, searchable names, card caps, API 404s                    |
 | [0005](0005-tracing-and-telemetry.md)             | Tracing and telemetry: OpenTelemetry setup, span attributes, Sentry events                 |
 | [0006](0006-sqlite-migrations.md)                 | SQLite migrations: newer schemas, table rebuilds, foreign keys, WAL                        |
 | [0007](0007-telegram-sign-in-details.md)          | Telegram sign-in details: algorithms, scope, the user id claim                             |
 | [0008](0008-traders-lists-rules.md)               | Traders' lists rules: bans, ownership, size, rates, parsing, prices, notifications         |
-| [0009](0009-shop-specific-integration-choices.md) | Shop-specific choices: Citadel, Magic Swamp, Nerdik, CartOn                                |
+| [0009](0009-shop-specific-integration-choices.md) | Shop-specific choices: Citadel, Magic Swamp, Nerdik, CartOn's query score                  |
 | [0010](0010-how-offers-become-results.md)         | How offers become results: one per offer, grouping, best price, keys                       |
 | [0011](0011-order-planner.md)                     | Order planner: no delivery cost, trying every shop combination, merging lines              |
 | [0012](0012-frontend-state-and-urls.md)           | Frontend state and URLs: query string, `#plan`, filters, sessions, imports, lazy loading   |

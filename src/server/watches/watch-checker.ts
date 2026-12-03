@@ -22,8 +22,7 @@ export const CHECK_EVERY_MS = CHECK_EVERY_HOURS * 60 * 60_000;
 // The checker wakes this often (in-process Bun.cron, which `bun --hot` stops before each reload)…
 const RUN_EVERY_MINUTES = 10;
 export const RUN_CRON = `*/${RUN_EVERY_MINUTES} * * * *`;
-// …and searches at most this many due cards: 144 runs a day × 20 = 2880 checks, enough for 480 distinct cards
-// every 4 hours. Past that, checks just come less often.
+// …and searches at most this many due cards; past CHECK_CAPACITY, checks come less often (ADR 0014).
 export const CARDS_PER_RUN = 20;
 // How many distinct cards can be checked every CHECK_EVERY_HOURS; moderators see the watched cards against it.
 export const CHECK_CAPACITY =

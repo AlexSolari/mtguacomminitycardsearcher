@@ -8,26 +8,20 @@ import { Batcher, BATCH_WINDOW_MS } from '@/server/outbound/batcher';
 import { warnFallback, type CardSearcher } from '@/server/search/card-searcher';
 import { ShopClient, ShopRequestError } from '@/server/outbound/shop-client';
 
-// CartOn's GraphQL API scores each query and refuses any over MAX_COMPLEXITY. The score counts the whole query, so
-// several lookups share a request as aliases (`c0: products(…) c1: products(…)`) while their scores add up to no
-// more. Every field counts 1; in `products(first: P)` each product's fields count P times, and inside a product's
-// `offers(first: O)` everything, `nodes` included, counts O times more (see `complexity`).
+// CartOn refuses a query scoring over this. The score counts the whole query, so lookups share a request as aliases
+// (`c0: products(…) c1: products(…)`) while their scores (`complexity`) add up to no more (ADR 0009).
 export const MAX_COMPLEXITY = 500;
 
-// Most cards have few printings in stock, with an offer or two each (of a 22-card deck sampled in November 2026, 10
-// had none, only Island had more than 6, and no printing had more than 2 offers). So a search starts small:
-// 5 + 3 × (7 + 6 × 3) = 80, six cards to a request.
+// A search's first page, small since most cards have a few printings in stock: 80 points, six cards to a request.
 export const FIRST_PAGE_PRODUCTS = 3;
 export const OFFERS_PER_PRODUCT = 3;
 
-// A card with more printings reads on in larger pages: 5 + 16 × 25 = 405, which leaves room for a first page.
-// The search matches anywhere in the name ("Opt" finds 22 products, Thopters among them), in no useful order, so a
-// short name's printings can sit a few pages in. Up to MAX_SEARCH_PAGES pages are read: 3 + 3 × 16 = 51 products.
+// The next pages of a card with more printings (405 points, room for a first page beside it), up to MAX_SEARCH_PAGES.
 export const NEXT_PAGE_PRODUCTS = 16;
 export const MAX_SEARCH_PAGES = 4;
 
-// An exact printing that fills its OFFERS_PER_PRODUCT may have more, so its offers are fetched again, up to
-// ALL_OFFERS (2 + 2 × (2 + 6 × 40) = 486), for at most MAX_OFFER_PAGES printings per search.
+// A printing that fills OFFERS_PER_PRODUCT has its offers fetched again, up to ALL_OFFERS (486 points), for at most
+// MAX_OFFER_PAGES printings per search.
 export const ALL_OFFERS = 40;
 export const MAX_OFFER_PAGES = 5;
 

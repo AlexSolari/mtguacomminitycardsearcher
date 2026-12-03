@@ -19,9 +19,7 @@ import { logger } from '@/server/observability/logger';
 // A card's offers one message links; the rest are counted.
 export const MAX_OFFERS_PER_CARD = 5;
 
-// Telegram refuses a message over 4096 characters, and a refused message is tried again at every check, so it would
-// never arrive. The cards that fit in this are listed and the rest counted ("і ще 3 карти"); the button searches them
-// all. Counted on the HTML, longer than the text Telegram counts, with room for the count and dev's link in the text.
+// The longest message, counted on the HTML: the cards that fit are listed and the rest counted (ADR 0014).
 export const MAX_MESSAGE_LENGTH = 3500;
 
 export type FoundCard = { card: string; offers: CardResult[] };

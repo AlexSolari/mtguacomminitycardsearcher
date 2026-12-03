@@ -40,6 +40,16 @@ The batch search's `limit` is 60, the API's maximum per name; it covers every pr
 
 Lookups are batched into one query as aliases: lookup `i` is `c{i}`, with its own variables (`s{i}` its search, `a{i}` a page's cursor, `e{i}` a printing's set). The query text holds only our own fixed fields, so a name a user typed can't break or change the query. Where: `cartonQuery` in `src/server/shops/carton/carton-card-searcher.ts`.
 
+#### 7. Lookups are sized to fit CartOn's query score
+
+CartOn's GraphQL API scores each query and refuses any over 500 (`MAX_COMPLEXITY`). The score counts the whole query, aliases included (two 486-point lookups in one query were refused as 972), so lookups share a request while their scores add up to no more: `Batcher` weighs each by `complexity()`. Every field counts 1; in `products(first: P)` each product's fields count P times, and inside a product's `offers(first: O)` everything, `nodes` and `pageInfo` included, counts O times more.
+
+- A search's first page is small, 3 products × 3 offers (`FIRST_PAGE_PRODUCTS`, `OFFERS_PER_PRODUCT`): 5 + 3 × (7 + 6 × 3) = 80 points, six cards to a request. Most cards have few printings in stock, with an offer or two each: of a 22-card deck sampled in November 2026, 10 had none, only Island had more than 6, and no printing had more than 2 offers.
+- A card with more printings reads on in pages of 16 (`NEXT_PAGE_PRODUCTS`): 5 + 16 × 25 = 405, which leaves room for a first page in the same request. `search` matches anywhere in the name ("Opt" finds 22 products, Thopters among them), in no useful order, so a short name's printings can sit a few pages in. Up to 4 pages are read (`MAX_SEARCH_PAGES`): 3 + 3 × 16 = 51 products.
+- An exact printing that fills its 3 offers may have more, so its offers are fetched again, up to 40 (`ALL_OFFERS`: 2 + 2 × (2 + 6 × 40) = 486), for at most 5 printings per search (`MAX_OFFER_PAGES`). There's no query for a product by id, so a printing is searched by its own name within its set.
+
+Where: `complexity` and the constants above it in `src/server/shops/carton/carton-card-searcher.ts`.
+
 ## Consequences
 
 - Citadel's parser depends on Next.js's RSC encoding, which can change with a framework upgrade even if the site looks the same; `warnIfEmpty` is how that shows up. A search with more than 24 printings in stock (a basic land) shows only the first page.
