@@ -4,7 +4,8 @@ import { summarize } from '@/lib/results';
 import { SHOP_INFO } from '@/shared/shops';
 import type { SearchEntry } from '@/hooks/use-card-search';
 import { formatPrice } from '@/lib/format';
-import { Stat, WarningChip } from '@/components/search/stat';
+import { cn } from '@/lib/utils';
+import { PANEL, Stat, WarningChip } from '@/components/search/stat';
 
 // Live totals over the cards searched so far (see summarize in results.ts). `entries` are already filtered, so
 // every figure is for the offers shown.
@@ -28,7 +29,12 @@ export function SearchSummary({
     const remaining = cards - finished;
 
     return (
-        <div className='flex flex-col gap-4 rounded-2xl border bg-card p-5 animate-in fade-in duration-500'>
+        <div
+            className={cn(
+                PANEL,
+                'flex flex-col gap-4 p-5 animate-in fade-in duration-500'
+            )}
+        >
             <div className='grid grid-cols-3 gap-4'>
                 <Stat label='Знайдено'>
                     {found} / {cards}

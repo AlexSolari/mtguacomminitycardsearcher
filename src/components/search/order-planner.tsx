@@ -1,8 +1,6 @@
-import { useId, useMemo, useState } from 'react';
-import { ArrowLeft, ExternalLink, Loader2 } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { ArrowLeft, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { clickReporters } from '@/lib/report-click';
-import { CARDS, plural, SHOPS } from '@/shared/i18n';
 import {
     filterResult,
     languageCounts,
@@ -15,32 +13,17 @@ import {
     shopsWithOffers,
     traderMatches,
     withoutShop,
-    type PlanCard,
-    type PlanLine,
-    type PlanOption,
-    type ShopOrder,
-    type TraderMatch
+    type PlanCard
 } from '@/lib/order-plan';
-import { isComplete, offerKey } from '@/lib/results';
-import type { CardResult } from '@/shared/search-result';
-import { SHOP_IDS, SHOP_INFO, type ShopId } from '@/shared/shops';
+import { isComplete } from '@/lib/results';
+import { SHOP_IDS, type ShopId } from '@/shared/shops';
 import type { SearchEntry } from '@/hooks/use-card-search';
-import { Stat, WarningChip } from '@/components/search/stat';
-import { TelegramIcon } from '@/components/icons';
+import { PANEL, Stat, WarningChip } from '@/components/search/stat';
 import { OfferFilters } from '@/components/search/offer-filters';
-import {
-    Badge,
-    ConditionBadge,
-    FoilBadge,
-    LanguageBadge
-} from '@/components/search/offer-badges';
 import { formatPrice } from '@/lib/format';
-import { PriceBlock } from '@/components/search/offer-price';
-import { SellerDetails } from '@/components/search/offer-details';
-import { ShopBadge } from '@/components/shop-badge';
-
-const panel = 'rounded-2xl border bg-card';
-const optionKey = (o: PlanOption) => [...o.shops].sort().join(',');
+import { optionKey, PlanOptions } from '@/components/search/plan-options';
+import { PlanShopOrder } from '@/components/search/plan-shop-order';
+import { PlanTraders } from '@/components/search/plan-traders';
 
 // The order plan: which shop to buy each card from, among the shops ticked in the shop filter, which it shares
 // with the results (ticking a shop here ticks it there). The language and foil filters apply too: a plan for
@@ -122,7 +105,7 @@ export function OrderPlanner({
                 </div>
             )}
 
-            <div className={cn(panel, 'grid grid-cols-3 gap-4 p-5')}>
+            <div className={cn(PANEL, 'grid grid-cols-3 gap-4 p-5')}>
                 <Stat label='Сума' accent>
                     {fromPrice && (
                         <span className='mr-1 text-sm font-normal text-muted-foreground'>
@@ -138,7 +121,7 @@ export function OrderPlanner({
             </div>
 
             {options.length > 1 && (
-                <OptionsTable
+                <PlanOptions
                     options={options}
                     chosen={chosen}
                     wanted={plan.wanted}
@@ -147,7 +130,7 @@ export function OrderPlanner({
             )}
 
             {plan.shops.map((order) => (
-                <ShopOrderBlock
+                <PlanShopOrder
                     key={order.shop}
                     order={order}
                     without={
@@ -175,7 +158,7 @@ export function OrderPlanner({
 
             {/* "Гравці" hidden in the results is hidden here too: the plan shares their filters */}
             {traders.length > 0 && !filters.hiddenShops.includes('traders') && (
-                <TradersBlock traders={traders} shortCards={shortCards} />
+                <PlanTraders traders={traders} shortCards={shortCards} />
             )}
         </div>
     );
@@ -183,319 +166,3 @@ export function OrderPlanner({
 
 const cardsAt = (cards: PlanCard[], shop: ShopId) =>
     cards.filter((c) => c.offers.some((o) => o.shop === shop)).length;
-
-// The best plan for each number of shops; picking a row shows that plan.
-function OptionsTable({
-    options,
-    chosen,
-    wanted,
-    onPick
-}: {
-    options: PlanOption[];
-    chosen: PlanOption | undefined;
-    wanted: number;
-    onPick: (o: PlanOption) => void;
-}) {
-    // A plain table, with a real radio button per row: screen readers keep the rows' cells and headers, and the
-    // radios bring the keys of a radio group (Tab to the chosen one, arrows to move). A click anywhere on a row picks
-    // it too, for the mouse.
-    const group = useId();
-    return (
-        <div className={cn(panel, 'overflow-x-auto')}>
-            <table className='w-full min-w-120 text-sm'>
-                <caption className='px-4 pt-3 text-left text-xs text-muted-foreground'>
-                    Найдешевший план для кожної кількості магазинів
-                </caption>
-                <thead>
-                    <tr className='border-b text-left text-sm text-muted-foreground'>
-                        <th className='py-2.5 pl-4 font-medium'>
-                            <span className='sr-only'>Вибрати</span>
-                        </th>
-                        <th className='px-3 py-2.5 font-medium'>Магазинів</th>
-                        <th className='px-3 py-2.5 font-medium'>Магазини</th>
-                        <th className='px-3 py-2.5 text-right font-medium'>
-                            Копій
-                        </th>
-                        <th className='py-2.5 pl-3 pr-4 text-right font-medium'>
-                            Сума
-                        </th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {options.map((o) => {
-                        const on = o === chosen;
-                        return (
-                            <tr
-                                key={optionKey(o)}
-                                onClick={() => onPick(o)}
-                                className={cn(
-                                    'cursor-pointer border-b transition-colors last:border-0 hover:bg-primary/5 has-focus-visible:bg-primary/5',
-                                    on && 'bg-primary/9'
-                                )}
-                            >
-                                <td className='w-0 py-2 pl-4'>
-                                    <input
-                                        type='radio'
-                                        name={group}
-                                        checked={on}
-                                        onChange={() => onPick(o)}
-                                        aria-label={`${plural(o.shops.length, SHOPS)}: ${o.shops.map((s) => SHOP_INFO[s].label).join(', ')}, ${formatPrice(o.total)}`}
-                                        className='size-4 accent-primary'
-                                    />
-                                </td>
-                                <td className='px-3 py-2 font-semibold tabular-nums'>
-                                    {o.shops.length}
-                                </td>
-                                <td className='px-3 py-2'>
-                                    <div className='flex flex-wrap gap-x-3 gap-y-1'>
-                                        {o.shops.map((s) => (
-                                            <ShopBadge key={s} shop={s} />
-                                        ))}
-                                    </div>
-                                </td>
-                                <td
-                                    className={cn(
-                                        'px-3 py-2 text-right tabular-nums',
-                                        o.copies < wanted && 'text-destructive'
-                                    )}
-                                >
-                                    {o.copies} / {wanted}
-                                </td>
-                                <td
-                                    className={cn(
-                                        'py-2 pl-3 pr-4 text-right font-semibold tabular-nums',
-                                        on && 'text-primary'
-                                    )}
-                                >
-                                    {formatPrice(o.total)}
-                                </td>
-                            </tr>
-                        );
-                    })}
-                </tbody>
-            </table>
-        </div>
-    );
-}
-
-// One shop's part of the plan: what to buy there and its subtotal. `without`: what leaving the shop out would
-// change (copies the other shops lack, or the extra cost of buying them elsewhere).
-function ShopOrderBlock({
-    order,
-    without
-}: {
-    order: ShopOrder;
-    without?: { copies: number; total: number };
-}) {
-    return (
-        <section className={cn(panel, 'flex flex-col')}>
-            <header className='flex flex-wrap items-center gap-x-4 gap-y-1 border-b px-4 py-3'>
-                <ShopBadge
-                    shop={order.shop}
-                    link
-                    className='text-sm font-medium text-foreground'
-                />
-                <span className='text-xs text-muted-foreground tabular-nums'>
-                    {order.copies} шт.
-                </span>
-                {without && (
-                    <span className='text-xs text-muted-foreground'>
-                        {without.copies > 0
-                            ? `без нього бракуватиме ${without.copies} шт.`
-                            : `без нього +${formatPrice(without.total)}`}
-                    </span>
-                )}
-                <span className='ml-auto text-lg font-semibold tabular-nums'>
-                    {order.fromPrice && (
-                        <span className='mr-1 text-xs font-normal text-muted-foreground'>
-                            від
-                        </span>
-                    )}
-                    {formatPrice(order.subtotal)}
-                </span>
-            </header>
-            <div className='overflow-x-auto'>
-                <table className='w-full min-w-120 text-sm'>
-                    <tbody>
-                        {order.lines.map((line) => (
-                            <PlanRow key={offerKey(line.offer)} line={line} />
-                        ))}
-                    </tbody>
-                </table>
-            </div>
-        </section>
-    );
-}
-
-function OfferBadges({ offer }: { offer: CardResult }) {
-    return (
-        <span className='inline-flex flex-wrap items-center gap-1'>
-            {offer.foil && <FoilBadge />}
-            {offer.language && <LanguageBadge language={offer.language} />}
-            {offer.condition && <ConditionBadge condition={offer.condition} />}
-        </span>
-    );
-}
-
-function PlanRow({ line }: { line: PlanLine }) {
-    const { card, offer, qty } = line;
-    const report = clickReporters({
-        shop: offer.shop,
-        card,
-        group: 'exact',
-        view: 'plan',
-        best: false,
-        price: offer.price
-    });
-    return (
-        <tr className='border-b last:border-0'>
-            <td className='w-12 py-2 pl-4 font-semibold tabular-nums text-muted-foreground'>
-                {qty}×
-            </td>
-            <td className='px-3 py-2'>
-                <a
-                    href={offer.url}
-                    target='_blank'
-                    rel='noopener noreferrer'
-                    onClick={report.onClick}
-                    onAuxClick={report.onAuxClick}
-                    className='group inline-flex items-center gap-1.5 font-medium hover:text-primary hover:underline'
-                >
-                    {card}
-                    <ExternalLink className='size-3 opacity-50 group-hover:opacity-100' />
-                </a>
-                {offer.name !== card && (
-                    <div className='text-xs text-muted-foreground'>
-                        {offer.name}
-                    </div>
-                )}
-            </td>
-            <td className='px-3 py-2'>
-                <OfferBadges offer={offer} />
-            </td>
-            <td className='px-3 py-2 text-right'>
-                <PriceBlock link={offer} best={false} />
-            </td>
-            <td className='w-28 py-2 pl-3 pr-4 text-right font-semibold tabular-nums'>
-                {qty > 1 && formatPrice(qty * offer.price!)}
-            </td>
-        </tr>
-    );
-}
-
-// Traders who have cards of the list, the most cards first: a lead to message, not part of the plan.
-function TradersBlock({
-    traders,
-    shortCards
-}: {
-    traders: TraderMatch[];
-    shortCards: Set<string>;
-}) {
-    return (
-        <section className='flex flex-col gap-3 pt-2'>
-            <div className='flex items-center gap-3 text-sm text-muted-foreground'>
-                <span>Гравці</span>
-                <span className='rounded-full bg-muted px-2 py-0.5 text-xs tabular-nums'>
-                    {traders.length}
-                </span>
-                <span className='h-px flex-1 bg-border' />
-            </div>
-            <p className='text-xs text-muted-foreground'>
-                Карти зі списків гравців, що є у вашому списку. Ціни TCGplayer
-                для орієнтиру й не входять у суму: про ціну й угоду домовляйтеся
-                з продавцем у Telegram.
-            </p>
-            {traders.map((t) => (
-                <section
-                    key={t.username}
-                    className={cn(panel, 'flex flex-col')}
-                >
-                    <header className='flex flex-wrap items-center gap-x-4 gap-y-1 border-b px-4 py-3'>
-                        <a
-                            href={t.url}
-                            target='_blank'
-                            rel='noopener noreferrer'
-                            className='inline-flex items-center gap-1.5 text-sm font-medium hover:text-primary hover:underline'
-                        >
-                            <TelegramIcon className='size-4 text-sky-600 dark:text-sky-400' />
-                            @{t.username}
-                        </a>
-                        <span className='text-xs text-muted-foreground'>
-                            {t.name}
-                        </span>
-                        <span className='ml-auto text-xs text-muted-foreground'>
-                            {plural(t.cards.length, CARDS)} зі списку
-                        </span>
-                    </header>
-                    <div className='overflow-x-auto'>
-                        <table className='w-full min-w-120 text-sm'>
-                            <tbody>
-                                {t.cards.flatMap(({ card, offers }) =>
-                                    offers.map((offer) => (
-                                        <TraderRow
-                                            key={offerKey(offer)}
-                                            card={card}
-                                            offer={offer}
-                                            missing={shortCards.has(card)}
-                                        />
-                                    ))
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
-                </section>
-            ))}
-        </section>
-    );
-}
-
-function TraderRow({
-    card,
-    offer,
-    missing
-}: {
-    card: string;
-    offer: CardResult;
-    missing: boolean; // the shops in the plan lack it
-}) {
-    const report = clickReporters({
-        shop: 'traders',
-        card,
-        group: 'traders',
-        view: 'plan',
-        best: false,
-        price: null
-    });
-    return (
-        <tr className='border-b last:border-0'>
-            <td className='px-4 py-2'>
-                <a
-                    href={offer.url}
-                    target='_blank'
-                    rel='noopener noreferrer'
-                    onClick={report.onClick}
-                    onAuxClick={report.onAuxClick}
-                    className='font-medium hover:text-primary hover:underline'
-                >
-                    {offer.name}
-                </a>
-                <div>
-                    <SellerDetails link={offer} />
-                </div>
-            </td>
-            <td className='px-3 py-2'>
-                <span className='inline-flex flex-wrap items-center gap-1'>
-                    <OfferBadges offer={offer} />
-                    {missing && (
-                        <Badge className='bg-emerald-600 text-white shadow-none'>
-                            бракує в магазинах
-                        </Badge>
-                    )}
-                </span>
-            </td>
-            <td className='py-2 pl-3 pr-4 text-right'>
-                <PriceBlock link={offer} best={false} />
-            </td>
-        </tr>
-    );
-}

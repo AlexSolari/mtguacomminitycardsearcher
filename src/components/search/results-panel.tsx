@@ -9,11 +9,9 @@ import {
     shopCounts
 } from '@/lib/filters';
 import { isNotFound } from '@/lib/results';
-import {
-    CardSection,
-    CardSectionSkeleton,
-    NotFoundSection
-} from '@/components/search/card-section';
+import { CardSection } from '@/components/search/card-section';
+import { CardSectionSkeleton } from '@/components/search/card-section-skeleton';
+import { NotFoundSection } from '@/components/search/not-found-section';
 import { OfferFilters } from '@/components/search/offer-filters';
 import { OrderPlanner } from '@/components/search/order-planner';
 import { SearchSummary } from '@/components/search/search-summary';

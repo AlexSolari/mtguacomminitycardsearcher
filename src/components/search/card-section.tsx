@@ -1,12 +1,5 @@
 import { Fragment, memo, useId, useState } from 'react';
-import {
-    AlertTriangle,
-    Bell,
-    ChevronRight,
-    FilterX,
-    Loader2,
-    SearchX
-} from 'lucide-react';
+import { AlertTriangle, FilterX, Loader2, SearchX } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { OFFERS, plural } from '@/shared/i18n';
 import { offerKey, splitMatches } from '@/lib/results';
@@ -20,107 +13,17 @@ import { manualSearchUrl, SHOP_INFO } from '@/shared/shops';
 import { formatPrice } from '@/lib/format';
 import { ResultTable } from '@/components/search/result-table';
 import { ManualCheckTile, ResultTile } from '@/components/search/result-tile';
-import { Button } from '@/components/ui/button';
-import { WatchLink, watchUrl } from '@/components/search/watch-link';
+import { WatchLink } from '@/components/search/watch-link';
+import {
+    GroupDivider,
+    RESULT_GRID,
+    SectionHeader
+} from '@/components/search/section-parts';
 
 const describeError = (e: SearchError) =>
     e.shop
         ? `Пошук у ${SHOP_INFO[e.shop].label} не вдався (${e.message})`
         : `Не вдалося виконати пошук: ${e.message}`;
-
-// `typed`: the name as entered, when the server corrected it to `title`
-// `status`: shop errors and shops still searching, in the row's free space between the title and the price
-function SectionHeader({
-    title,
-    typed,
-    count,
-    status,
-    children
-}: {
-    title: string;
-    typed?: string;
-    count: number;
-    status?: React.ReactNode;
-    children?: React.ReactNode;
-}) {
-    return (
-        <div className='flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b pb-3'>
-            <div className='flex flex-col'>
-                <h2 className='font-display text-xl font-semibold tracking-wide'>
-                    {title}
-                    {count > 1 && (
-                        <span className='ml-2 text-base text-muted-foreground tabular-nums'>
-                            ×{count}
-                        </span>
-                    )}
-                </h2>
-                {typed && (
-                    <span className='text-xs text-muted-foreground'>
-                        Виправлено з «{typed}»
-                    </span>
-                )}
-            </div>
-            <div className='flex min-w-0 flex-1 flex-wrap items-center gap-2 self-center'>
-                {status}
-            </div>
-            <div className='flex items-center gap-3 text-sm text-muted-foreground'>
-                {children}
-            </div>
-        </div>
-    );
-}
-
-const grid = 'grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4';
-
-// With `expanded` + `onToggle`, the divider is a button that shows/hides its group.
-function GroupDivider({
-    label,
-    count,
-    expanded,
-    onToggle,
-    controls
-}: {
-    label: string;
-    count: number;
-    expanded?: boolean;
-    onToggle?: () => void;
-    controls?: string;
-}) {
-    const content = (
-        <>
-            {onToggle && (
-                <ChevronRight
-                    className={cn(
-                        'size-3.5 shrink-0 transition-transform duration-200',
-                        expanded && 'rotate-90'
-                    )}
-                />
-            )}
-            <span>{label}</span>
-            <span className='rounded-full bg-muted px-2 py-0.5 text-xs tabular-nums'>
-                {count}
-            </span>
-            <span className='h-px flex-1 bg-border' />
-        </>
-    );
-    const base = 'flex items-center gap-3 pt-2 text-sm text-muted-foreground';
-    return onToggle ? (
-        <button
-            type='button'
-            onClick={onToggle}
-            aria-expanded={expanded}
-            aria-controls={controls}
-            className={cn(
-                base,
-                'w-full cursor-pointer rounded-sm text-left transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
-            )}
-        >
-            {content}
-        </button>
-    ) : (
-        <div className={base}>{content}</div>
-    );
-}
 
 // Memoized: the page re-renders on every keystroke in the card list, and a big deck can have
 // thousands of tiles on screen. A section only needs to re-render when its result changes.
@@ -194,7 +97,6 @@ export const CardSection = memo(function CardSection({
     ];
     const groups = specs.map((group) => ({
         ...group,
-        dim: group.secondary,
         collapse: group.secondary
             ? {
                   open: openGroups.has(group.key),
@@ -292,7 +194,7 @@ export const CardSection = memo(function CardSection({
                                         id={`${idPrefix}-${group.key}`}
                                         className={cn(
                                             'flex flex-col gap-3',
-                                            group.dim &&
+                                            group.secondary &&
                                                 'opacity-70 transition-opacity hover:opacity-100'
                                         )}
                                     >
@@ -311,7 +213,7 @@ export const CardSection = memo(function CardSection({
                                         </div>
                                         <div
                                             className={cn(
-                                                grid,
+                                                RESULT_GRID,
                                                 'group-data-[view=table]/results:hidden'
                                             )}
                                         >
@@ -338,7 +240,7 @@ export const CardSection = memo(function CardSection({
                         label='Перевірте вручну'
                         count={manualChecks.length}
                     />
-                    <div className={grid}>
+                    <div className={RESULT_GRID}>
                         {manualChecks.map((m) => (
                             <ManualCheckTile
                                 key={m.shop}
@@ -353,101 +255,3 @@ export const CardSection = memo(function CardSection({
         </section>
     );
 });
-
-export function CardSectionSkeleton({
-    name,
-    count
-}: {
-    name: string;
-    count: number;
-}) {
-    return (
-        <section className='flex flex-col gap-4'>
-            <SectionHeader title={name} count={count}>
-                <Loader2 className='size-4 animate-spin' />
-            </SectionHeader>
-            <div className={grid}>
-                {Array.from({ length: 4 }, (_, i) => (
-                    <div
-                        key={i}
-                        className='flex flex-col gap-3 rounded-xl border bg-card/40 p-2'
-                        style={{ animationDelay: `${i * 120}ms` }}
-                    >
-                        <div className='aspect-488/680 animate-pulse rounded-lg bg-muted' />
-                        <div className='h-3.5 w-3/4 animate-pulse rounded bg-muted' />
-                        <div className='mb-1 h-3 w-1/2 animate-pulse rounded bg-muted' />
-                    </div>
-                ))}
-            </div>
-        </section>
-    );
-}
-
-// Cards no shop has, gathered into one block at the bottom instead of a section each. Watching them is what's left to
-// do, so the block says so, with one button for all of them; each card's bell watches just that one.
-export function NotFoundSection({
-    entries
-}: {
-    entries: { id: string; card: string; count: number; typed?: string }[];
-}) {
-    const one = entries.length === 1 ? entries[0]! : null;
-    return (
-        <section className='grid gap-3 rounded-xl border border-primary/35 bg-primary/5 px-4 py-3.5 animate-in fade-in duration-500'>
-            <div className='flex flex-wrap items-center gap-x-4 gap-y-3'>
-                {/* wide enough to read as a sentence; on a phone the button goes under it */}
-                <div className='min-w-60 flex-1'>
-                    <p>
-                        {one ? (
-                            <b title={typedTitle(one)}>{one.card}</b>
-                        ) : (
-                            <b>Цих карт</b>
-                        )}{' '}
-                        <span className='text-muted-foreground'>
-                            немає в жодному магазині.
-                        </span>
-                    </p>
-                    <p className='text-xs text-muted-foreground'>
-                        Бот напише в Telegram, щойно{' '}
-                        {one ? 'вона з’явиться' : 'котрась з’явиться'}.
-                    </p>
-                </div>
-                <Button asChild>
-                    <a
-                        href={watchUrl(entries.map((e) => e.card))}
-                        target='_blank'
-                        rel='noopener'
-                    >
-                        <Bell />
-                        {one
-                            ? 'Повідомити, коли з’явиться'
-                            : 'Стежити за всіма'}
-                    </a>
-                </Button>
-            </div>
-            {!one && (
-                <ul className='flex flex-wrap gap-2'>
-                    {entries.map((e) => (
-                        <li
-                            key={e.id}
-                            title={typedTitle(e)}
-                            className='inline-flex items-center gap-2 rounded-full border bg-card/60 py-1 pr-2 pl-3 text-sm'
-                        >
-                            <span>
-                                {e.card}
-                                {e.count > 1 && (
-                                    <span className='ml-1.5 text-muted-foreground tabular-nums'>
-                                        ×{e.count}
-                                    </span>
-                                )}
-                            </span>
-                            <WatchLink card={e.card} />
-                        </li>
-                    ))}
-                </ul>
-            )}
-        </section>
-    );
-}
-
-const typedTitle = (e: { typed?: string }) =>
-    e.typed ? `Виправлено з «${e.typed}»` : undefined;

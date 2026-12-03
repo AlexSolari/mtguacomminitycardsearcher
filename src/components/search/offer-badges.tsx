@@ -102,3 +102,14 @@ export function ConditionBadge({
         </Badge>
     );
 }
+
+// Finish, language and condition, as the order plan lists them.
+export function OfferBadges({ offer }: { offer: CardResult }) {
+    return (
+        <span className='inline-flex flex-wrap items-center gap-1'>
+            {offer.foil && <FoilBadge />}
+            {offer.language && <LanguageBadge language={offer.language} />}
+            {offer.condition && <ConditionBadge condition={offer.condition} />}
+        </span>
+    );
+}

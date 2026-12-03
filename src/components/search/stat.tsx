@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
+// The card the search summary and the order plan's blocks sit on.
+export const PANEL = 'rounded-2xl border bg-card';
+
 // A figure under a small label, as in the search summary and the order plan. `accent`: the one that matters most
 // (the total).
 export function Stat({
