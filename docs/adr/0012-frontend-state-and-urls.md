@@ -36,12 +36,12 @@ Where: `offerPasses` in `src/lib/filters.ts`.
 ### 6. A trader's list changes apply to the latest state
 
 Each change to `/lists` updates the state with a functional update, not the state it started from, so requests that finish out of order can't undo each other (two deletes in a row mustn't bring the first list back).
-Where: `useMyLists` in `src/hooks/use-my-lists.ts`.
+Where: `useAccountData` in `src/hooks/use-account-data.ts`, which `useMyLists` and `useMyWatches` build on.
 
 ### 7. An expired session (401) reloads the page; nothing else does
 
-On `/lists` and `/admin`, a 401 reloads the page, which then offers to sign in again. Other failures are the server's and show as an error. Only a 401: on a 403, `/me` would still say "moderator", and the reload would loop.
-Where: `fail` in `src/hooks/use-my-lists.ts`; `reloadIfSignedOut` in `src/components/lists/moderation.tsx`.
+On `/lists`, `/watches` and `/admin`, a 401 reloads the page, which then offers to sign in again. Other failures are the server's and show as an error. Only a 401: on a 403, `/me` would still say "moderator", and the reload would loop.
+Where: `reloadIfSignedOut` in `src/lib/api-error.ts`, which every account, lists and watches request goes through when it fails.
 
 ### 8. A search from the URL starts a tick after mount, cancelled on cleanup
 

@@ -1,3 +1,4 @@
+import { ApiError } from '@/lib/api-error';
 import type {
     AuthState,
     ListStatus,
@@ -16,16 +17,8 @@ import type {
     WatchRequest
 } from '@/shared/watches';
 
-// The account, lists and watches API. A failed request throws ApiError, whose `code` is the server's `error` when it sent one.
-
-export class ApiError extends Error {
-    constructor(
-        readonly status: number,
-        readonly code: string | null
-    ) {
-        super(code ?? `HTTP ${status}`);
-    }
-}
+// The account, lists and watches API. A failed request throws ApiError (lib/api-error.ts), whose `code` is the
+// server's `error` when it sent one.
 
 async function api<T>(
     path: string,

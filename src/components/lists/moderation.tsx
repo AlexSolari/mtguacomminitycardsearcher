@@ -7,28 +7,20 @@ import {
 } from '@/components/lists/moderated-list-item';
 import { SellerItem } from '@/components/lists/seller-item';
 import { ModeratedWatches } from '@/components/watches/moderated-watches';
-import { Loading, Notice, SERVER_ERROR } from '@/components/layout/page-layout';
+import { Loading, Notice } from '@/components/layout/page-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useLoader } from '@/hooks/use-loader';
 import { LISTS, plural } from '@/shared/i18n';
 import {
-    ApiError,
     fetchQueue,
     fetchSellers,
     refreshLists,
     searchLists
 } from '@/lib/account-api';
+import { reloadIfSignedOut, SERVER_ERROR } from '@/lib/api-error';
 
 const SEARCH_DELAY_MS = 250;
-
-// An expired session (401) reloads the page to sign in again; anything else is for the caller to show. Only a 401:
-// a 403 would reload in a loop (ADR 0012).
-function reloadIfSignedOut(err: unknown): boolean {
-    if (!(err instanceof ApiError && err.status === 401)) return false;
-    location.reload();
-    return true;
-}
 
 type Tab = ListStatus | 'sellers' | 'watches';
 const TABS: { tab: Tab; label: string }[] = [

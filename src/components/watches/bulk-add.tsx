@@ -6,12 +6,11 @@ import { Notice } from '@/components/layout/page-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
+import type { SavedMany } from '@/hooks/use-my-watches';
 
 const SHOWN = 40;
 // a filter helps past this many
 const FILTER_FROM = 20;
-
-type Outcome = { added: Watch[]; failed: { card: string; reason: string }[] };
 
 // Several cards to watch in one go, at any price: a search's "Стежити за всіма", or a list's cards (ImportList).
 // All are ticked when there's room for them all (`room`); otherwise none, for the user to pick up to `room`, with a
@@ -30,7 +29,7 @@ export function BulkAdd({
     cards: string[];
     watched: Watch[];
     room: number;
-    onAdd: (cards: string[]) => Promise<Outcome>;
+    onAdd: (cards: string[]) => Promise<SavedMany>;
     onDone?: () => void;
 }) {
     // as the panel opened: what it adds isn't "already watched"
@@ -45,7 +44,7 @@ export function BulkAdd({
     const [filter, setFilter] = useState('');
     const [all, setAll] = useState(false);
     const [saving, setSaving] = useState(false);
-    const [outcome, setOutcome] = useState<Outcome | null>(null);
+    const [outcome, setOutcome] = useState<SavedMany | null>(null);
 
     if (outcome)
         return (

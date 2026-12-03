@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { LogOut, UserX } from 'lucide-react';
 import type { LoginFailure } from '@/shared/account';
 import { TelegramIcon } from '@/components/icons';
-import { Notice, SERVER_ERROR } from '@/components/layout/page-layout';
+import { Notice } from '@/components/layout/page-layout';
+import { SERVER_ERROR } from '@/lib/api-error';
 import { Button } from '@/components/ui/button';
 import { deleteAccount, logout } from '@/lib/account-api';
 

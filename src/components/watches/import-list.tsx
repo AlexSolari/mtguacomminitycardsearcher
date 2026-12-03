@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { ListPlus, Loader2 } from 'lucide-react';
 import type { ImportedCards, WatchImportError } from '@/shared/watches';
-import { Notice, SERVER_ERROR } from '@/components/layout/page-layout';
+import { Notice } from '@/components/layout/page-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { ApiError, importWatchList } from '@/lib/account-api';
+import { importWatchList } from '@/lib/account-api';
+import { errorText, reloadIfSignedOut } from '@/lib/api-error';
 
 const IMPORT_ERRORS: Record<WatchImportError, string> = {
     'invalid-link':
@@ -55,15 +56,8 @@ export function ImportList({
             setLink('');
             setOpen(false);
         } catch (err) {
-            if (err instanceof ApiError && err.status === 401)
-                location.reload();
-            setError(
-                err instanceof ApiError &&
-                    err.code !== null &&
-                    Object.hasOwn(IMPORT_ERRORS, err.code)
-                    ? IMPORT_ERRORS[err.code as WatchImportError]
-                    : SERVER_ERROR
-            );
+            if (!reloadIfSignedOut(err))
+                setError(errorText(err, IMPORT_ERRORS));
         }
         setReading(false);
     }

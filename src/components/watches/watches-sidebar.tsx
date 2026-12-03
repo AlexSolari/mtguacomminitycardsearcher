@@ -9,9 +9,10 @@ import {
 } from '@/shared/watches';
 import { DAYS, HOURS, plural } from '@/shared/i18n';
 import { TelegramIcon } from '@/components/icons';
-import { Notice, SERVER_ERROR } from '@/components/layout/page-layout';
+import { Notice } from '@/components/layout/page-layout';
 import { Button } from '@/components/ui/button';
-import { ApiError, sendTestMessage } from '@/lib/account-api';
+import { sendTestMessage } from '@/lib/account-api';
+import { ApiError, reloadIfSignedOut, SERVER_ERROR } from '@/lib/api-error';
 import { cn } from '@/lib/utils';
 
 type Outcome = 'sent' | TestMessageError | 'error';
@@ -65,13 +66,12 @@ export function TelegramPanel({
             await sendTestMessage();
             setOutcome('sent');
         } catch (err) {
-            if (err instanceof ApiError && err.status === 401)
-                location.reload();
-            setOutcome(
-                err instanceof ApiError && err.code !== null
-                    ? (err.code as TestMessageError)
-                    : 'error'
-            );
+            if (!reloadIfSignedOut(err))
+                setOutcome(
+                    err instanceof ApiError && err.code !== null
+                        ? (err.code as TestMessageError)
+                        : 'error'
+                );
         }
         setSending(false);
     }

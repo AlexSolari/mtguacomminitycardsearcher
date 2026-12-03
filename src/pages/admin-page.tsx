@@ -1,6 +1,7 @@
 import { Moderation } from '@/components/lists/moderation';
 import { AccountLayout } from '@/components/layout/account-layout';
-import { Loading, Notice, SERVER_ERROR } from '@/components/layout/page-layout';
+import { Loading, Notice } from '@/components/layout/page-layout';
+import { SERVER_ERROR } from '@/lib/api-error';
 import { useAccount } from '@/hooks/use-account';
 
 // /admin: moderators (ADMIN_TELEGRAM_IDS) approve or reject submitted lists, and ban traders. Approving reads the

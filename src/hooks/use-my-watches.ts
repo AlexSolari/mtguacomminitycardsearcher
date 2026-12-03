@@ -1,12 +1,7 @@
-import { useEffect, useState } from 'react';
-import type { MyWatches, Watch, WatchError } from '@/shared/watches';
-import { SERVER_ERROR } from '@/components/layout/page-layout';
-import {
-    ApiError,
-    deleteWatch,
-    fetchMyWatches,
-    saveWatch
-} from '@/lib/account-api';
+import type { Watch, WatchError } from '@/shared/watches';
+import { useAccountData } from '@/hooks/use-account-data';
+import { deleteWatch, fetchMyWatches, saveWatch } from '@/lib/account-api';
+import { errorText, reloadIfSignedOut } from '@/lib/api-error';
 
 const WATCH_ERRORS: Record<WatchError, string> = {
     'invalid-card': 'Це не схоже на назву карти.',
@@ -19,32 +14,18 @@ const WATCH_ERRORS: Record<WatchError, string> = {
         'Ви вже стежите за максимальною кількістю карт. Видаліть одну, щоб додати іншу.'
 };
 
-// A user's card watches (/watches), loaded once, and the changes they can make. Like useMyLists: each change applies
-// to the latest state, only a 401 reloads the page, and any other failure shows as `error` until the next change.
+// What saveMany did: the watches added, and each card that failed with why.
+export type SavedMany = {
+    added: Watch[];
+    failed: { card: string; reason: string }[];
+};
+
+// A user's card watches (/watches), loaded once, and the changes they can make (see useAccountData).
 export function useMyWatches() {
-    // undefined while loading, null if loading failed
-    const [data, setData] = useState<MyWatches | null>();
-    const [error, setError] = useState<string | null>(null);
-
-    const fail = (err: unknown) => {
-        if (err instanceof ApiError && err.status === 401) location.reload();
-        else if (
-            err instanceof ApiError &&
-            err.code !== null &&
-            Object.hasOwn(WATCH_ERRORS, err.code)
-        )
-            setError(WATCH_ERRORS[err.code as WatchError]);
-        else setError(SERVER_ERROR);
-    };
-
-    useEffect(() => {
-        fetchMyWatches()
-            .then(setData)
-            .catch((err) => {
-                setData(null);
-                fail(err);
-            });
-    }, []);
+    const { data, setData, error, setError, change } = useAccountData(
+        fetchMyWatches,
+        WATCH_ERRORS
+    );
 
     return {
         data,
@@ -55,9 +36,10 @@ export function useMyWatches() {
             card: string,
             maxPrice: number | null
         ): Promise<Watch | null> {
-            setError(null);
-            try {
+            let saved: Watch | null = null;
+            await change(async () => {
                 const watch = await saveWatch({ card, maxPrice });
+                saved = watch;
                 // a renewed watch keeps its place: the list is by when each was first added
                 setData(
                     (d) =>
@@ -70,39 +52,22 @@ export function useMyWatches() {
                                 : [watch, ...d.watches]
                         }
                 );
-                return watch;
-            } catch (err) {
-                fail(err);
-                return null;
-            }
+            });
+            return saved;
         },
 
         // Watches each card in turn, at any price, as a search's "Стежити за всіма" asks. Unlike save, a card's
         // failure doesn't set `error`: it's in the answer, with why, and the rest go on.
-        async saveMany(cards: string[]): Promise<{
-            added: Watch[];
-            failed: { card: string; reason: string }[];
-        }> {
+        async saveMany(cards: string[]): Promise<SavedMany> {
             setError(null);
             const added: Watch[] = [];
-            const failed: { card: string; reason: string }[] = [];
+            const failed: SavedMany['failed'] = [];
             for (const card of cards) {
                 try {
                     added.push(await saveWatch({ card, maxPrice: null }));
                 } catch (err) {
-                    if (err instanceof ApiError && err.status === 401) {
-                        location.reload();
-                        break;
-                    }
-                    failed.push({
-                        card,
-                        reason:
-                            err instanceof ApiError &&
-                            err.code !== null &&
-                            Object.hasOwn(WATCH_ERRORS, err.code)
-                                ? WATCH_ERRORS[err.code as WatchError]
-                                : SERVER_ERROR
-                    });
+                    if (reloadIfSignedOut(err)) break;
+                    failed.push({ card, reason: errorText(err, WATCH_ERRORS) });
                 }
             }
             const ids = new Set(added.map((w) => w.id));
@@ -119,9 +84,8 @@ export function useMyWatches() {
             return { added, failed };
         },
 
-        async remove(id: number) {
-            setError(null);
-            try {
+        remove: (id: number) =>
+            change(async () => {
                 await deleteWatch(id);
                 setData(
                     (d) =>
@@ -130,9 +94,6 @@ export function useMyWatches() {
                             watches: d.watches.filter((w) => w.id !== id)
                         }
                 );
-            } catch (err) {
-                fail(err);
-            }
-        }
+            })
     };
 }

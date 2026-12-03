@@ -78,7 +78,3 @@ export function Loading() {
         </p>
     );
 }
-
-// What every failed request says when the server itself couldn't be reached or failed.
-export const SERVER_ERROR =
-    'Не вдалося зв’язатися із сервером. Спробуйте ще раз трохи згодом.';

@@ -5,7 +5,8 @@ import {
 } from '@/components/account';
 import { TraderLists } from '@/components/lists/trader-lists';
 import { AccountLayout } from '@/components/layout/account-layout';
-import { Loading, Notice, SERVER_ERROR } from '@/components/layout/page-layout';
+import { Loading, Notice } from '@/components/layout/page-layout';
+import { SERVER_ERROR } from '@/lib/api-error';
 import { useAccount } from '@/hooks/use-account';
 import { useLoginFailure } from '@/hooks/use-login-failure';
 

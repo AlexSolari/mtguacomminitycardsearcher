@@ -1,8 +1,6 @@
-import { useEffect, useState } from 'react';
-import type { MyLists, SubmittedLists } from '@/shared/account';
-import { SERVER_ERROR } from '@/components/layout/page-layout';
+import type { SubmittedLists } from '@/shared/account';
+import { useAccountData } from '@/hooks/use-account-data';
 import {
-    ApiError,
     deleteList,
     fetchMyLists,
     setDefaultRate,
@@ -13,41 +11,11 @@ import {
 export const NO_LINKS =
     'Тут немає посилань на списки MTGGoldfish, ManaBox або Moxfield. Скопіюйте адресу сторінки зі списком або все повідомлення з посиланнями.';
 
-// A trader's own lists (/lists), loaded once, and the changes they can make to them. Each change applies to the
-// latest state (functional updates), and only a 401 reloads the page (ADR 0012); any other failure shows as `error`
-// until the next change.
+// A trader's own lists (/lists), loaded once, and the changes they can make to them (see useAccountData).
 export function useMyLists() {
-    // undefined while loading, null if loading failed
-    const [data, setData] = useState<MyLists | null>();
-    const [error, setError] = useState<string | null>(null);
-
-    const fail = (err: unknown) => {
-        if (err instanceof ApiError && err.status === 401) location.reload();
-        else setError(SERVER_ERROR);
-    };
-
-    useEffect(() => {
-        fetchMyLists()
-            .then(setData)
-            .catch((err) => {
-                setData(null);
-                fail(err);
-            });
-    }, []);
-
-    // Runs a change, clearing the last error first; false when it failed.
-    const change = async (run: () => Promise<void>) => {
-        setError(null);
-        try {
-            await run();
-            return true;
-        } catch (err) {
-            if (err instanceof ApiError && err.code === 'no-links')
-                setError(NO_LINKS);
-            else fail(err);
-            return false;
-        }
-    };
+    const { data, setData, error, change } = useAccountData(fetchMyLists, {
+        'no-links': NO_LINKS
+    });
 
     return {
         data,
