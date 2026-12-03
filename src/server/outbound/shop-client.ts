@@ -265,7 +265,7 @@ export class ShopClient {
         return (await this.fetchJsonWithHeaders<T>(url, init)).json;
     }
 
-    // fetchJson, with the response's headers, for an API whose session cookie the next requests send back.
+    // fetchJson, with the response's headers (an ETag, a time to come back), for an API that answers in them.
     async fetchJsonWithHeaders<T = unknown>(
         url: string,
         init?: RequestInit

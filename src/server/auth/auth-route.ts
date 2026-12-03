@@ -14,7 +14,7 @@ import { codeChallenge, randomToken, tokenHash } from '@/server/auth/tokens';
 //   GET  /api/auth/callback  ← Telegram sends the user back here; starts the session, then on to `next` (see
 //                              returnPage), else LISTS_PAGE
 //   GET    /api/auth/me      → { user, loginEnabled }
-//   DELETE /api/auth/me      deletes the account, with its lists
+//   DELETE /api/auth/me      deletes the account, with its lists and watches
 //   POST   /api/auth/logout
 // The session is a random token in an HttpOnly cookie; the database keeps only its hash. Only signed-in users
 // get a cookie: it's strictly necessary, so it needs no consent banner (anonymous visitors still get none).
@@ -213,8 +213,8 @@ export function authHandlers(
             });
         },
 
-        // Everything stored about the user goes: their sessions, lists and the lists' cards go with them (the
-        // tables' ON DELETE CASCADE). Signing in again starts a new account.
+        // Everything stored about the user goes: their sessions, lists, the lists' cards and their watches go with
+        // them (the tables' ON DELETE CASCADE). Signing in again starts a new account.
         deleteAccount(req: Request): Response {
             const user = currentUser(req);
             if (!user)

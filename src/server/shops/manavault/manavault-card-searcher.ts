@@ -22,17 +22,18 @@ const NAMES_PER_REQUEST = 10;
 const BUDGET = 55;
 const WINDOW_MS = 61_000;
 
-// Mana Vault's price API (POST /api/v1/prices): every in-stock offer of every printing, no key. `source` tells
-// them who's calling: our site's domain, which Railway sets on deploys; a fixed name elsewhere (local runs).
+// Who's calling, for Mana Vault's `source`: our site's domain, which Railway sets on deploys; a fixed name elsewhere
+// (local runs).
+export const manavaultSource = () =>
+    process.env.RAILWAY_PUBLIC_DOMAIN || 'mtg-ua-card-searcher';
+
+// Mana Vault's price API (POST /api/v1/prices): every in-stock offer of every printing, no key.
 // `offers: true` asks for a row per seller's offer, with its own price and stock; without it, sellers' offers of
 // the same printing, finish, condition and language come merged into one "from" row with their stock added up,
 // which would price every copy at the cheapest one (ADR 0010).
 // Searches are batched (see Batcher) and go out as soon as the minute's budget allows, so a search that fits in it
 // isn't held back by the limit at all.
 // See https://manavaultstore.com/api/docs.
-export const manavaultSource = () =>
-    process.env.RAILWAY_PUBLIC_DOMAIN || 'mtg-ua-card-searcher';
-
 export class ManavaultCardSearcher implements CardSearcher {
     readonly shop = 'manavault';
     readonly batched = true;

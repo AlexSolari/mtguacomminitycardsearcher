@@ -3,8 +3,9 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { logger } from '@/server/observability/logger';
 
-// The app's own data: traders, their sessions and lists. SQLite in one file, which fits the single instance the
-// app runs as (see AGENTS.md); on Railway the file lives on a volume (DB_PATH), or a redeploy would wipe it.
+// The app's own data: users, their sessions, traders' lists, card watches and cached card prices. SQLite in one
+// file, which fits the single instance the app runs as (see AGENTS.md); on Railway the file lives on a volume
+// (DB_PATH), or a redeploy would wipe it.
 
 // Each entry moves the schema one version up (SQLite's user_version). Append new ones; never edit a shipped one.
 // Times are ms since the epoch; booleans are 0/1.
