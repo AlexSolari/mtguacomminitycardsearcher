@@ -72,7 +72,7 @@ TypeScript isn't a dependency: don't use `bunx tsc`, which fetches an unrelated 
     - `i18n.ts`: Ukrainian plural forms (the browser's counts, and the moderators' Telegram notifications)
 - **Parsers** are pure: string/JSON in, `CardResult[]` out, no fetching.
   A shop's parser is `src/server/shops/<shop>/<shop>-parser.ts`, whether it reads a JSON API or scrapes HTML.
-  Shared helpers (`decodeEntities`, `toPrice`, `abs`, `languageCode`) live in `shops/parse-helpers.ts`.
+  Shared helpers (`decodeEntities`, `toPrice`, `toStock`, `abs`, `languageCode`, `finishLabel`, `mergeAlike`) live in `shops/parse-helpers.ts`. Read every stock count through `toStock`, as prices through `toPrice`.
   Parsers that resolve relative links take a `base` argument (the searcher passes `client.baseUrl`); don't hardcode the shop's URL.
 - **Searchers** (`src/server/shops/<shop>/<shop>-card-searcher.ts`, beside the shop's parser) decide which URLs to fetch and call the parsers.
   They **must** fetch through their own `ShopClient` (created in the constructor with the shop's base URL), never `fetch` directly; it provides the shop's rate limit, timeout, queue cap and circuit breaker (after 3 timeouts, dropped connections or 502/503/504 in a row, the shop's requests fail at once for 60 s; `src/server/outbound/circuit-breaker.ts`).

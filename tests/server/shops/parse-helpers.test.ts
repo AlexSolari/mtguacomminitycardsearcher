@@ -4,11 +4,15 @@ import {
     asString,
     capitalize,
     decodeEntities,
+    finishLabel,
     isArtSeriesSet,
     languageCode,
+    mergeAlike,
     toPrice,
+    toStock,
     withEdition
 } from '@/server/shops/parse-helpers';
+import type { CardResult } from '@/shared/search-result';
 
 describe('toPrice', () => {
     test.each([
@@ -131,4 +135,63 @@ test('isArtSeriesSet: a set named "… Art Series", as a whole phrase', () => {
     expect(isArtSeriesSet('Smart Seriesless')).toBe(false);
     expect(isArtSeriesSet(null)).toBe(false);
     expect(isArtSeriesSet(undefined)).toBe(false);
+});
+
+describe('toStock', () => {
+    test.each([
+        [3, 3],
+        ['2', 2]
+    ])('%p → %p', (input, expected) => {
+        expect(toStock(input)).toBe(expected);
+    });
+
+    // none of these is in stock
+    test.each([0, -1, null, undefined, '', 'many', NaN, true, {}])(
+        '%p → null',
+        (input) => {
+            expect(toStock(input)).toBeNull();
+        }
+    );
+});
+
+test('finishLabel names special finishes, not nonfoil or plain foil', () => {
+    expect(finishLabel('etched')).toBe('Etched');
+    expect(finishLabel('halo')).toBe('Halo');
+    for (const plain of ['nonfoil', 'none', 'foil', '', null, undefined])
+        expect(finishLabel(plain), String(plain)).toBeNull();
+});
+
+describe('mergeAlike', () => {
+    const offer = (o: Partial<CardResult> & { stock: number }) => ({
+        shop: 'manavault' as const,
+        name: 'Sol Ring',
+        url: 'https://shop.example/sol-ring',
+        image: null,
+        price: 50,
+        ...o
+    });
+
+    test('adds up the stock of offers alike in everything else, in first-seen order', () => {
+        const input = [
+            offer({ stock: 1 }),
+            offer({ stock: 2, foil: true }),
+            offer({ stock: 3 })
+        ];
+        expect(mergeAlike(input)).toEqual([
+            offer({ stock: 4 }),
+            offer({ stock: 2, foil: true })
+        ]);
+        // the input is left as it was
+        expect(input[0]!.stock).toBe(1);
+    });
+
+    test('a different price, condition or link keeps an offer apart', () => {
+        const input = [
+            offer({ stock: 1 }),
+            offer({ stock: 1, price: 60 }),
+            offer({ stock: 1, condition: 'LP' }),
+            offer({ stock: 1, url: 'https://shop.example/other' })
+        ];
+        expect(mergeAlike(input)).toEqual(input);
+    });
 });

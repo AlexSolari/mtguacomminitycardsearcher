@@ -173,7 +173,7 @@ src/
       <shop>/<shop>-card-searcher.ts  which URLs to fetch
       <shop>/<shop>-parser.ts         turns a response (JSON API or HTML page) into CardResult[]
       mwsingles/mwsingles-inventory.ts  Magic World's hourly stock sync, which its searcher reads
-      parse-helpers.ts      shared by the parsers: prices, entities, links, languages
+      parse-helpers.ts      shared by the parsers: prices, stock, entities, links, languages, finishes
     outbound/               requests we send
       shop-client.ts        rate-limited fetch with timeout, one per shop
       circuit-breaker.ts    stops calling a shop that keeps failing, for 60 s

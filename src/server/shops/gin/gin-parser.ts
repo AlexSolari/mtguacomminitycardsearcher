@@ -4,6 +4,7 @@ import {
     isArtSeriesSet,
     languageCode,
     toPrice,
+    toStock,
     withEdition
 } from '@/server/shops/parse-helpers';
 
@@ -42,7 +43,9 @@ export function parseGin(
 ): CardResult[] {
     return (result?.offers ?? []).flatMap((o): CardResult[] => {
         // an offer without a link (or with one that isn't a URL) is skipped, not the whole lookup
-        const url = o?.name && o.quantity > 0 ? abs(base, o.url) : null;
+        const stock = toStock(o?.quantity);
+        if (!o?.name || !stock) return [];
+        const url = abs(base, o.url);
         if (!url) return [];
         return [
             {
@@ -59,7 +62,7 @@ export function parseGin(
                 image: abs(base, o.imageUrl ?? undefined),
                 price: toPrice(o.priceUah),
                 artSeries: isArtSeriesSet(o.setName),
-                stock: o.quantity,
+                stock,
                 foil: o.finish ? o.finish !== 'nonfoil' : undefined,
                 language: languageCode(o.language),
                 // "normal" covers everything short of heavily played, so it gets no badge

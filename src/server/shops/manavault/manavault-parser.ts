@@ -1,7 +1,9 @@
 import type { CardResult } from '@/shared/search-result';
 import {
     languageCode,
+    mergeAlike,
     toPrice,
+    toStock,
     withEdition
 } from '@/server/shops/parse-helpers';
 
@@ -43,23 +45,12 @@ export type ManavaultAnswer = {
     error?: string;
 };
 
-// Offers alike in everything but stock (two sellers' copies of a printing at one price) are one result with their
-// stock added up, as CartOn's: the total is the same, and no two results share a URL, price and details (ADR 0010).
+// Two sellers' copies of a printing at one price are one result (mergeAlike).
 export function parseManavault(json: ManavaultAnswer): CardResult[] {
-    const results = new Map<string, CardResult>();
-    for (const offer of offers(json)) {
-        const key = JSON.stringify({ ...offer, stock: 0 });
-        const alike = results.get(key);
-        if (alike) alike.stock! += offer.stock!;
-        else results.set(key, offer);
-    }
-    return [...results.values()];
-}
-
-function offers(json: ManavaultAnswer): CardResult[] {
-    return (json.results ?? []).flatMap((row) => {
+    const offers = (json.results ?? []).flatMap((row) => {
+        const stock = toStock(row?.stock);
         // a malformed row is skipped, not thrown on: it would take the card's other offers with it
-        if (!row?.name || !row.url || !(Number(row.stock) > 0)) return [];
+        if (!row?.name || !row.url || stock === null) return [];
         return [
             {
                 shop: 'manavault' as const,
@@ -76,7 +67,7 @@ function offers(json: ManavaultAnswer): CardResult[] {
                 image: row.image || null,
                 price: toPrice(row.price),
                 fromPrice: row.fromPrice || undefined,
-                stock: Number(row.stock),
+                stock,
                 foil: !!(row.foil || row.etched),
                 language: languageCode(row.language),
                 condition: row.condition || undefined,
@@ -84,4 +75,5 @@ function offers(json: ManavaultAnswer): CardResult[] {
             }
         ];
     });
+    return mergeAlike(offers);
 }

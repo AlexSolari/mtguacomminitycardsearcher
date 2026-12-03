@@ -2,6 +2,7 @@ import type { CardResult } from '@/shared/search-result';
 import {
     languageCode,
     toPrice,
+    toStock,
     withEdition
 } from '@/server/shops/parse-helpers';
 
@@ -48,21 +49,22 @@ export function parseNerdik(json: NerdikResult | undefined): CardResult[] {
                 : /foil|etched/i.test(card.treatment ?? '')
                   ? true
                   : undefined;
-        return (card.offers ?? [])
-            .filter(
-                (o) =>
-                    o?.available_quantity > 0 &&
-                    (o.nerdik_url ?? card.nerdik_url)
-            )
-            .map((offer) => ({
-                shop: 'nerdik' as const,
-                name,
-                url: offer.nerdik_url ?? card.nerdik_url,
-                image: card.image_url,
-                price: toPrice(offer.price_uah), // a decimal string, "183.00"
-                stock: offer.available_quantity,
-                foil,
-                language: languageCode(card.language)
-            }));
+        return (card.offers ?? []).flatMap((offer) => {
+            const stock = toStock(offer?.available_quantity);
+            const url = offer?.nerdik_url ?? card.nerdik_url;
+            if (!stock || !url) return [];
+            return [
+                {
+                    shop: 'nerdik' as const,
+                    name,
+                    url,
+                    image: card.image_url,
+                    price: toPrice(offer.price_uah), // a decimal string, "183.00"
+                    stock,
+                    foil,
+                    language: languageCode(card.language)
+                }
+            ];
+        });
     });
 }

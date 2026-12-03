@@ -1,7 +1,9 @@
 import {
     isArtSeriesSet,
     languageCode,
-    toPrice
+    mergeAlike,
+    toPrice,
+    toStock
 } from '@/server/shops/parse-helpers';
 import type { CardResult } from '@/shared/search-result';
 
@@ -41,37 +43,30 @@ const FINISHES: Record<string, boolean> = { Foil: true, 'Non-foil': false };
 // Offers alike in finish, language, condition and price become one result with their stock added up (ADR 0010).
 export function parseCarton(products: unknown): CardResult[] {
     if (!Array.isArray(products)) return [];
-    return products.flatMap((p: CartonProduct | null) => {
-        if (!p?.name || !p.url) return [];
-        const merged = new Map<string, CardResult>();
-        for (const o of p.offers?.nodes ?? []) {
-            const amount = Number(o?.amount);
-            if (!(amount > 0)) continue;
+    const results = products.flatMap((p: CartonProduct | null) => {
+        const { name, url, imageUrl, expansion, offers } = p ?? {};
+        if (!name || !url) return [];
+        return (offers?.nodes ?? []).flatMap((o) => {
+            const stock = toStock(o?.amount);
+            if (stock === null) return [];
             const attr = (key: string) =>
                 o!.attributes?.find((a) => a?.key === key)?.value ?? '';
-            const result: CardResult = {
-                shop: 'carton',
-                name: p.name,
-                url: p.url,
-                image: p.imageUrl || null,
-                price: toPrice(o!.price),
-                artSeries: isArtSeriesSet(p.expansion?.name),
-                stock: amount,
-                foil: FINISHES[attr('version')],
-                // "Інша" (other) has no code
-                language: languageCode(attr('language')),
-                condition: CONDITIONS[attr('condition')]
-            };
-            const key = [
-                result.foil,
-                result.language,
-                result.condition,
-                result.price
-            ].join('|');
-            const same = merged.get(key);
-            if (same) same.stock! += amount;
-            else merged.set(key, result);
-        }
-        return [...merged.values()];
+            return [
+                {
+                    shop: 'carton' as const,
+                    name,
+                    url,
+                    image: imageUrl || null,
+                    price: toPrice(o!.price),
+                    artSeries: isArtSeriesSet(expansion?.name),
+                    stock,
+                    foil: FINISHES[attr('version')],
+                    // "Інша" (other) has no code
+                    language: languageCode(attr('language')),
+                    condition: CONDITIONS[attr('condition')]
+                }
+            ];
+        });
     });
+    return mergeAlike(results);
 }

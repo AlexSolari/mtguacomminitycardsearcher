@@ -1,4 +1,5 @@
 import { ART_SERIES } from '@/shared/matching';
+import type { CardResult } from '@/shared/search-result';
 
 export const decodeEntities = (s: string) =>
     s
@@ -47,6 +48,38 @@ export const toPrice = (value: unknown): number | null => {
             : NaN;
     return Number.isFinite(n) && n > 0 ? n : null;
 };
+
+// Every stock count goes through here, as prices go through toPrice: copies in stock from a JSON number or a numeric
+// string, or null for anything else (null, "", 0, NaN), which means the offer isn't in stock and is left out.
+export const toStock = (value: unknown): number | null => {
+    const n =
+        typeof value === 'number' || typeof value === 'string'
+            ? Number(value)
+            : NaN;
+    return Number.isFinite(n) && n > 0 ? n : null;
+};
+
+// The finish to name in a result's edition ("Etched", "Halo", "Surge"): nonfoil (spelled "none" by some shops)
+// is the default and plain foil is the `foil` badge, so neither is named.
+const UNNAMED_FINISHES = new Set(['nonfoil', 'none', 'foil']);
+export const finishLabel = (finish: string | null | undefined) =>
+    finish && !UNNAMED_FINISHES.has(finish) ? capitalize(finish) : null;
+
+// Offers alike in everything but stock (copies of one printing at one price, from two sellers or two listings)
+// become one result with their stock added up: the total comes out the same, and no two results look alike
+// (ADR 0010).
+export function mergeAlike<T extends CardResult & { stock: number }>(
+    results: T[]
+): T[] {
+    const merged = new Map<string, T>();
+    for (const result of results) {
+        const key = JSON.stringify({ ...result, stock: 0 });
+        const same = merged.get(key);
+        if (same) same.stock += result.stock;
+        else merged.set(key, { ...result });
+    }
+    return [...merged.values()];
+}
 
 // `path` resolved against the shop's `base`; null without one, or for one that isn't a URL ("http://[" makes URL
 // throw), so one odd link from a shop can't fail the whole parse.

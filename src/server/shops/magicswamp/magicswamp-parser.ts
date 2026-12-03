@@ -1,10 +1,11 @@
 import type { CardResult } from '@/shared/search-result';
 import {
     abs,
-    capitalize,
+    finishLabel,
     isArtSeriesSet,
     languageCode,
     toPrice,
+    toStock,
     withEdition
 } from '@/server/shops/parse-helpers';
 
@@ -60,22 +61,18 @@ export function parseMagicswamp(
     return (json?.data ?? [])
         .filter((c) => c?.card_name && c.game === 'mtg')
         .flatMap((c) =>
-            (c.sellers ?? [])
-                .filter((o) => o?.listing_id && o.quantity > 0)
-                .map((o) => {
-                    // Plain foil is the `foil` badge; special finishes (etched, halo, surge…) are named.
-                    const finish =
-                        o.foil_type && !['none', 'foil'].includes(o.foil_type)
-                            ? capitalize(o.foil_type)
-                            : null;
-                    return {
+            (c.sellers ?? []).flatMap((o) => {
+                const stock = toStock(o?.quantity);
+                if (!o?.listing_id || !stock) return [];
+                return [
+                    {
                         shop: 'magicswamp' as const,
                         // "Boltwave — Foundations, Etched"
                         name: withEdition(
                             c.card_name,
                             c.set_name,
                             null,
-                            finish
+                            finishLabel(o.foil_type)
                         ),
                         url: abs(base, `/mtg/listing/${o.listing_id}`)!,
                         image: abs(base, c.card_image_url ?? undefined),
@@ -85,11 +82,12 @@ export function parseMagicswamp(
                                 ? toPrice(o.price)
                                 : null,
                         artSeries: isArtSeriesSet(c.set_name),
-                        stock: o.quantity,
+                        stock,
                         foil: o.is_foil,
                         language: languageCode(o.language),
                         condition: CONDITIONS[o.condition ?? '']
-                    };
-                })
+                    }
+                ];
+            })
         );
 }

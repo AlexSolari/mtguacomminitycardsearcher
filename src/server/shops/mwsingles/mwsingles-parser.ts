@@ -1,10 +1,11 @@
 import type { CardResult } from '@/shared/search-result';
 import {
     abs,
-    capitalize,
+    finishLabel,
     isArtSeriesSet,
     languageCode,
     toPrice,
+    toStock,
     withEdition
 } from '@/server/shops/parse-helpers';
 
@@ -70,7 +71,8 @@ export function parseMwsingles(
     base: string
 ): CardResult[] {
     return (offers ?? []).flatMap((o) => {
-        if (!isCardOffer(o) || !((o.available_quantity ?? 0) > 0)) return [];
+        const stock = toStock(o?.available_quantity);
+        if (!isCardOffer(o) || !stock) return [];
         const finish = o.finish || 'nonfoil';
         const url = productUrl(o, finish, base);
         if (!url) return [];
@@ -86,15 +88,13 @@ export function parseMwsingles(
                     o.name!,
                     o.set_name,
                     o.collector_number,
-                    ['nonfoil', 'foil'].includes(finish)
-                        ? null
-                        : capitalize(finish)
+                    finishLabel(finish)
                 ),
                 url,
                 image: abs(base, o.image_url ?? undefined),
                 price: kopiyky === null ? null : kopiyky / 100,
                 artSeries: isArtSeriesSet(o.set_name),
-                stock: o.available_quantity,
+                stock,
                 foil: finish !== 'nonfoil',
                 language: languageCode(o.language),
                 condition: o.condition || undefined

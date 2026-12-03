@@ -2,9 +2,11 @@ import type { CardResult } from '@/shared/search-result';
 import {
     abs,
     capitalize,
+    finishLabel,
     isArtSeriesSet,
     languageCode,
     toPrice,
+    toStock,
     withEdition
 } from '@/server/shops/parse-helpers';
 
@@ -85,8 +87,8 @@ export function parseCitadel(html: string, base: string): CardResult[] {
     return (citadelItems(html) ?? [])
         .filter((it) => it?.name && it.scryfall_id)
         .flatMap((it) => {
-            const stock = it.availableQty ?? it.quantity ?? 0;
-            if (stock <= 0) return [];
+            const stock = toStock(it.availableQty ?? it.quantity);
+            if (!stock) return [];
             return [
                 {
                     shop: 'citadel' as const,
@@ -99,10 +101,7 @@ export function parseCitadel(html: string, base: string): CardResult[] {
                         it.variant && it.variant !== 'regular'
                             ? capitalize(it.variant)
                             : null,
-                        it.foilType &&
-                            !['nonfoil', 'foil'].includes(it.foilType)
-                            ? capitalize(it.foilType)
-                            : null,
+                        finishLabel(it.foilType),
                         it.promo ? 'Promo' : null
                     ),
                     url: abs(base, `/singles/${it.scryfall_id}`)!,
