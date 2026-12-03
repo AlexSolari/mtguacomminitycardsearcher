@@ -5,12 +5,14 @@ import { SiteFooter } from '@/components/layout/site-footer';
 import { SiteHeader } from '@/components/layout/site-header';
 
 // The frame of the pages besides the search (traders' lists, moderation): the site's header and footer around a
-// narrower column, with the page's title.
+// narrower column, with the page's title, or `heading` in its place (AccountLayout's tabs).
 export function PageLayout({
     title,
+    heading,
     children
 }: {
     title: string;
+    heading?: ReactNode;
     children: ReactNode;
 }) {
     return (
@@ -18,9 +20,11 @@ export function PageLayout({
             <SiteHeader />
             {/* grid-cols-1: a long link must wrap, not widen the page */}
             <main className='mx-auto grid w-full max-w-3xl grid-cols-1 content-start gap-5'>
-                <h2 className='font-display text-2xl font-semibold tracking-wide'>
-                    {title}
-                </h2>
+                {heading ?? (
+                    <h2 className='font-display text-2xl font-semibold tracking-wide'>
+                        {title}
+                    </h2>
+                )}
                 {children}
             </main>
             <SiteFooter />

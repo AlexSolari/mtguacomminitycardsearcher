@@ -57,7 +57,8 @@ export class UserStore {
     }
 
     // Every user with how many lists they have in each state, most recently signed in first: the moderators'
-    // "Продавці" tab.
+    // "Продавці" tab. Buyers who only watch cards (they have watches and no lists) aren't sellers, and are left out;
+    // someone signed in with neither may be a trader about to add a list.
     sellers(): SellerRow[] {
         return this.db
             .query<Omit<SellerRow, 'banned'> & { banned: number }, []>(
@@ -67,6 +68,8 @@ export class UserStore {
                         COUNT(CASE WHEN lists.status = 'rejected' THEN 1 END) AS rejected
                  FROM users LEFT JOIN lists ON lists.user_id = users.id
                  GROUP BY users.id
+                 HAVING COUNT(lists.id) > 0
+                     OR NOT EXISTS (SELECT 1 FROM watches WHERE watches.user_id = users.id)
                  ORDER BY users.last_login_at DESC, users.id DESC`
             )
             .all()

@@ -5,6 +5,7 @@ import {
     authHandlers,
     LOGIN_COOKIE,
     readCookie,
+    returnPage,
     SESSION_COOKIE,
     SESSION_MS,
     SIGN_IN_BUCKETS
@@ -103,10 +104,17 @@ describe('auth routes', () => {
         auth: ReturnType<typeof authHandlers>,
         {
             code = 'the-code',
-            state
-        }: { code?: string; state?: string | null } = {}
+            state,
+            next
+        }: { code?: string; state?: string | null; next?: string } = {}
     ) => {
-        const start = auth.login();
+        const start = auth.login(
+            next === undefined
+                ? undefined
+                : new Request(
+                      `${BASE}/api/auth/login?${new URLSearchParams({ next })}`
+                  )
+        );
         const login = cookieValue(start, LOGIN_COOKIE)!;
         const sent = new URL(start.headers.get('Location')!).searchParams.get(
             'state'
@@ -245,6 +253,39 @@ describe('auth routes', () => {
         expect(
             logs.map((l) => [l.level, l.message, (l.error as Error).message])
         ).toEqual([['warn', 'telegram sign-in failed', 'invalid signature']]);
+    });
+
+    test('a sign-in started on /watches returns there, with its query; a failed one too, without it', async () => {
+        const { auth } = handlers();
+        const res = await signIn(auth, { next: '/watches?add=Sol%20Ring' });
+        expect(res.headers.get('Location')).toBe('/watches?add=Sol%20Ring');
+        const turnedAway = handlers(() => ({ ...john, username: null }));
+        expect(
+            (
+                await signIn(turnedAway.auth, {
+                    next: '/watches?add=Sol%20Ring'
+                })
+            ).headers.get('Location')
+        ).toBe('/watches?login=no-username');
+    });
+
+    test('a `next` that is not one of our sign-in pages is ignored', async () => {
+        for (const next of [
+            '//evil.example/watches',
+            'https://evil.example/watches',
+            '/\evil.example/watches',
+            '/admin',
+            'watches',
+            `/watches?${'a'.repeat(600)}`
+        ]) {
+            expect(returnPage(next)).toBeNull();
+            const { auth } = handlers();
+            expect((await signIn(auth, { next })).headers.get('Location')).toBe(
+                '/lists'
+            );
+        }
+        expect(returnPage('/lists')).toBe('/lists');
+        expect(returnPage(null)).toBeNull();
     });
 
     test('an account without a username is turned away, and not stored', async () => {

@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import { Store } from 'lucide-react';
+import { Bell, Store } from 'lucide-react';
 import { GithubIcon, TelegramIcon, type IconProps } from '@/components/icons';
 import { ThemeToggle } from '@/components/layout/theme-toggle';
 
@@ -33,6 +33,14 @@ export function SiteFooter() {
                 aria-label='Посилання'
                 className='col-span-2 row-start-2 flex flex-wrap items-center justify-center gap-x-5 gap-y-2'
             >
+                {/* where buyers ask to hear when a card turns up (and sign in) */}
+                <a
+                    href='/watches'
+                    className='inline-flex items-center gap-1.5 transition-colors hover:text-primary'
+                >
+                    <Bell className='size-4' />
+                    Стежити за картами
+                </a>
                 {/* where traders add their lists (and sign in) */}
                 <a
                     href='/lists'

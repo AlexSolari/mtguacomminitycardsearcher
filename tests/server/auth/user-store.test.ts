@@ -116,6 +116,37 @@ describe('UserStore', () => {
         expect(users.sellers()[0]?.banned).toBe(true);
     });
 
+    test('sellers leaves out buyers who only watch cards', () => {
+        const watch = (userId: number, key: string) =>
+            db.run(
+                `INSERT INTO watches (user_id, name, name_key, full_name, created_at, expires_at)
+                 VALUES (?, ?, ?, ?, 0, 1)`,
+                [userId, key, key, key]
+            );
+        const buyer = users.login(
+            { telegramId: 1, username: 'buyer', displayName: 'Buyer' },
+            100
+        );
+        const trader = users.login(
+            { telegramId: 2, username: 'trader', displayName: 'Trader' },
+            200
+        );
+        const newcomer = users.login(
+            { telegramId: 3, username: 'new', displayName: 'New' },
+            300
+        );
+        watch(buyer.id, 'sol ring');
+        watch(trader.id, 'sol ring');
+        db.run(
+            `INSERT INTO lists (user_id, source, ref, created_at) VALUES (?, 'manabox', 'x', 0)`,
+            [trader.id]
+        );
+        expect(users.sellers().map((s) => s.username)).toEqual([
+            newcomer.username,
+            trader.username
+        ]);
+    });
+
     test('remove deletes the user with their sessions and lists', () => {
         const user = users.login(profile, 0);
         users.startSession('hash', user.id, 9000);

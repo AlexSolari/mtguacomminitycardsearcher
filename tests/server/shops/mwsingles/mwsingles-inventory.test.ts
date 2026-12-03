@@ -151,6 +151,23 @@ describe('MwsinglesInventory', () => {
         expect(requests).toHaveLength(2);
     });
 
+    test('tells its listeners of each new snapshot, but not of a 304 or a failure', async () => {
+        const { client } = fakeShop(
+            { json: snapshot([offer('Opt')]) },
+            httpError(304),
+            httpError(503),
+            { json: snapshot([offer('Opt'), offer('Ponder')]) }
+        );
+        const { inv, clock } = inventory(client);
+        let updates = 0;
+        inv.onUpdate(() => updates++);
+        for (let i = 0; i < 4; i++) {
+            await inv.sync();
+            clock.t += 3 * 60 * MIN;
+        }
+        expect(updates).toBe(2);
+    });
+
     test('waits an hour without X-Next-Refresh-At, and between 30 minutes and 2 hours with an odd one', async () => {
         for (const [header, due] of [
             [undefined, 60],

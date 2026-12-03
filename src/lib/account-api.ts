@@ -8,8 +8,15 @@ import type {
     MyLists,
     SubmittedLists
 } from '@/shared/account';
+import type {
+    ImportedCards,
+    ModeratedWatches,
+    MyWatches,
+    Watch,
+    WatchRequest
+} from '@/shared/watches';
 
-// The account and lists API. A failed request throws ApiError, whose `code` is the server's `error` when it sent one.
+// The account, lists and watches API. A failed request throws ApiError, whose `code` is the server's `error` when it sent one.
 
 export class ApiError extends Error {
     constructor(
@@ -62,6 +69,19 @@ export const setDefaultRate = (usdRate: number | null) =>
 export const setListRate = (id: number, usdRate: number | null) =>
     api<MyList>(`/api/lists/${id}`, { method: 'PATCH', body: { usdRate } });
 
+export const fetchMyWatches = () => api<MyWatches>('/api/watches');
+// Adds the card, or sets its price and renews it when it's watched already. Throws ApiError with a WatchError `code`.
+export const saveWatch = (watch: WatchRequest) =>
+    api<Watch>('/api/watches', { body: watch });
+export const deleteWatch = (id: number) =>
+    api<void>(`/api/watches/${id}`, { method: 'DELETE' });
+// A list's cards, read by the server from its link, to pick which to watch. Throws ApiError with a WatchImportError.
+export const importWatchList = (link: string) =>
+    api<ImportedCards>('/api/watches/import', { body: { link } });
+// A message from the bot, to check it can reach the user. Throws ApiError with a TestMessageError `code`.
+export const sendTestMessage = () =>
+    api<void>('/api/watches/test', { body: {} });
+
 export const fetchQueue = (status: ListStatus) =>
     api<ModeratedList[]>(`/api/admin/lists?status=${status}`);
 // every seller, or those matching by name or @username
@@ -69,6 +89,14 @@ export const fetchSellers = (query: string) =>
     api<ModeratedSeller[]>(
         `/api/admin/sellers?${new URLSearchParams({ q: query })}`
     );
+// who watches what; with a query, the users or cards it finds
+export const fetchWatchers = (query: string) =>
+    api<ModeratedWatches>(
+        `/api/admin/watches?${new URLSearchParams({ q: query })}`
+    );
+// any user's watch, by a moderator
+export const removeAnyWatch = (id: number) =>
+    api<void>(`/api/admin/watches/${id}`, { method: 'DELETE' });
 // lists in any state, by seller, title or link
 export const searchLists = (query: string) =>
     api<ModeratedList[]>(

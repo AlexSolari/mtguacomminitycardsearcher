@@ -54,6 +54,7 @@ export class MwsinglesInventory {
     private failures = 0;
     private running: Promise<void> | null = null;
     private job?: { stop(): unknown };
+    private readonly listeners: (() => void)[] = [];
 
     constructor(
         // null keeps the inventory in memory only (tests)
@@ -77,6 +78,12 @@ export class MwsinglesInventory {
             ...(this.byName.get(normalize(fullName)) ?? [])
         ]);
         return [...found];
+    }
+
+    // Called after each new snapshot replaces the inventory (not for a 304, nor for the saved one loaded at start):
+    // the card watches compare it with what they last saw.
+    onUpdate(listener: () => void) {
+        this.listeners.push(listener);
     }
 
     // The last saved snapshot, if any. A file that can't be read is left for the next download to replace.
@@ -146,6 +153,7 @@ export class MwsinglesInventory {
                 shop: 'mwsingles',
                 offers: offers.length
             });
+            for (const listener of this.listeners) listener();
         } catch (err) {
             if (err instanceof HttpError && err.status === 304 && this.byName)
                 this.checked(now, err.headers);

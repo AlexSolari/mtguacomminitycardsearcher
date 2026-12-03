@@ -65,6 +65,10 @@ export type RateError = 'invalid-rate';
 // that fills it may have more.
 export const MAX_SEARCH_RESULTS = 50;
 
+// The longest `next` sign-in takes (/api/auth/login?next=, see returnPage); longer, it returns to /lists. /watches
+// with several cards to add keeps within it.
+export const MAX_NEXT_LENGTH = 512;
+
 // POST /api/lists {text}: every list linked in the text (one link, or a trader's Telegram post with several),
 // added at once. `added` newest first, as in MyLists; `skipped`, the links it didn't add, in the message's order.
 export type SubmittedLists = {
@@ -82,7 +86,8 @@ export type SubmitListError = 'no-links';
 // POST /api/admin/refresh: the approved lists queued to be read again now (lists already queued aren't repeated).
 export type ListsRefreshed = { refreshed: number[] };
 
-// A seller as moderators see them (GET /api/admin/sellers?q=…): every signed-up trader, with lists or without.
+// A seller as moderators see them (GET /api/admin/sellers?q=…): every signed-up user with lists or without, except
+// buyers who only watch cards (UserStore.sellers).
 export type ModeratedSeller = {
     id: number;
     username: string;
