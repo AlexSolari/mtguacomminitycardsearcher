@@ -49,6 +49,7 @@ import { WatchStore } from '@/server/watches/watch-store';
 import { watchesHandlers } from '@/server/watches/watches-route';
 import { WatchChecker } from '@/server/watches/watch-checker';
 import { WatchNotifier } from '@/server/watches/watch-notifier';
+import { TelegramBot } from '@/server/telegram/telegram-bot';
 
 // Cards one client may have at one shop at once (see ShopLimits). 6 is what one browser tab had in flight when it
 // sent a card per request, so no shop gets more of a client's requests at once than before.
@@ -125,15 +126,19 @@ const auth = authHandlers(
     loginConfig && new TelegramLogin(loginConfig),
     admins
 );
+// The bot that writes to moderators and card watchers: one, so all its messages share one queue
+const botToken = process.env.TELEGRAM_BOT_TOKEN?.trim();
+const bot = botToken ? new TelegramBot(botToken) : null;
 const notifierConfig = adminNotifierConfig(admins, publicOrigin());
-if (!notifierConfig)
+const notifier =
+    bot && notifierConfig && new AdminNotifier(notifierConfig, bot);
+if (!notifier)
     logger.info('admin notifications are off', {
         reason: 'TELEGRAM_BOT_TOKEN or ADMIN_TELEGRAM_IDS is not set'
     });
-const notifier = notifierConfig && new AdminNotifier(notifierConfig);
-// Reads approved lists at night (each at its slot), and at once when a moderator approves or refreshes one.
 // one reader for the nightly refresh and the watches' imports, so each source has one client and one rate limit
 const listReader = new ListReader();
+// Reads approved lists at night (each at its slot), and at once when a moderator approves or refreshes one.
 const refresher = new ListRefresher(
     listStore,
     listReader,
@@ -151,10 +156,7 @@ const admin = adminHandlers(listStore, users, auth, {
 const watchStore = new WatchStore(db);
 // Searches watched cards every few hours and tells their watchers in Telegram; without the bot, nobody could be told,
 // so watches are only stored.
-const botToken = process.env.TELEGRAM_BOT_TOKEN?.trim();
-const watchNotifier = botToken
-    ? new WatchNotifier(botToken, publicOrigin())
-    : null;
+const watchNotifier = bot ? new WatchNotifier(bot, publicOrigin()) : null;
 if (watchNotifier) {
     const checker = new WatchChecker(watchStore, cardSearch, (chatId, found) =>
         watchNotifier.send(chatId, found)

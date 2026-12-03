@@ -2,14 +2,11 @@ import { LISTS, plural } from '@/shared/i18n';
 import type { TraderList } from '@/server/lists/list-store';
 import type { User } from '@/server/auth/user-store';
 import { LIST_SOURCES } from '@/server/lists/list-link';
-import { kyivHour } from '@/server/lists/kyiv-time';
 import { logger } from '@/server/observability/logger';
-import { ShopClient } from '@/server/outbound/shop-client';
+import { escapeHtml, type TelegramBot } from '@/server/telegram/telegram-bot';
 
-// Tells the moderators, in Telegram, when a trader submits lists for review. The message comes from the sign-in
-// bot, whose API token (@BotFather → the bot → API Token) is TELEGRAM_BOT_TOKEN; it's not the Login Widget's
-// client secret. A bot can only write to someone who has started a chat with it, so each moderator presses Start
-// in the bot once; until then their messages fail with a 403, which is logged.
+// Tells the moderators, in Telegram, when a trader submits lists for review. Each moderator presses Start in the bot
+// once; until then their messages fail with a 403, which is logged.
 //
 //   📋 Нові списки на перевірку: 2
 //   @trader (Іван)
@@ -18,33 +15,17 @@ import { ShopClient } from '@/server/outbound/shop-client';
 //   Усього на перевірці: 5
 //   [Відкрити модерацію] → <site>/admin
 
-export const TELEGRAM_API = 'https://api.telegram.org';
-
-// Kyiv hours when messages arrive without a sound: 23:00…07:59.
-const QUIET = { from: 23, to: 8 };
-export function isQuietHour(at: number): boolean {
-    const hour = kyivHour(at);
-    return hour >= QUIET.from || hour < QUIET.to;
-}
-
-const escapeHtml = (text: string) =>
-    text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
 export type AdminNotifierConfig = {
-    botToken: string;
     adminChatIds: number[]; // the moderators' Telegram ids, which are also their chats with the bot
     adminUrl: string;
 };
 
 export function adminNotifierConfig(
     admins: Set<number>,
-    publicOrigin: string,
-    env: Record<string, string | undefined> = process.env
+    publicOrigin: string
 ): AdminNotifierConfig | null {
-    const botToken = env.TELEGRAM_BOT_TOKEN?.trim();
-    if (!botToken || admins.size === 0) return null;
+    if (admins.size === 0) return null;
     return {
-        botToken,
         adminChatIds: [...admins],
         adminUrl: new URL('/admin', publicOrigin).href
     };
@@ -91,13 +72,7 @@ const unrefTimeout: Defer = (run, ms) => void setTimeout(run, ms).unref();
 export class AdminNotifier {
     constructor(
         private readonly config: AdminNotifierConfig,
-        private readonly client = new ShopClient(TELEGRAM_API, {
-            // Telegram allows a bot about 30 messages a second (ADR 0008)
-            intervalMs: 100,
-            timeoutMs: 10_000,
-            secret: config.botToken
-        }),
-        private readonly now = () => Date.now(),
+        private readonly bot: TelegramBot,
         private readonly defer: Defer = unrefTimeout
     ) {}
 
@@ -174,34 +149,13 @@ export class AdminNotifier {
         more: number
     ) {
         const text = submittedMessage(user, lists, pending, more);
-        // Telegram rejects a button that links to localhost, so in dev the link goes in the text (ADR 0008)
-        const button = this.config.adminUrl.startsWith('https://');
-        const body = {
-            text: button ? text : `${text}\n${this.config.adminUrl}`,
-            parse_mode: 'HTML',
-            link_preview_options: { is_disabled: true },
-            disable_notification: isQuietHour(this.now()),
-            ...(button && {
-                reply_markup: {
-                    inline_keyboard: [
-                        [
-                            {
-                                text: 'Відкрити модерацію',
-                                url: this.config.adminUrl
-                            }
-                        ]
-                    ]
-                }
-            })
+        const button = {
+            text: 'Відкрити модерацію',
+            url: this.config.adminUrl
         };
-        const url = this.client.url(`/bot${this.config.botToken}/sendMessage`);
         const sent = await Promise.allSettled(
             this.config.adminChatIds.map((chatId) =>
-                this.client.fetchJson(url, {
-                    method: 'POST',
-                    headers: { 'content-type': 'application/json' },
-                    body: JSON.stringify({ chat_id: chatId, ...body })
-                })
+                this.bot.sendMessage(chatId, text, button)
             )
         );
         // the moderators' Telegram ids stay out of the log, like every user's

@@ -12,6 +12,7 @@ import {
     WatchNotifier
 } from '@/server/watches/watch-notifier';
 import { ShopClient } from '@/server/outbound/shop-client';
+import { TelegramBot } from '@/server/telegram/telegram-bot';
 import { captureLogs } from '../capture-logs';
 
 captureLogs(); // a failed getMe is logged
@@ -66,17 +67,18 @@ const notifier = (
     origin: string,
     now: number | (() => number),
     usernameWaitMs?: number
-) =>
-    new WatchNotifier(
+) => {
+    const clock = typeof now === 'number' ? () => now : now;
+    const bot = new TelegramBot(
         TOKEN,
-        origin,
         new ShopClient(`http://localhost:${server.port}`, {
             intervalMs: 1,
             secret: TOKEN
         }),
-        typeof now === 'number' ? () => now : now,
-        usernameWaitMs
+        clock
     );
+    return new WatchNotifier(bot, origin, clock, usernameWaitMs);
+};
 
 describe('foundMessage', () => {
     test('lists each card with its offers, escaped, and counts the ones past the limit', () => {
@@ -204,13 +206,6 @@ describe('WatchNotifier', () => {
         expect(error).toBeInstanceOf(Error);
         expect(String((error as Error).message)).not.toContain('secret-token');
     });
-});
-
-test('by default it writes through its own client to Telegram', () => {
-    // nothing is sent: building it is what's checked
-    expect(new WatchNotifier(TOKEN, 'https://cards.example')).toBeInstanceOf(
-        WatchNotifier
-    );
 });
 
 describe('the bot', () => {

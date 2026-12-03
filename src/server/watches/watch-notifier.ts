@@ -1,12 +1,11 @@
 import type { CardResult } from '@/shared/search-result';
 import { SHOP_INFO } from '@/shared/shops';
 import { CARDS, OFFERS, plural } from '@/shared/i18n';
-import { isQuietHour, TELEGRAM_API } from '@/server/lists/admin-notifier';
-import { ShopClient } from '@/server/outbound/shop-client';
+import { escapeHtml, type TelegramBot } from '@/server/telegram/telegram-bot';
 import { logger } from '@/server/observability/logger';
 
-// Tells a user, in Telegram, which of their watched cards turned up. The message comes from the sign-in bot
-// (TELEGRAM_BOT_TOKEN), which can only write to someone who has pressed Start in it; until then it fails with a 403.
+// Tells a user, in Telegram, which of their watched cards turned up. The bot can only write to someone who has
+// pressed Start in it; until then it fails with a 403.
 //
 //   🔔 З’явилися в наявності
 //
@@ -26,14 +25,6 @@ export const MAX_OFFERS_PER_CARD = 5;
 export const MAX_MESSAGE_LENGTH = 3500;
 
 export type FoundCard = { card: string; offers: CardResult[] };
-
-const escapeHtml = (text: string) =>
-    text
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        // for href="…": a quote would end the attribute, and Telegram would refuse the whole message
-        .replace(/"/g, '&quot;');
 
 function offerLine(offer: CardResult): string {
     const shop = escapeHtml(SHOP_INFO[offer.shop].label);
@@ -82,14 +73,8 @@ export function searchLink(origin: string, cards: string[]): string {
 
 export class WatchNotifier {
     constructor(
-        private readonly botToken: string,
+        private readonly bot: TelegramBot,
         private readonly origin: string,
-        private readonly client = new ShopClient(TELEGRAM_API, {
-            // Telegram allows a bot about 30 messages a second (ADR 0008)
-            intervalMs: 100,
-            timeoutMs: 10_000,
-            secret: botToken
-        }),
         private readonly now = () => Date.now(),
         private readonly usernameWaitMs = USERNAME_WAIT_MS
     ) {}
@@ -117,72 +102,30 @@ export class WatchNotifier {
 
     private lookUpUsername(): Promise<string | null> {
         this.retryAt = Infinity;
-        return this.client
-            .fetchJson<{ result?: { username?: unknown } }>(
-                this.client.url(`/bot${this.botToken}/getMe`)
-            )
-            .then(({ result }) => {
-                if (typeof result?.username !== 'string')
-                    throw new Error('getMe gave no username');
-                return result.username;
-            })
-            .catch((error) => {
-                logger.warn('bot username lookup failed', { error });
-                this.retryAt = this.now() + USERNAME_RETRY_MS;
-                return null;
-            });
+        return this.bot.username().catch((error) => {
+            logger.warn('bot username lookup failed', { error });
+            this.retryAt = this.now() + USERNAME_RETRY_MS;
+            return null;
+        });
     }
 
     // Sends one message about every card found for the user; rejects when Telegram refuses it.
     send(chatId: number, found: FoundCard[]): Promise<void> {
-        return this.message(
-            chatId,
-            foundMessage(found),
-            'Відкрити пошук',
-            searchLink(
+        return this.bot.sendMessage(chatId, foundMessage(found), {
+            text: 'Відкрити пошук',
+            url: searchLink(
                 this.origin,
                 found.map((f) => f.card)
             )
-        );
+        });
     }
 
     // A message from /watches, so a user knows the bot can reach them; rejects (a 403) until they press Start.
     sendTest(chatId: number): Promise<void> {
-        return this.message(
-            chatId,
-            TEST_MESSAGE,
-            'Мої картки',
-            watchesPage(this.origin)
-        );
-    }
-
-    private async message(
-        chatId: number,
-        text: string,
-        buttonText: string,
-        link: string
-    ) {
-        // Telegram rejects a button that links to localhost, so in dev the link goes in the text (ADR 0008)
-        const button = link.startsWith('https://');
-        await this.client.fetchJson(
-            this.client.url(`/bot${this.botToken}/sendMessage`),
-            {
-                method: 'POST',
-                headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({
-                    chat_id: chatId,
-                    text: button ? text : `${text}\n\n${link}`,
-                    parse_mode: 'HTML',
-                    link_preview_options: { is_disabled: true },
-                    disable_notification: isQuietHour(this.now()),
-                    ...(button && {
-                        reply_markup: {
-                            inline_keyboard: [[{ text: buttonText, url: link }]]
-                        }
-                    })
-                })
-            }
-        );
+        return this.bot.sendMessage(chatId, TEST_MESSAGE, {
+            text: 'Мої картки',
+            url: watchesPage(this.origin)
+        });
     }
 }
 

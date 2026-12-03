@@ -5,13 +5,13 @@ import {
     adminNotifierConfig,
     COOLDOWN_MS,
     MAX_ROWS,
-    isQuietHour,
     submittedMessage,
     type AdminNotifierConfig
 } from '@/server/lists/admin-notifier';
 import type { TraderList } from '@/server/lists/list-store';
 import type { User } from '@/server/auth/user-store';
 import { ShopClient } from '@/server/outbound/shop-client';
+import { TelegramBot } from '@/server/telegram/telegram-bot';
 import { captureLogs } from '../capture-logs';
 
 const TOKEN = '123456:secret-token';
@@ -73,39 +73,36 @@ const runDeferred = async (n: AdminNotifier) => {
     await n.idle();
 };
 
-const notifier = (config: Partial<AdminNotifierConfig> = {}, now = NOON) =>
-    new AdminNotifier(
-        {
-            botToken: TOKEN,
-            adminChatIds: [1],
-            adminUrl: 'https://cards.example/admin',
-            ...config
-        },
+const bot = (now = NOON) =>
+    new TelegramBot(
+        TOKEN,
         new ShopClient(`http://localhost:${server.port}`, {
             intervalMs: 1,
             secret: TOKEN
         }),
-        () => now,
+        () => now
+    );
+
+const notifier = (config: Partial<AdminNotifierConfig> = {}, now = NOON) =>
+    new AdminNotifier(
+        {
+            adminChatIds: [1],
+            adminUrl: 'https://cards.example/admin',
+            ...config
+        },
+        bot(now),
         (run, ms) => void deferred.push({ run, ms })
     );
 
 describe('adminNotifierConfig', () => {
-    test('off without a bot token or a moderator', () => {
-        expect(adminNotifierConfig(new Set([1]), 'https://x', {})).toBeNull();
-        expect(
-            adminNotifierConfig(new Set(), 'https://x', {
-                TELEGRAM_BOT_TOKEN: TOKEN
-            })
-        ).toBeNull();
+    test('off without a moderator', () => {
+        expect(adminNotifierConfig(new Set(), 'https://x')).toBeNull();
     });
 
     test('messages every moderator, linking to /admin on the public site', () => {
         expect(
-            adminNotifierConfig(new Set([1, 2]), 'https://cards.example/', {
-                TELEGRAM_BOT_TOKEN: ` ${TOKEN} `
-            })
+            adminNotifierConfig(new Set([1, 2]), 'https://cards.example/')
         ).toEqual({
-            botToken: TOKEN,
             adminChatIds: [1, 2],
             adminUrl: 'https://cards.example/admin'
         });
@@ -127,13 +124,6 @@ test('the message names the trader and links each list, escaped for HTML', () =>
     expect(
         submittedMessage({ ...user, displayName: ' ' }, lists, 1).split('\n')[2]
     ).toBe('@trader');
-});
-
-test('quiet hours are 23:00 to 07:59 in Kyiv', () => {
-    expect(isQuietHour(NOON)).toBe(false);
-    expect(isQuietHour(LATE)).toBe(true);
-    expect(isQuietHour(Date.UTC(2025, 5, 1, 4, 59))).toBe(true); // 07:59
-    expect(isQuietHour(Date.UTC(2025, 5, 1, 5, 0))).toBe(false); // 08:00
 });
 
 describe('AdminNotifier', () => {
@@ -265,14 +255,10 @@ describe('AdminNotifier', () => {
 test('by default the cooldown is a timer that keeps nothing alive', async () => {
     const n = new AdminNotifier(
         {
-            botToken: TOKEN,
             adminChatIds: [1],
             adminUrl: 'https://cards.example/admin'
         },
-        new ShopClient(`http://localhost:${server.port}`, {
-            intervalMs: 1,
-            secret: TOKEN
-        })
+        bot()
     );
     await n.listsSubmitted(user, lists, 2);
     expect(sent).toHaveLength(1);

@@ -189,6 +189,8 @@ src/
                             Scryfall prices, search (trader-list-searcher.ts), moderators' notifications
     watches/                card watches: /api/watches (watches-route.ts), storage (watch-store.ts), the checker
                             (watch-checker.ts) and the bot's messages (watch-notifier.ts)
+    telegram/               the bot both write through (telegram-bot.ts): sending, quiet hours, HTML escaping
+    time/                   Kyiv's clock (kyiv-time.ts), for the night's list reads and the bot's quiet hours
 ```
 
 ## Contributing

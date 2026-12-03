@@ -48,7 +48,7 @@ A `ListRefreshFailure` (the list is gone or private, unreadable, too large, or t
 - The bot's `ShopClient` spaces messages 100 ms apart: Telegram allows a bot about 30 messages a second, and a message per moderator needs far fewer.
 - Telegram rejects an inline button that links to localhost, so the "Відкрити модерацію" button is sent only when the admin URL is `https://`; otherwise (in dev) the link goes in the text.
 
-Where: `src/server/lists/admin-notifier.ts` (`MAX_ROWS`, `AdminNotifier`'s client and `send`).
+Where: `src/server/lists/admin-notifier.ts` (`MAX_ROWS`), `src/server/telegram/telegram-bot.ts` (`TelegramBot`'s client and `sendMessage`).
 
 ### 10. MTGGoldfish lines: unknown finish markers and Goldfish ids are tolerated
 

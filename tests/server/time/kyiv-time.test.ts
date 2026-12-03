@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { kyivHour } from '@/server/lists/kyiv-time';
+import { kyivHour } from '@/server/time/kyiv-time';
 
 test("kyivHour follows Kyiv's clock through daylight saving", () => {
     // winter, UTC+2
