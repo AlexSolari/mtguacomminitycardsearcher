@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { CardListForm } from '@/components/search/card-list-form';
 import { CollapsedCardList } from '@/components/search/collapsed-card-list';
+import { useMutagenicGrowthEasterEgg } from '@/components/search/mutagenic-growth-easter-egg';
 import { ResultsPanel } from '@/components/search/results-panel';
 import { SellerInvite } from '@/components/search/seller-invite';
 import { SiteFooter } from '@/components/layout/site-footer';
@@ -20,6 +21,7 @@ export function SearchPage() {
     const { entries, submitting, search } = useCardSearch();
     const [view, setView] = useResultsView();
     usePreventFileDropNavigation();
+    const easterEgg = useMutagenicGrowthEasterEgg(cardNames);
 
     // After a search the card list folds into a one-line bar, so results get the full width.
     const [listCollapsed, setListCollapsed] = useState(false);
@@ -43,6 +45,7 @@ export function SearchPage() {
             searchQuery(toSearch) + location.hash
         );
         setListCollapsed(true);
+        easterEgg.play(toSearch.map((c) => c.name));
         requestAnimationFrame(() =>
             mainRef.current?.scrollIntoView({
                 behavior: 'smooth',
@@ -127,6 +130,7 @@ export function SearchPage() {
             </main>
 
             <SiteFooter />
+            {easterEgg.show}
         </div>
     );
 }

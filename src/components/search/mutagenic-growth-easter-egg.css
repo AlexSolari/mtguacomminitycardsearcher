@@ -1,0 +1,41 @@
+/* Mutagenic Growth jumpscare: the art appears at once, holds, then fades out:
+ *   0.00s the art, full screen
+ *   0.45s it fades out over 0.3s
+ * The show ends once the fade has finished, so it can be retimed freely.
+ */
+
+.scare-stage {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    pointer-events: none;
+    overflow: hidden;
+    background: #000;
+    animation: scare-fade-out 0.3s ease-in 0.45s forwards;
+}
+
+/* darkened edges, over the art */
+.scare-stage::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+        ellipse at 50% 45%,
+        transparent 35%,
+        rgb(0 0 0 / 0.85) 100%
+    );
+}
+
+.scare-art {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    /* the pale figure in the middle of the art */
+    object-position: 50% 45%;
+}
+
+@keyframes scare-fade-out {
+    to {
+        opacity: 0;
+    }
+}
