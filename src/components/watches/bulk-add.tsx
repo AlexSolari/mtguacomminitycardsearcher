@@ -6,6 +6,7 @@ import { Notice } from '@/components/layout/page-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
+import { toggled } from '@/lib/sets';
 import type { SavedMany } from '@/hooks/use-my-watches';
 
 const SHOWN = 40;
@@ -79,12 +80,7 @@ export function BulkAdd({
     // ticked cards stay in view, whatever the filter and the cut
     const shown = all || needle ? matching : matching.slice(0, SHOWN);
     const visible = [...shown, ...chosen.filter((c) => !shown.includes(c))];
-    const toggle = (card: string) =>
-        setPicked((p) => {
-            const next = new Set(p);
-            if (!next.delete(card)) next.add(card);
-            return next;
-        });
+    const toggle = (card: string) => setPicked((p) => toggled(p, card));
 
     async function add() {
         setSaving(true);

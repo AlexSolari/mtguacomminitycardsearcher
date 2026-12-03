@@ -1,6 +1,7 @@
 import { Fragment, memo, useId, useState } from 'react';
 import { AlertTriangle, FilterX, Loader2, SearchX } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { toggled } from '@/lib/sets';
 import { OFFERS, plural } from '@/shared/i18n';
 import { offerKey, splitMatches } from '@/lib/results';
 import type {
@@ -49,11 +50,7 @@ export const CardSection = memo(function CardSection({
         () => new Set()
     );
     const toggleGroup = (key: string) =>
-        setOpenGroups((prev) => {
-            const next = new Set(prev);
-            if (!next.delete(key)) next.add(key);
-            return next;
-        });
+        setOpenGroups((prev) => toggled(prev, key));
     const idPrefix = useId();
     const manualChecks = result.errors.flatMap((err) => {
         const url = manualSearchUrl(err, result.card);

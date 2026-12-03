@@ -18,6 +18,7 @@ import {
     refreshLists,
     searchLists
 } from '@/lib/account-api';
+import { toggled } from '@/lib/sets';
 import { reloadIfSignedOut, SERVER_ERROR } from '@/lib/api-error';
 
 const SEARCH_DELAY_MS = 250;
@@ -212,7 +213,7 @@ export function Moderation() {
                                         selected={selected.has(list.id)}
                                         onSelect={() =>
                                             setSelected((s) =>
-                                                toggle(s, list.id)
+                                                toggled(s, list.id)
                                             )
                                         }
                                         busy={busy}
@@ -287,9 +288,3 @@ async function refresh(ids: number[] | 'all') {
         ? 'Немає списків, які можна оновити: їх не схвалено або продавця заблоковано.'
         : `Поставлено в чергу на оновлення: ${plural(refreshed.length, LISTS)}. Нові дані з’являться тут за кілька хвилин.`;
 }
-
-const toggle = (set: ReadonlySet<number>, id: number) => {
-    const next = new Set(set);
-    if (!next.delete(id)) next.add(id);
-    return next;
-};
