@@ -109,27 +109,33 @@ export const CardSection = memo(function CardSection({
                 typed={result.typed}
                 count={count}
                 status={
-                    <>
-                        {result.errors.map((err) => (
-                            <span
-                                key={err.shop ?? 'request'}
-                                className='inline-flex items-center gap-1.5 rounded-full border border-destructive/30 bg-destructive/10 px-2.5 py-0.5 text-xs text-destructive'
-                            >
-                                <AlertTriangle className='size-3.5 shrink-0' />
-                                {describeError(err)}
-                            </span>
-                        ))}
-                        {result.pending?.length ? (
-                            <span className='inline-flex items-center gap-1.5 text-xs text-muted-foreground'>
-                                <Loader2 className='size-3.5 shrink-0 animate-spin' />
-                                Ще шукаємо в{' '}
-                                {result.pending
-                                    .map((s) => SHOP_INFO[s].label)
-                                    .join(', ')}
-                                …
-                            </span>
-                        ) : null}
-                    </>
+                    (result.errors.length > 0 || !!result.pending?.length) && (
+                        <>
+                            {/* rounded-2xl, not a pill: a long error wraps, and a pill's ends turn it into an oval */}
+                            {result.errors.map((err) => (
+                                <span
+                                    key={err.shop ?? 'request'}
+                                    className='inline-flex items-center gap-1.5 rounded-2xl border border-destructive/30 bg-destructive/10 px-2.5 py-0.5 text-xs text-destructive'
+                                >
+                                    <AlertTriangle className='size-3.5 shrink-0' />
+                                    <span>{describeError(err)}</span>
+                                </span>
+                            ))}
+                            {/* the text in one span: as the flex box's direct children, its pieces were columns */}
+                            {result.pending?.length ? (
+                                <span className='inline-flex items-center gap-1.5 text-xs text-muted-foreground'>
+                                    <Loader2 className='size-3.5 shrink-0 animate-spin' />
+                                    <span>
+                                        Ще шукаємо в{' '}
+                                        {result.pending
+                                            .map((s) => SHOP_INFO[s].label)
+                                            .join(', ')}
+                                        …
+                                    </span>
+                                </span>
+                            ) : null}
+                        </>
+                    )
                 }
             >
                 {min !== null && (

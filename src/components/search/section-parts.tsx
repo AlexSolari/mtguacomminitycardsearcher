@@ -7,7 +7,7 @@ export const RESULT_GRID =
     'grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4';
 
 // `typed`: the name as entered, when the server corrected it to `title`
-// `status`: shop errors and shops still searching, in the row's free space between the title and the price
+// `status`: shop errors and shops still searching, between the title and the price; leave it out when there are none
 export function SectionHeader({
     title,
     typed,
@@ -38,10 +38,15 @@ export function SectionHeader({
                     </span>
                 )}
             </div>
-            <div className='flex min-w-0 flex-1 flex-wrap items-center gap-2 self-center'>
-                {status}
-            </div>
-            <div className='flex items-center gap-3 text-sm text-muted-foreground'>
+            {/* Phones: a row of its own under the title and the price. Wider: between them, but at least 16rem
+                wide, else it wraps; squeezed into the gap left over, long errors became narrow ovals that ran
+                under the price. */}
+            {status && (
+                <div className='order-last flex min-w-0 basis-full flex-wrap items-center gap-2 sm:order-0 sm:flex-[1_1_16rem] sm:self-center'>
+                    {status}
+                </div>
+            )}
+            <div className='ml-auto flex items-center gap-3 text-sm text-muted-foreground'>
                 {children}
             </div>
         </div>
