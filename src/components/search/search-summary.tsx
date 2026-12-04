@@ -5,7 +5,12 @@ import { SHOP_INFO } from '@/shared/shops';
 import type { SearchEntry } from '@/hooks/use-card-search';
 import { formatPrice } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { PANEL, Stat, WarningChip } from '@/components/search/stat';
+import {
+    PANEL,
+    Stat,
+    STATS_PANEL,
+    WarningChip
+} from '@/components/search/stat';
 
 // Live totals over the cards searched so far (see summarize in results.ts). `entries` are already filtered, so
 // every figure is for the offers shown.
@@ -32,10 +37,19 @@ export function SearchSummary({
         <div
             className={cn(
                 PANEL,
-                'flex flex-col gap-4 p-5 animate-in fade-in duration-500'
+                STATS_PANEL,
+                'flex flex-col animate-in fade-in duration-500'
             )}
         >
-            <div className='grid grid-cols-3 gap-4'>
+            {/* Read out by screen readers, which don't see sections fill in: once when a search starts and once
+                when it ends, not on every shop's answer. Always rendered: a live region must exist before it changes.
+                No card noun: "із 3 карт" needs the genitive, which plural() doesn't give. */}
+            <p role='status' className='sr-only'>
+                {remaining > 0
+                    ? 'Шукаємо в магазинах…'
+                    : `Пошук завершено. Знайдено ${found} із ${cards}.`}
+            </p>
+            <div className='grid grid-cols-3 gap-3 sm:gap-4'>
                 <Stat label='Знайдено'>
                     {found} / {cards}
                 </Stat>

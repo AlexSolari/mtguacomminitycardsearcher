@@ -14,6 +14,7 @@ export function CardImage({
     className?: string;
 }) {
     const [failed, setFailed] = useState(false);
+    const [loaded, setLoaded] = useState(false);
     const [placeholder, near] = useNearViewport<HTMLDivElement>();
     if (src && !failed && !near) {
         // the card's bg-muted frame shows until the image is close enough to load
@@ -27,15 +28,26 @@ export function CardImage({
             </div>
         );
     }
+    // pulses while it downloads, so a slow image doesn't look like an empty frame; hidden with `invisible` rather
+    // than an opacity, which callers' classes (a not-found card's faded image) would override
     return (
-        <img
-            src={src}
-            alt={alt}
-            onError={() => setFailed(true)}
+        <div
             className={cn(
-                'size-full rounded-[4.75%/3.5%] object-cover',
-                className
+                'size-full',
+                !loaded && 'bg-muted motion-safe:animate-pulse'
             )}
-        />
+        >
+            <img
+                src={src}
+                alt={alt}
+                onLoad={() => setLoaded(true)}
+                onError={() => setFailed(true)}
+                className={cn(
+                    'size-full rounded-[4.75%/3.5%] object-cover',
+                    !loaded && 'invisible',
+                    className
+                )}
+            />
+        </div>
     );
 }

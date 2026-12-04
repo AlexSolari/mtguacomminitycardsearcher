@@ -125,7 +125,8 @@ export function CardListForm({
                     onKeyDown={handleKeyDown}
                     placeholder={PLACEHOLDER}
                     spellCheck={false}
-                    className='min-h-[14em] max-h-[55vh] resize-none bg-background/50 font-mono text-sm leading-relaxed'
+                    // a paler example (see --placeholder in index.css), so it doesn't read as a list already typed in
+                    className='min-h-[14em] max-h-[55vh] resize-none bg-background/50 font-mono text-sm leading-relaxed placeholder:text-placeholder'
                 />
                 {drop.dragging && <DropOverlay />}
             </div>
@@ -218,8 +219,12 @@ function Kbd({ children }: { children: string }) {
 function SearchHint() {
     return (
         <p className='text-center text-xs text-muted-foreground'>
-            Назви або список колоди (MTGGoldfish, Arena, MTGO) · <Kbd>Ctrl</Kbd>{' '}
-            + <Kbd>Enter</Kbd> — пошук
+            Назви або список колоди (MTGGoldfish, Arena, MTGO)
+            {/* no keyboard shortcut on a touch screen */}
+            <span className='pointer-coarse:hidden'>
+                {' '}
+                · <Kbd>Ctrl</Kbd> + <Kbd>Enter</Kbd> — пошук
+            </span>
         </p>
     );
 }

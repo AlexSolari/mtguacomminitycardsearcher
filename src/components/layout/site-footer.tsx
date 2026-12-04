@@ -21,17 +21,17 @@ const CONTACTS: {
 ];
 
 // Wide screens: name on the left, then contacts and the theme toggle on the right.
-// Phones: a grid, so the name and toggle always share the first row (on the narrowest screens the name
-// wraps rather than pushing the toggle down), with the contacts in a full-width row below.
+// Phones: the links, centred, with the theme toggle under them. The name is left out there: beside the toggle it
+// wrapped onto three lines, and the header above already says it.
 export function SiteFooter() {
     return (
-        <footer className='mt-auto grid grid-cols-[minmax(0,max-content)_auto] items-center justify-center gap-3 border-t pt-4 text-sm text-muted-foreground sm:flex sm:gap-x-5'>
-            <p className='text-center sm:mr-auto sm:text-left'>
+        <footer className='mt-auto flex flex-col items-center gap-3 border-t pt-4 text-sm text-muted-foreground sm:flex-row sm:gap-x-5'>
+            <p className='hidden sm:mr-auto sm:block'>
                 MTG UA Community Card Searcher
             </p>
             <nav
                 aria-label='Посилання'
-                className='col-span-2 row-start-2 flex flex-wrap items-center justify-center gap-x-5 gap-y-2'
+                className='flex flex-wrap items-center justify-center gap-x-5 gap-y-2'
             >
                 {/* where buyers ask to hear when a card turns up (and sign in) */}
                 <a

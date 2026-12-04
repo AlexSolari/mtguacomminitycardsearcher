@@ -4,7 +4,7 @@ import { CardListForm } from '@/components/search/card-list-form';
 import { CollapsedCardList } from '@/components/search/collapsed-card-list';
 import { useMutagenicGrowthEasterEgg } from '@/components/search/mutagenic-growth-easter-egg';
 import { ResultsPanel } from '@/components/search/results-panel';
-import { SellerInvite } from '@/components/search/seller-invite';
+import { LandingInvites } from '@/components/search/landing-invites';
 import { SiteFooter } from '@/components/layout/site-footer';
 import { SiteHeader } from '@/components/layout/site-header';
 import { useResultsView } from '@/components/search/view-toggle';
@@ -116,7 +116,7 @@ export function SearchPage() {
                     )}
                 </aside>
 
-                {layout === 'landing' && <SellerInvite />}
+                {layout === 'landing' && <LandingInvites />}
 
                 {entries && (
                     <div className='flex min-w-0 flex-col gap-6'>

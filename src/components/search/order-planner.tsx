@@ -18,7 +18,12 @@ import {
 import { isComplete } from '@/lib/results';
 import { SHOP_IDS, type ShopId } from '@/shared/shops';
 import type { SearchEntry } from '@/hooks/use-card-search';
-import { PANEL, Stat, WarningChip } from '@/components/search/stat';
+import {
+    PANEL,
+    Stat,
+    STATS_PANEL,
+    WarningChip
+} from '@/components/search/stat';
 import { OfferFilters } from '@/components/search/offer-filters';
 import { formatPrice } from '@/lib/format';
 import { optionKey, PlanOptions } from '@/components/search/plan-options';
@@ -80,7 +85,7 @@ export function OrderPlanner({
 
             {/* the totals, then the filters and the view switch: the same places as the results' summary and bar,
                 so switching views doesn't move the switch */}
-            <div className={cn(PANEL, 'grid grid-cols-3 gap-4 p-5')}>
+            <div className={cn(PANEL, STATS_PANEL, 'grid grid-cols-3')}>
                 <Stat label='Сума' accent>
                     {fromPrice && (
                         <span className='mr-1 text-sm font-normal text-muted-foreground'>

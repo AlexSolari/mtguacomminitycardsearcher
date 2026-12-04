@@ -4,6 +4,7 @@
    They match in the dark theme; the light theme pairs a pale gold fill with a darker gold for text. */
 @theme inline {
     --color-primary-fill: var(--primary-fill);
+    --color-placeholder: var(--placeholder);
 }
 
 /* the fonts' @font-face rules are in index.html; see src/server/http/font-files.ts */
@@ -50,6 +51,9 @@
     --secondary-foreground: oklch(0.22 0.025 285);
     --muted: oklch(0.94 0.012 85);
     --muted-foreground: oklch(0.48 0.025 285);
+    /* paler than muted text, so an example in an empty field doesn't read as typed in. A colour of its own, not
+       `muted-foreground/55`: the bundled CSS nests the color-mix under `&::placeholder`, which Chrome drops */
+    --placeholder: oklch(0.68 0.02 285);
     --accent: oklch(0.93 0.02 85);
     --accent-foreground: oklch(0.22 0.025 285);
     --destructive: oklch(0.577 0.245 27.325);
@@ -74,6 +78,7 @@
     --secondary-foreground: oklch(0.96 0.01 285);
     --muted: oklch(0.24 0.025 285);
     --muted-foreground: oklch(0.7 0.03 285);
+    --placeholder: oklch(0.52 0.025 285);
     --accent: oklch(0.27 0.035 285);
     --accent-foreground: oklch(0.96 0.01 285);
     --destructive: oklch(0.7 0.18 25);
