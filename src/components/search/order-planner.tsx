@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { ArrowLeft, Loader2 } from 'lucide-react';
+import { useMemo, useState, type ReactNode } from 'react';
+import { Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
     filterResult,
@@ -32,12 +32,12 @@ export function OrderPlanner({
     entries,
     filters,
     onFiltersChange,
-    onClose
+    viewToggle
 }: {
     entries: SearchEntry[];
     filters: Filters;
     onFiltersChange: (f: Filters) => void;
-    onClose: () => void;
+    viewToggle: ReactNode; // the results' view switch, which also leaves the plan
 }) {
     // every shop's offers, filtered by finish and language only: the shops are the plan's to choose
     const filtered = useMemo(() => {
@@ -75,36 +75,11 @@ export function OrderPlanner({
 
     return (
         <div className='flex flex-col gap-4 animate-in fade-in duration-300'>
-            <div className='flex flex-wrap items-center gap-3'>
-                <button
-                    type='button'
-                    onClick={onClose}
-                    className='inline-flex items-center gap-1.5 rounded-lg border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:text-foreground'
-                >
-                    <ArrowLeft className='size-3.5' />
-                    До результатів
-                </button>
-                <h2 className='font-display text-xl font-semibold tracking-wide'>
-                    Розподіл по магазинах
-                </h2>
-            </div>
+            {/* the view switch names this view; the heading is for screen readers */}
+            <h2 className='sr-only'>Розподіл по магазинах</h2>
 
-            <OfferFilters
-                filters={filters}
-                onChange={onFiltersChange}
-                languages={languageCounts(
-                    entries.flatMap((e) => (e.result ? [e.result] : []))
-                )}
-                shops={SHOP_IDS.map((s) => [s, cardsAt(cards, s)])}
-            />
-
-            {searching && (
-                <div className='flex items-center gap-2 text-xs text-muted-foreground'>
-                    <Loader2 className='size-3.5 animate-spin' />
-                    Ще шукаємо: план зміниться, коли відповідять усі магазини.
-                </div>
-            )}
-
+            {/* the totals, then the filters and the view switch: the same places as the results' summary and bar,
+                so switching views doesn't move the switch */}
             <div className={cn(PANEL, 'grid grid-cols-3 gap-4 p-5')}>
                 <Stat label='Сума' accent>
                     {fromPrice && (
@@ -119,6 +94,25 @@ export function OrderPlanner({
                 </Stat>
                 <Stat label='Магазинів'>{plan.shops.length}</Stat>
             </div>
+
+            <div className='flex flex-wrap items-start justify-between gap-2'>
+                <OfferFilters
+                    filters={filters}
+                    onChange={onFiltersChange}
+                    languages={languageCounts(
+                        entries.flatMap((e) => (e.result ? [e.result] : []))
+                    )}
+                    shops={SHOP_IDS.map((s) => [s, cardsAt(cards, s)])}
+                />
+                {viewToggle}
+            </div>
+
+            {searching && (
+                <div className='flex items-center gap-2 text-xs text-muted-foreground'>
+                    <Loader2 className='size-3.5 animate-spin' />
+                    Ще шукаємо: план зміниться, коли відповідять усі магазини.
+                </div>
+            )}
 
             {options.length > 1 && (
                 <PlanOptions

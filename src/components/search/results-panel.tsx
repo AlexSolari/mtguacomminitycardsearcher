@@ -20,7 +20,8 @@ import { ViewToggle, type ResultsView } from '@/components/search/view-toggle';
 // The summary, the filters and one section per searched card (a skeleton until its first shop answers). As soon
 // as every shop has answered for a card and none has it, the card moves out of the list into one compact block at
 // the bottom. The filters apply to the sections and the summary; "none has it" is judged before them, so a card
-// whose offers are all filtered out keeps its section and says so. The order plan replaces all of it while open.
+// whose offers are all filtered out keeps its section and says so. The order plan replaces all of it while open;
+// the view switch opens it, beside tiles and table.
 // Memoized: the page re-renders on every keystroke in the card list, which changes none of its props (`entries`
 // changes only as a search streams in, and the view's setter is stable).
 export const ResultsPanel = memo(function ResultsPanel({
@@ -66,6 +67,18 @@ export const ResultsPanel = memo(function ResultsPanel({
             top.current.scrollIntoView({ block: 'start' });
     }, [planOpen]);
 
+    // tiles, table and the plan are one switch; picking tiles or table from the plan also closes it
+    const viewToggle = (
+        <ViewToggle
+            view={planOpen ? 'plan' : view}
+            onChange={(next) => {
+                if (next === 'plan') return showPlan();
+                onViewChange(next);
+                if (planOpen) hidePlan();
+            }}
+        />
+    );
+
     if (planOpen)
         return (
             <div ref={top} className='scroll-mt-4'>
@@ -73,7 +86,7 @@ export const ResultsPanel = memo(function ResultsPanel({
                     entries={entries}
                     filters={filters}
                     onFiltersChange={setFilters}
-                    onClose={hidePlan}
+                    viewToggle={viewToggle}
                 />
             </div>
         );
@@ -94,9 +107,8 @@ export const ResultsPanel = memo(function ResultsPanel({
                         onChange={setFilters}
                         languages={languages}
                         shops={shops}
-                        onPlan={showPlan}
                     />
-                    <ViewToggle view={view} onChange={onViewChange} />
+                    {viewToggle}
                 </div>
             </div>
             {/* each section renders both views; this hides the one not chosen (`contents`: no box of its own, so
