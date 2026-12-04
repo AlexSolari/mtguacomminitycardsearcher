@@ -99,6 +99,9 @@ export function searchHandler(
         client: string,
         span: Span
     ): Promise<Response> => {
+        // set first, so even a request turned away for its size says whose it was
+        const visitor = visitors.id(client, req.headers.get('user-agent'));
+        span.setAttribute('visitor.id', visitor);
         const limit: ShopLimit = (searcher, run) =>
             (searcher.batched ? limits.batched : limits.shops).run(
                 `${client}\n${searcher.shop}`,
@@ -126,7 +129,7 @@ export function searchHandler(
                     foundBy === 'index'
                         ? 'name corrected locally'
                         : 'name corrected via scryfall',
-                    { typed: card, card: name }
+                    { typed: card, card: name, visitor }
                 );
             }
             return withTyped(
@@ -165,13 +168,13 @@ export function searchHandler(
         const urgentCards = body?.urgent === true ? FIRST_REQUEST_CARDS : 0;
         logger.info('search', {
             cards: cards.slice(0, LOGGED_NAMES),
-            count: cards.length
+            count: cards.length,
+            visitor
         });
         // One string, not an array, so Sentry's tables can show it; every name, at most ~15 KB (ADR 0005).
         span.setAttributes({
             'search.cards': cards.join('; '),
-            'search.card_count': cards.length,
-            'visitor.id': visitors.id(client, req.headers.get('user-agent'))
+            'search.card_count': cards.length
         });
         // Counted before skipping, or skipped names would let a request be any length (ADR 0004).
         if (entries.length > MAX_CARDS_PER_REQUEST) {
@@ -189,12 +192,13 @@ export function searchHandler(
                 : clientLimits.rate.take(client, cards.length);
         if (!taken.ok) {
             const retryAfter = Math.ceil(taken.retryAfterMs / 1000);
-            // the visitor id on the span tells which client; the IP is never logged
+            // the visitor id tells which client; the IP is never logged
             logger.warn('search refused', {
                 reason:
                     busy > clientLimits.maxPendingCards ? 'pending' : 'rate',
                 count: cards.length,
-                retryAfter
+                retryAfter,
+                visitor
             });
             span.setAttribute('search.refused_retry_after', retryAfter);
             endSpan(span, { status: 429 });
@@ -240,7 +244,8 @@ export function searchHandler(
                         // the status line is long gone, so the failure is reported as the card's result
                         logger.error('card search failed', {
                             card,
-                            error: err
+                            error: err,
+                            visitor
                         });
                         span.addEvent('card search failed', {
                             card,

@@ -549,7 +549,7 @@ describe('searchHandler spans', () => {
         expect(parentOf(shop)).toBe(idOf(request!));
     });
 
-    test("the span carries the visitor's daily id", async () => {
+    test("the span and the log carry the visitor's daily id", async () => {
         const visitors = new VisitorIds(undefined, () => 'salt');
         const handle = searchHandler(
             fakeSearch(),
@@ -560,9 +560,22 @@ describe('searchHandler spans', () => {
         const req = post({ cards: ['Sol Ring'] });
         req.headers.set('user-agent', 'Firefox');
         await (await handle(req, '1.2.3.4')).text();
-        expect(requestSpans()[0]!.attributes['visitor.id']).toBe(
-            new VisitorIds(undefined, () => 'salt').id('1.2.3.4', 'Firefox')
+        const id = new VisitorIds(undefined, () => 'salt').id(
+            '1.2.3.4',
+            'Firefox'
         );
+        expect(requestSpans()[0]!.attributes['visitor.id']).toBe(id);
+        expect(logs).toMatchObject([{ message: 'search', visitor: id }]);
+    });
+
+    test('a request too large still carries the visitor id', async () => {
+        const handle = searchHandler(fakeSearch(), limits());
+        const res = await handle(
+            post({ cards: ['x'.repeat(MAX_SEARCH_BYTES)] }),
+            'a'
+        );
+        expect(res.status).toBe(413);
+        expect(requestSpans()[0]!.attributes['visitor.id']).toBeString();
     });
 
     test('the span names every card, even past what the log line shows', async () => {
@@ -711,7 +724,8 @@ describe('searchHandler client limits', () => {
         expect(logs.at(-1)).toMatchObject({
             message: 'search refused',
             reason: 'rate',
-            count: 2
+            count: 2,
+            visitor: expect.any(String)
         });
         expect(requestSpans().at(-1)!.attributes).toMatchObject({
             'http.response.status_code': 429
