@@ -25,6 +25,7 @@ import { clickHandler } from '@/server/search/click-route';
 import { searchHandler } from '@/server/search/search-route';
 import { MAX_CARDS_PER_REQUEST } from '@/shared/search-request';
 import { clientId } from '@/server/http/client-id';
+import { fontRoutes } from '@/server/http/font-files';
 import { VisitorIds } from '@/server/observability/visitor-id';
 import { adminIds, authHandlers } from '@/server/auth/auth-route';
 import {
@@ -202,6 +203,9 @@ const server = serve({
                 }
             }
         ),
+
+        // the fonts index.html declares
+        ...(await fontRoutes()),
 
         '/api/search': {
             POST: (req, server) =>
