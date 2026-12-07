@@ -4,21 +4,26 @@ import { AdminPage } from '@/pages/admin-page';
 import { ListsPage } from '@/pages/lists-page';
 import { SearchPage } from '@/pages/search-page';
 import { WatchesPage } from '@/pages/watches-page';
+import { usePathname } from '@/hooks/use-pathname';
 import '@/index.css';
 
-// The server answers every path with this page; the path picks what it shows. Pages link to each other with
-// plain links, so there's no client-side routing to keep in step.
+// The server answers every path with this page; the path picks what it shows. Most links between pages are plain
+// links that load the document again; the account tabs (AccountLayout) switch in place with navigate().
 const PAGES: Record<string, () => React.JSX.Element> = {
     '/lists': ListsPage,
     '/admin': AdminPage,
     '/watches': WatchesPage
 };
-const Page = PAGES[location.pathname.replace(/\/+$/, '')] ?? SearchPage;
+
+function App() {
+    const Page = PAGES[usePathname().replace(/\/+$/, '')] ?? SearchPage;
+    return <Page />;
+}
 
 const elem = document.getElementById('root')!;
 const app = (
     <StrictMode>
-        <Page />
+        <App />
     </StrictMode>
 );
 

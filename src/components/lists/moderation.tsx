@@ -18,6 +18,7 @@ import {
     refreshLists,
     searchLists
 } from '@/lib/account-api';
+import { withParam } from '@/lib/navigation';
 import { toggled } from '@/lib/sets';
 import { reloadIfSignedOut, SERVER_ERROR } from '@/lib/api-error';
 
@@ -32,6 +33,24 @@ const TABS: { tab: Tab; label: string }[] = [
     { tab: 'watches', label: 'Стеження' }
 ];
 
+// The tab is kept in the address (/admin?tab=watches), so reloading the page stays on it; the first tab has none
+const TAB_PARAM = 'tab';
+const tabInUrl = (): Tab => {
+    const tab = new URLSearchParams(location.search).get(TAB_PARAM);
+    return TABS.find((t) => t.tab === tab)?.tab ?? TABS[0]!.tab;
+};
+// replaced rather than pushed: the tabs are filters over one page, so back leaves the page
+function putTabInUrl(tab: Tab) {
+    const value = tab === TABS[0]!.tab ? null : tab;
+    history.replaceState(
+        history.state,
+        '',
+        location.pathname +
+            withParam(location.search, TAB_PARAM, value) +
+            location.hash
+    );
+}
+
 // The tabs of lists; the others (users, watches) load and search their own
 const isListTab = (t: Tab): t is ListStatus =>
     t !== 'sellers' && t !== 'watches';
@@ -43,7 +62,11 @@ const SEARCH_PLACEHOLDERS: Partial<Record<Tab, [string, string]>> = {
 // The moderators' page (/admin, see AdminPage): the lists by state or found by the search, the users, and who
 // watches which cards.
 export function Moderation() {
-    const [tab, setTab] = useState<Tab>('pending');
+    const [tab, setTabState] = useState<Tab>(tabInUrl);
+    const setTab = (next: Tab) => {
+        setTabState(next);
+        putTabInUrl(next);
+    };
     const [error, setError] = useState<string | null>(null);
     const [done, setDone] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);

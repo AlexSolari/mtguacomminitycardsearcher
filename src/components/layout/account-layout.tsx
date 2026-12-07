@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { AuthState } from '@/shared/account';
 import { SignOutButton } from '@/components/account';
 import { PageLayout } from '@/components/layout/page-layout';
+import { followInApp } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
 
 export type AccountPage = '/watches' | '/lists' | '/admin';
@@ -13,8 +14,9 @@ const TABS: { page: AccountPage; label: string; admin?: boolean }[] = [
 ];
 
 // The frame of the pages a signed-in user has (/watches, /lists, and /admin for moderators): once they're signed in,
-// tabs between those pages take the title's place, with who they are and the way out beside them. Plain links: each
-// tab is its own page (see frontend.tsx). Signed out, or while asking, it's the page's title.
+// tabs between those pages take the title's place, with who they are and the way out beside them. Each tab is its own
+// page (see frontend.tsx), switched in place without reloading the document. Signed out, or while asking, it's the
+// page's title.
 export function AccountLayout({
     page,
     title,
@@ -37,6 +39,7 @@ export function AccountLayout({
                     <a
                         key={t.page}
                         href={t.page}
+                        onClick={followInApp}
                         aria-current={t.page === page ? 'page' : undefined}
                         className={cn(
                             'shrink-0 border-b-2 pb-2 font-display text-base font-semibold tracking-wide whitespace-nowrap sm:text-xl',
