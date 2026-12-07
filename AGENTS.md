@@ -34,7 +34,12 @@ TypeScript isn't a dependency: don't use `bunx tsc`, which fetches an unrelated 
 - **New code:** add tests for it at the mirrored path in `tests/`. For a new shop, add its page to `update-fixtures.ts`, a test file at the parser's mirrored path (`tests/server/shops/<shop>/<shop>-parser.test.ts`, using `tests/server/parser-fixtures.ts`) and one at the searcher's (`tests/server/shops/<shop>/<shop>-card-searcher.test.ts`, using `tests/server/shops/fake-client.ts`).
 - **Server:** for an end-to-end check, start it on a spare port (`PORT=3917 bun src/index.ts`) and `curl -X POST localhost:3917/api/search -d '{"cards":["Sol Ring"]}'`.
   This hits the real shops, so keep it to a handful of requests.
-- **UI:** there are no component tests. Say so when a change hasn't been checked in a browser.
+- **Component tests** (`tests/components/`, `tests/pages/`, `tests/hooks/`) render with Testing Library in happy-dom. A file calls `useDom()` (`tests/dom.ts`) at its top; the server's tests get no DOM. `bunfig.toml` preloads `tests/dom.ts`, which loads react-dom with a DOM before any test file runs: loaded without one, react-dom sees a text field's changes only on key presses.
+    - fake the API with `fakeFetch()` (`tests/fake-fetch.ts`), which records each request's method, URL and JSON body; `streamed()` is an NDJSON response the test writes to line by line, as `/api/search` streams
+    - query by role, label and text, as a user finds things, not by class names; both result views are rendered, so an offer's text shows twice
+    - pass `{ document }` to `userEvent.setup()`: it finds none on its own here
+    - they cover what users do on a page, not every line, so `src/components/`, `src/pages/`, `src/hooks/` and `lib/account-api.ts` are left out of the coverage threshold. Keep pure browser logic in `src/lib/`, where it counts
+- **UI:** the tests don't check layout, styling or the two themes. Say so when a change hasn't been checked in a browser.
 
 ## Code style
 

@@ -1,0 +1,113 @@
+import { useDom } from '../dom';
+import { describe, expect, test } from 'bun:test';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
+import { SearchPage } from '@/pages/search-page';
+import { fakeFetch, streamed } from '../fake-fetch';
+
+useDom();
+const fetches = fakeFetch();
+
+// /api/search answers with a stream that stays open: the page shows the search under way
+const searching = () =>
+    fetches.respond(({ url, signal }) =>
+        url === '/api/search'
+            ? streamed(signal).response
+            : new Response(null, { status: 404 })
+    );
+
+const searchButton = (view: ReturnType<typeof render>) =>
+    view.getByRole('button', { name: /Шукати/ }) as HTMLButtonElement;
+const cardList = (view: ReturnType<typeof render>) =>
+    view.getByLabelText('Список карт') as HTMLTextAreaElement;
+// the folded list's bar (the header's title reopens the list too, with the same title)
+const listBar = (view: ReturnType<typeof render>) =>
+    view.getByText('Змінити').closest('button')!;
+const searchBodies = () =>
+    fetches.calls.filter((c) => c.url === '/api/search').map((c) => c.body);
+
+describe('SearchPage', () => {
+    test('a shared link fills in the card list and searches it at once', async () => {
+        searching();
+        history.replaceState(null, '', '/?q=2+Sol+Ring&q=Opt#plan');
+        const view = render(<SearchPage />);
+
+        await waitFor(() => expect(searchBodies()).toHaveLength(1));
+        expect(searchBodies()[0]).toEqual({ cards: ['Sol Ring', 'Opt'] });
+        // the list folds into its bar, and the address keeps the search and the hash
+        expect(view.queryByLabelText('Список карт')).toBeNull();
+        const bar = listBar(view);
+        expect(bar.textContent).toContain('Sol Ring · Opt');
+        expect(location.search + location.hash).toBe(
+            '?q=2+Sol+Ring&q=Opt#plan'
+        );
+    });
+
+    test('the landing page has the card list ready for typing, and searches nothing', async () => {
+        const view = render(<SearchPage />);
+        expect(document.activeElement).toBe(cardList(view));
+        expect(searchButton(view).disabled).toBe(true);
+        await act(() => Bun.sleep(5));
+        expect(fetches.calls).toHaveLength(0);
+    });
+
+    test('searching puts the list in the address and folds it; the bar opens it again', async () => {
+        searching();
+        const view = render(<SearchPage />);
+        fireEvent.change(cardList(view), {
+            target: { value: '4 Lightning Bolt\nCounterspell' }
+        });
+        expect(view.getByText('2 карти')).toBeTruthy();
+        fireEvent.click(searchButton(view));
+
+        expect(searchBodies()).toEqual([
+            { cards: ['Lightning Bolt', 'Counterspell'] }
+        ]);
+        expect(location.search).toBe('?q=4+Lightning+Bolt&q=Counterspell');
+        expect(view.queryByLabelText('Список карт')).toBeNull();
+
+        fireEvent.click(listBar(view));
+        // the list is back, with what was typed, beside the results; while they come in, the button restarts the search
+        expect(cardList(view).value).toBe('4 Lightning Bolt\nCounterspell');
+        expect(searchButton(view).textContent).toBe('Шукати заново');
+        fireEvent.click(view.getByRole('button', { name: 'Згорнути список' }));
+        expect(view.queryByLabelText('Список карт')).toBeNull();
+    });
+
+    test('Ctrl+Enter in the list searches', () => {
+        searching();
+        const view = render(<SearchPage />);
+        fireEvent.change(cardList(view), { target: { value: 'Opt' } });
+        fireEvent.keyDown(cardList(view), { key: 'Enter' });
+        expect(searchBodies()).toHaveLength(0);
+        fireEvent.keyDown(cardList(view), { key: 'Enter', ctrlKey: true });
+        expect(searchBodies()).toEqual([{ cards: ['Opt'] }]);
+    });
+
+    test('a pasted deck link is skipped, with how to import the deck instead', () => {
+        searching();
+        const view = render(<SearchPage />);
+        fireEvent.change(cardList(view), {
+            target: {
+                value: 'https://www.mtggoldfish.com/deck/123\nSol Ring'
+            }
+        });
+        expect(
+            view.getByText(/Посилання на колоди не імпортуються напряму/)
+        ).toBeTruthy();
+        expect(view.getByText(/Посилання пропущено\./)).toBeTruthy();
+        fireEvent.click(searchButton(view));
+        expect(searchBodies()).toEqual([{ cards: ['Sol Ring'] }]);
+    });
+
+    test('a list longer than one search says to split it, and cannot be searched', () => {
+        const view = render(<SearchPage />);
+        const names = Array.from({ length: 101 }, (_, i) => `Card ${i}`);
+        fireEvent.change(cardList(view), {
+            target: { value: names.join('\n') }
+        });
+        expect(view.getByText(/один пошук вміщує до 100/)).toBeTruthy();
+        expect(searchButton(view).disabled).toBe(true);
+        fireEvent.submit(cardList(view).form!);
+        expect(fetches.calls).toHaveLength(0);
+    });
+});

@@ -80,8 +80,11 @@ export function Moderation() {
         if (!reloadIfSignedOut(err)) setError(SERVER_ERROR);
     };
 
+    // no timer when the text already says what's searched (on opening, and after a tab sets both)
     useEffect(() => {
-        const timer = setTimeout(() => setQuery(text.trim()), SEARCH_DELAY_MS);
+        const next = text.trim();
+        if (next === query) return;
+        const timer = setTimeout(() => setQuery(next), SEARCH_DELAY_MS);
         return () => clearTimeout(timer);
     }, [text]);
 
