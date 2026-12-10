@@ -15,6 +15,9 @@ import { WindowBudget } from '@/server/outbound/window-budget';
 // The API takes up to 50 names per request; every 10 names count as one request against the limit (50 names cost 5).
 const MAX_BATCH = 50;
 const NAMES_PER_REQUEST = 10;
+// The API searches by a name's first 100 characters and echoes only those, so longer names (we take up to 150) are
+// cut before sending and paired by what was sent; otherwise their answer never pairs and the search fails.
+const MAX_QUERY_LENGTH = 100;
 
 // The API allows 60 requests a minute per IP, shared by all our users; 55 and a minute and a second leave room for a
 // request that straddles two windows and for network jitter (ADR 0002).
@@ -61,6 +64,7 @@ export class ManavaultCardSearcher implements CardSearcher {
 
     private async send(cards: string[], signal: AbortSignal) {
         const cost = Math.ceil(cards.length / NAMES_PER_REQUEST);
+        const queries = cards.map((c) => c.slice(0, MAX_QUERY_LENGTH));
         const json = await this.budget.run(
             cost,
             async () => {
@@ -71,7 +75,7 @@ export class ManavaultCardSearcher implements CardSearcher {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({
-                            cards,
+                            cards: queries,
                             source: this.source,
                             offers: true
                         }),
@@ -85,6 +89,6 @@ export class ManavaultCardSearcher implements CardSearcher {
             },
             signal
         );
-        return pairAnswers(this.shop, cards, json?.answers, (a) => a.query);
+        return pairAnswers(this.shop, queries, json?.answers, (a) => a.query);
     }
 }

@@ -210,6 +210,23 @@ describe('ManavaultCardSearcher', () => {
         });
     });
 
+    // the API echoes only a name's first 100 characters, which is all it searches by
+    test('a name over 100 characters is sent cut to 100 and still gets its answer', async () => {
+        const { client, requests } = fakeManavault((cards) => ({
+            answers: cards.map((name) => ({
+                query: name.slice(0, 100),
+                match: 'none',
+                results: []
+            }))
+        }));
+        const mv = new ManavaultCardSearcher(client, 'test');
+        const long = 'Ask for a photo of the bottom edge '.repeat(4);
+        expect(long.length).toBeGreaterThan(100);
+        expect(await mv.search(long)).toEqual([]);
+        expect(requests[0]!.body.cards).toEqual([long.slice(0, 100)]);
+        expect(logs).toEqual([]);
+    });
+
     test('a failed request fails every search in it', async () => {
         const { client } = fakeManavault(() => {
             throw new HttpError(429);
