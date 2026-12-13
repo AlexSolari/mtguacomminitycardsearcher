@@ -138,6 +138,37 @@ export const MIGRATIONS = [
         telegram_id INTEGER PRIMARY KEY,
         created_at INTEGER NOT NULL
     ) STRICT;
+    `,
+    // What was searched and opened, for the moderators' statistics (src/server/stats/). Nothing in a row says who:
+    // no IP, visitor id or user (ADR 0016).
+    `
+    CREATE TABLE searches (
+        id INTEGER PRIMARY KEY,
+        at INTEGER NOT NULL,
+        name TEXT NOT NULL,             -- the card searched, as Scryfall names it
+        name_key TEXT NOT NULL,         -- normalize(name)
+        typed TEXT,                     -- as typed, when it was corrected
+        known INTEGER NOT NULL,         -- the name was placed as a card (index or Scryfall)
+        shops INTEGER NOT NULL,         -- shops with an exact fixed-price offer
+        traders INTEGER NOT NULL,       -- traders' offers
+        failed INTEGER NOT NULL,        -- shops that failed, so "none" may be incomplete
+        min_price REAL                  -- the cheapest exact fixed price, UAH
+    ) STRICT;
+    CREATE INDEX searches_at ON searches (at);
+
+    CREATE TABLE clicks (
+        id INTEGER PRIMARY KEY,
+        at INTEGER NOT NULL,
+        shop TEXT NOT NULL,
+        card TEXT NOT NULL,             -- the card searched (SearchResult.card)
+        name_key TEXT NOT NULL,         -- normalize(card), to match the card's searches
+        offer_group TEXT NOT NULL,
+        view TEXT NOT NULL,
+        best INTEGER NOT NULL,
+        price REAL
+    ) STRICT;
+    CREATE INDEX clicks_at ON clicks (at);
+    CREATE INDEX clicks_key ON clicks (name_key, at);
     `
 ];
 

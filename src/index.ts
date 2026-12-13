@@ -52,6 +52,9 @@ import { watchesHandlers } from '@/server/watches/watches-route';
 import { WatchChecker } from '@/server/watches/watch-checker';
 import { WatchNotifier } from '@/server/watches/watch-notifier';
 import { TelegramBot } from '@/server/telegram/telegram-bot';
+import { StatsStore } from '@/server/stats/stats-store';
+import { statsHandlers } from '@/server/stats/stats-route';
+import { WeeklyDigest } from '@/server/stats/weekly-digest';
 
 // Cards one client may have at one shop at once (see ShopLimits). 6 is what one browser tab had in flight when it
 // sent a card per request, so no shop gets more of a client's requests at once than before.
@@ -60,6 +63,8 @@ const CARDS_PER_SHOP = 6;
 const dbPath = databasePath();
 const db = openDatabase(dbPath);
 const listStore = new ListStore(db);
+// what was searched and opened, for the moderators' statistics; never who (ADR 0016)
+const stats = new StatsStore(db);
 
 // Magic World's stock, synced hourly from its partner API; the last snapshot is loaded before the first search.
 const mwsingles = new MwsinglesInventory(inventoryPath(dbPath));
@@ -112,9 +117,13 @@ const search = searchHandler(
         batched: new InFlightLimiter(MAX_CARDS_PER_REQUEST)
     },
     names,
-    visitors
+    visitors,
+    undefined,
+    (visitor, result, known) => stats.recordSearch(visitor, result, known)
 );
-const click = clickHandler(visitors);
+const click = clickHandler(visitors, undefined, (offer) =>
+    stats.recordClick(offer)
+);
 
 const loginConfig = telegramLoginConfig();
 if (!loginConfig)
@@ -170,6 +179,17 @@ if (chatListsKey)
 else
     logger.info('chat lists import is off', {
         reason: 'CHATLISTS_API_KEY is not set'
+    });
+const statsRoutes = statsHandlers(stats, auth);
+// the week's statistics, to each moderator on Monday mornings
+if (bot && admins.size > 0)
+    new WeeklyDigest(stats, bot, {
+        adminChatIds: [...admins],
+        statsUrl: new URL('/admin?tab=stats', publicOrigin()).href
+    }).start();
+else
+    logger.info('weekly digest is off', {
+        reason: 'TELEGRAM_BOT_TOKEN or ADMIN_TELEGRAM_IDS is not set'
     });
 const watchStore = new WatchStore(db);
 // Searches watched cards every few hours and tells their watchers in Telegram; without the bot, nobody could be told,
@@ -263,6 +283,7 @@ const server = serve({
         },
         '/api/admin/refresh': { POST: (req) => admin.refresh(req) },
         '/api/admin/sellers': { GET: (req) => admin.sellers(req) },
+        '/api/admin/stats': { GET: (req) => statsRoutes.stats(req) },
         '/api/admin/users/:id': {
             POST: (req) => admin.ban(req, req.params.id),
             DELETE: (req) => admin.removeUser(req, req.params.id)

@@ -65,6 +65,14 @@ export const MAX_PENDING_CARDS = 3 * MAX_CARDS_PER_REQUEST;
 
 export type ClientLimits = { rate: RateLimiter; maxPendingCards: number };
 
+// Told of each card search that finished (not aborted, not failed), for the moderators' statistics (StatsStore).
+// `known`: the name was placed as a card.
+export type SearchRecorder = (
+    visitor: string,
+    result: SearchResult,
+    known: boolean
+) => void;
+
 // POST /api/search {cards: string[], urgent?: true} (SearchRequest) → NDJSON, one SearchUpdate per line. Each card
 // gets a line every time one of its shops finishes, so a slow shop (Kartoteka) doesn't hold back the others; the
 // card's last line has no `pending`.
@@ -75,6 +83,7 @@ export type ClientLimits = { rate: RateLimiter; maxPendingCards: number };
 // the card's real name; the result's `card` is then that name, and `typed` keeps what was sent.
 // A name that can't be a card (see isSearchableName) isn't searched; it gets an empty result at once.
 // A client over its limits (see ClientLimits) gets a 429 with Retry-After, and nothing is searched.
+// Each finished card search goes to `record`.
 export function searchHandler(
     cardSearch: CardSearch,
     limits: ShopLimits,
@@ -85,7 +94,8 @@ export function searchHandler(
     clientLimits: ClientLimits = {
         rate: new RateLimiter(SEARCH_BUCKETS),
         maxPendingCards: MAX_PENDING_CARDS
-    }
+    },
+    record: SearchRecorder = () => {}
 ) {
     const pending = new Map<string, number>();
     const release = (client: string, count: number) => {
@@ -132,7 +142,7 @@ export function searchHandler(
                     { typed: card, card: name, visitor }
                 );
             }
-            return withTyped(
+            const result = withTyped(
                 await cardSearch.search(
                     name,
                     req.signal,
@@ -142,6 +152,15 @@ export function searchHandler(
                     urgent
                 )
             );
+            // an aborted search's shops may not all have answered
+            if (!req.signal.aborted) {
+                try {
+                    record(visitor, result, foundBy !== undefined);
+                } catch (error) {
+                    logger.warn('search not recorded', { error });
+                }
+            }
+            return result;
         };
         const text = await readText(req, MAX_SEARCH_BYTES);
         if (text === null) {

@@ -16,6 +16,7 @@ import type {
     Watch,
     WatchRequest
 } from '@/shared/watches';
+import type { SearchStats, StatsPeriod } from '@/shared/stats';
 
 // The account, lists and watches API. A failed request throws ApiError (lib/api-error.ts), whose `code` is the
 // server's `error` when it sent one.
@@ -91,6 +92,9 @@ export const fetchWatchers = (query: string) =>
 export const removeAnyWatch = (id: number) =>
     api<void>(`/api/admin/watches/${id}`, { method: 'DELETE' });
 // lists in any state, by seller, title or link
+export const fetchStats = (days: StatsPeriod) =>
+    api<SearchStats>(`/api/admin/stats?days=${days}`);
+
 export const searchLists = (query: string) =>
     api<ModeratedList[]>(
         `/api/admin/lists?${new URLSearchParams({ q: query })}`

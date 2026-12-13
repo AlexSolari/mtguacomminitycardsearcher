@@ -1,0 +1,175 @@
+import type { Database } from 'bun:sqlite';
+import type { CardStat } from '@/shared/stats';
+import type { OfferClick, SearchResult } from '@/shared/search-result';
+import { isArtSeries, isExactMatch, normalize } from '@/shared/matching';
+
+// Rows older than this are deleted (ADR 0016)
+export const KEEP_DAYS = 365;
+const DAY_MS = 24 * 60 * 60_000;
+// The day's (visitor, card) pairs already counted. A visitor id lasts a UTC day, so the set starts over with it; this
+// cap only bounds the memory a script could make it take.
+const MAX_SEEN = 200_000;
+
+// What a finished search found, as a row keeps it.
+export type SearchSummary = {
+    shops: number;
+    traders: number;
+    failed: number;
+    minPrice: number | null;
+};
+
+// Exact fixed-price offers, the ones that count toward best price (splitMatches' `exact` in src/lib/results.ts).
+export function summarize(result: SearchResult): SearchSummary {
+    const exact = result.links.filter(
+        (l) =>
+            l.shop !== 'traders' &&
+            !l.auction &&
+            !isArtSeries(l) &&
+            isExactMatch(l.name, result.card)
+    );
+    const prices = exact.flatMap((l) => (l.price === null ? [] : [l.price]));
+    return {
+        shops: new Set(exact.map((l) => l.shop)).size,
+        traders: result.links.filter((l) => l.shop === 'traders').length,
+        failed: new Set(result.errors.map((e) => e.shop ?? '')).size,
+        minPrice: prices.length > 0 ? Math.min(...prices) : null
+    };
+}
+
+type CardStatRow = Omit<CardStat, 'traders' | 'failed'> & {
+    traders: number;
+    failed: number;
+};
+
+const toCardStat = (row: CardStatRow): CardStat => ({
+    ...row,
+    traders: row.traders > 0,
+    failed: row.failed > 0
+});
+
+// The searches and offer clicks the moderators' statistics are counted from. Rows say what, never who (ADR 0016).
+export class StatsStore {
+    private seenDay = '';
+    private seen = new Set<string>();
+    private prunedDay = '';
+
+    constructor(
+        private readonly db: Database,
+        private readonly now = () => Date.now()
+    ) {}
+
+    // A finished card search. `visitor` (VisitorIds) is used only to count a visitor's searches for a card once a
+    // day, since the page searches the whole list again on every edit; it isn't stored. `known`: the name was placed
+    // as a card, so a typo doesn't show up as a card nobody stocks. Returns whether it was saved.
+    recordSearch(visitor: string, result: SearchResult, known: boolean) {
+        const at = this.now();
+        this.prune(at);
+        const nameKey = normalize(result.card);
+        const day = new Date(at).toISOString().slice(0, 10);
+        if (day !== this.seenDay || this.seen.size >= MAX_SEEN) {
+            this.seenDay = day;
+            this.seen = new Set();
+        }
+        const key = `${visitor}\n${nameKey}`;
+        if (this.seen.has(key)) return false;
+        this.seen.add(key);
+        const s = summarize(result);
+        this.db
+            .query(
+                `INSERT INTO searches (at, name, name_key, typed, known, shops, traders, failed, min_price)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            )
+            .run(
+                at,
+                result.card,
+                nameKey,
+                result.typed ?? null,
+                known ? 1 : 0,
+                s.shops,
+                s.traders,
+                s.failed,
+                s.minPrice
+            );
+        return true;
+    }
+
+    recordClick(click: OfferClick) {
+        const at = this.now();
+        this.prune(at);
+        this.db
+            .query(
+                `INSERT INTO clicks (at, shop, card, name_key, offer_group, view, best, price)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+            )
+            .run(
+                at,
+                click.shop,
+                click.card,
+                normalize(click.card),
+                click.group,
+                click.view,
+                click.best ? 1 : 0,
+                click.price
+            );
+    }
+
+    // Searches, distinct cards and clicks since `since`; only placed names count as searches
+    totals(since: number) {
+        const searches = this.db
+            .query<{ searches: number; cards: number }, [number]>(
+                `SELECT count(*) AS searches, count(DISTINCT name_key) AS cards
+                 FROM searches WHERE at >= ? AND known = 1`
+            )
+            .get(since)!;
+        const { clicks } = this.db
+            .query<{ clicks: number }, [number]>(
+                'SELECT count(*) AS clicks FROM clicks WHERE at >= ?'
+            )
+            .get(since)!;
+        return { ...searches, clicks };
+    }
+
+    // The most searched cards since `since`, with their latest search's stock and the offers opened for them
+    popular(since: number, limit: number): CardStat[] {
+        return this.cardStats(since, limit, false);
+    }
+
+    // The most searched cards no shop had in any search since `since`
+    unstocked(since: number, limit: number): CardStat[] {
+        return this.cardStats(since, limit, true);
+    }
+
+    private cardStats(
+        since: number,
+        limit: number,
+        unstocked: boolean
+    ): CardStat[] {
+        return this.db
+            .query<CardStatRow, [number, number, number]>(
+                `WITH ranked AS (
+                     SELECT *,
+                         row_number() OVER (PARTITION BY name_key ORDER BY at DESC, id DESC) AS latest,
+                         count(*) OVER (PARTITION BY name_key) AS searches,
+                         max(shops) OVER (PARTITION BY name_key) AS most_shops
+                     FROM searches WHERE at >= ? AND known = 1
+                 )
+                 SELECT name AS card, searches, at AS lastAt, shops, traders, failed, min_price AS minPrice,
+                     (SELECT count(*) FROM clicks WHERE clicks.name_key = ranked.name_key AND clicks.at >= ?)
+                         AS clicks
+                 FROM ranked WHERE latest = 1 ${unstocked ? 'AND most_shops = 0' : ''}
+                 ORDER BY searches DESC, at DESC, id DESC LIMIT ?`
+            )
+            .all(since, since, limit)
+            .map(toCardStat);
+    }
+
+    // at most once a day, on the first row written that day
+    private prune(at: number) {
+        const day = new Date(at).toISOString().slice(0, 10);
+        if (day === this.prunedDay) return;
+        this.prunedDay = day;
+        const before = at - KEEP_DAYS * DAY_MS;
+        this.db.query('DELETE FROM searches WHERE at < ?').run(before);
+        this.db.query('DELETE FROM clicks WHERE at < ?').run(before);
+    }
+}

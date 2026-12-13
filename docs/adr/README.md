@@ -21,6 +21,7 @@ A comment that relies on one ends with `(ADR NNNN)`.
 | [0013](0013-magic-world-inventory-sync.md)        | Magic World: hourly inventory sync, local search, keeping the last good snapshot           |
 | [0014](0014-card-watches.md)                      | Card watches: one check per card, pace, what's news, Magic World's snapshot, the bot       |
 | [0015](0015-lists-from-chat-posts.md)             | Lists from public Telegram chats: the poster as a user, the bot's feed, expiry, opt-outs   |
+| [0016](0016-search-statistics.md)                 | Search statistics: rows without who, once a day per visitor, what counts, a year's data    |
 
 ## Adding one
 

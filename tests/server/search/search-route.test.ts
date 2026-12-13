@@ -915,3 +915,98 @@ describe('searchHandler cache counts', () => {
         expect(requestSpans()[0]!.attributes).not.toHaveProperty('cache.hits');
     });
 });
+
+describe('searchHandler records', () => {
+    const recorder = () => {
+        const recorded: { visitor: string; card: string; known: boolean }[] =
+            [];
+        return {
+            recorded,
+            record: (visitor: string, result: SearchResult, known: boolean) =>
+                recorded.push({ visitor, card: result.card, known })
+        };
+    };
+    // a fixed salt, so the expected visitor id can be computed
+    const visitors = () => new VisitorIds(undefined, () => 'salt');
+
+    test('each finished card, with the visitor id and whether the name was placed; skipped names are not', async () => {
+        const { recorded, record } = recorder();
+        const handle = searchHandler(
+            fakeSearch(),
+            limits(),
+            {
+                resolve: async (card) =>
+                    card === 'dazee'
+                        ? { name: 'Daze', fullName: 'Daze', foundBy: 'index' }
+                        : { name: card, fullName: card }
+            },
+            visitors(),
+            undefined,
+            record
+        );
+        await (
+            await handle(
+                post(
+                    { cards: ['dazee', 'Not A Card', '!!!'] },
+                    { headers: { 'user-agent': 'Firefox' } }
+                ),
+                'a'
+            )
+        ).text();
+        const visitor = visitors().id('a', 'Firefox');
+        expect(recorded).toEqual([
+            { visitor, card: 'Daze', known: true },
+            { visitor, card: 'Not A Card', known: false }
+        ]);
+    });
+
+    test('an aborted search is not recorded: its shops may not all have answered', async () => {
+        const { recorded, record } = recorder();
+        const controller = new AbortController();
+        const handle = searchHandler(
+            {
+                search: async (card, signal) => {
+                    await new Promise((r) =>
+                        signal!.addEventListener('abort', r)
+                    );
+                    return result(card);
+                }
+            },
+            limits(),
+            undefined,
+            undefined,
+            undefined,
+            record
+        );
+        const res = await handle(
+            post({ cards: ['Sol Ring'] }, { signal: controller.signal }),
+            'a'
+        );
+        await Bun.sleep(0);
+        controller.abort();
+        await res.text();
+        await Bun.sleep(0);
+        expect(recorded).toEqual([]);
+    });
+
+    test('a recorder that fails is logged, and the search goes on', async () => {
+        const handle = searchHandler(
+            fakeSearch(),
+            limits(),
+            undefined,
+            undefined,
+            undefined,
+            () => {
+                throw new Error('disk full');
+            }
+        );
+        const res = await handle(post({ cards: ['Sol Ring'] }), 'a');
+        expect(await finalResults(res)).toEqual([result('Sol Ring')]);
+        expect(logs).toContainEqual(
+            expect.objectContaining({
+                level: 'warn',
+                message: 'search not recorded'
+            })
+        );
+    });
+});

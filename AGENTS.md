@@ -55,8 +55,8 @@ TypeScript isn't a dependency: don't use `bunx tsc`, which fetches an unrelated 
 - **Imports:** `@/` = `src/`. Import anything in `src/` through `@/`, never `./` or `../`, so a file can move without breaking its imports (only `tests/` and `scripts/` reach their own helpers relatively). In type-only imports, use `import type`; `verbatimModuleSyntax` is on.
 - **Files:** kebab-case file names. Each folder holds one kind of file, or one feature's files (a shop, the traders' lists); the root of `src/` keeps only the entry points (`index.ts` server, `index.html` / `frontend.tsx` / `index.css` browser, `instrumentation.ts`) and assets.
     - `src/shared/`: code both the server and the browser import (see Architecture rules)
-    - browser: a page per path in `src/pages/` (`frontend.tsx` picks one), components in `src/components/`, a folder per page (`search/`, `lists/` for /lists and /admin, `watches/` for /watches), `layout/` for the page frame and the root for those used across pages (shadcn primitives in `src/components/ui/`), hooks in `src/hooks/`, all other browser logic in `src/lib/` (how prices and dates read in `lib/format.ts`), the shadcn base stylesheet in `src/styles/`
-    - server, in `src/server/`: `search/` (search and click routes, the search pipeline), `scryfall/` (name resolving and the Scryfall client), `shops/` (a folder per shop: its parser and searcher), `outbound/` (requests we send: `ShopClient`, circuit breaker, batching, budgets), `http/` (requests we receive: client ids, per-client limits, body reading, JSON answers), `observability/` (logs, spans, visitor counts), `auth/` (sign-in, sessions, the user store), `db/` (the connection and migrations), `lists/` (traders' lists: their routes, store, refresh, search, notifications and the chats' feed), `watches/` (card watches: their routes, store, checker and Telegram messages), `telegram/` (the bot both features write through: sending, quiet hours, HTML escaping), `time/` (Kyiv's clock)
+    - browser: a page per path in `src/pages/` (`frontend.tsx` picks one), components in `src/components/`, a folder per page (`search/`, `lists/` for /lists and /admin, `watches/` for /watches, `stats/` for /admin's statistics), `layout/` for the page frame and the root for those used across pages (shadcn primitives in `src/components/ui/`), hooks in `src/hooks/`, all other browser logic in `src/lib/` (how prices and dates read in `lib/format.ts`), the shadcn base stylesheet in `src/styles/`
+    - server, in `src/server/`: `search/` (search and click routes, the search pipeline), `scryfall/` (name resolving and the Scryfall client), `shops/` (a folder per shop: its parser and searcher), `outbound/` (requests we send: `ShopClient`, circuit breaker, batching, budgets), `http/` (requests we receive: client ids, per-client limits, body reading, JSON answers), `observability/` (logs, spans, visitor counts), `auth/` (sign-in, sessions, the user store), `db/` (the connection and migrations), `lists/` (traders' lists: their routes, store, refresh, search, notifications and the chats' feed), `watches/` (card watches: their routes, store, checker and Telegram messages), `stats/` (search statistics: their store, the moderators' route and the weekly digest), `telegram/` (the bot both features write through: sending, quiet hours, HTML escaping), `time/` (Kyiv's clock)
     - a store lives with the feature that owns its tables (`lists/list-store.ts`, `auth/user-store.ts`), so `db/` depends on nothing but the logger
     - a new file goes in the folder of its kind; if none fits, add a folder rather than leaving it loose in `src/` or `src/server/`
     - tests in `tests/`, at the mirrored path
@@ -74,6 +74,7 @@ TypeScript isn't a dependency: don't use `bunx tsc`, which fetches an unrelated 
     - `account.ts`: the account and lists API types (`AuthState`, `MyList`, `ModeratedList`, error codes) and the limits both sides check (`MIN_USD_RATE`, `MAX_USD_RATE`, `MAX_SEARCH_RESULTS`)
     - `matching.ts`: name matching (`normalize`, `isExactMatch`, `isArtSeries`)
     - `watches.ts`: the card watches API types (`Watch`, `MyWatches`, error codes) and their limits (`MAX_WATCHES_PER_USER`, `WATCH_DAYS`, `CHECK_EVERY_HOURS`, `MAX_WATCH_PRICE`)
+    - `stats.ts`: the search statistics API types (`SearchStats`, `CardStat`) and their periods (`STATS_PERIODS`)
     - `i18n.ts`: Ukrainian plural forms (the browser's counts, and the moderators' Telegram notifications)
 - **Parsers** are pure: string/JSON in, `CardResult[]` out, no fetching.
   A shop's parser is `src/server/shops/<shop>/<shop>-parser.ts`, whether it reads a JSON API or scrapes HTML.
@@ -90,6 +91,7 @@ TypeScript isn't a dependency: don't use `bunx tsc`, which fetches an unrelated 
 - **Wiring:** searchers are registered in `src/index.ts`, each shop's wrapped in `CachedCardSearcher`. `MwsinglesCardSearcher` and `TraderListSearcher` are the exceptions: they read what's already here (Magic World's synced inventory, see Traps; the database, see Traders' lists).
   The `/api/search` handler lives in `src/server/search/search-route.ts` (input checks, per-client limits at each shop (`ShopLimits`), NDJSON streaming: a `SearchUpdate` line per card each time a shop finishes), so it's tested without starting a server.
   `/api/click` (`src/server/search/click-route.ts`) records which offer a user opened (the frontend sends it with `reportClick` in `src/lib/report-click.ts`) as an `offer click` span.
+  Both save to `StatsStore` (`src/server/stats/`, ADR 0016) through their `record` hooks, for `/admin`'s "Статистика" tab (`GET /api/admin/stats`): each finished card search (once a day per visitor and card) and each click. `WeeklyDigest` sends the moderators the week's figures in Telegram on Mondays at 09:00 Kyiv time.
 - **Per-client limits:** both routes answer 429 with `Retry-After` past a client's limit: cards searched over time (`SEARCH_BUCKETS`) and cards still pending (`MAX_PENDING_CARDS`) for search, clicks over time (`CLICK_BUCKETS`) for click. Sign-in's callback is limited too (`SIGN_IN_BUCKETS`, counted just before the token exchange with Telegram), and sends a client past it back to `/lists?login=busy`. All go through `RateLimiter` (`src/server/http/rate-limiter.ts`).
   A client is its IP, or its /64 for IPv6 (`clientKey` in `src/server/http/client-id.ts`), since one customer holds the whole /64.
   `logger.error` reports at most `SENTRY_EVENTS_PER_MINUTE` Sentry events per message; the rest are only logged.
@@ -102,6 +104,7 @@ TypeScript isn't a dependency: don't use `bunx tsc`, which fetches an unrelated 
     - `logger.error` also reports to Sentry when it's configured (see Tracing)
     - tests call `captureLogs()` from `tests/server/capture-logs.ts` and assert on the records, not on `console`
     - never log client IPs. To count unique visitors, use `VisitorIds` (`src/server/observability/visitor-id.ts`): a daily-salted hash that's never stored. Don't add a cookie or a localStorage id; that would need a consent banner
+    - the saved searches and clicks (`searches`, `clicks`) say what, never who: no IP, user agent, visitor id or user in a row, nor which cards were searched together (ADR 0016)
     - the one cookie is the sign-in session of traders and card watchers (`session`, plus `tg_login` while signing in): set only when someone signs in, so it's strictly necessary and needs no banner. Anonymous visitors still get none
     - never log users' Telegram ids, usernames or names, nor put them in spans: log `user`, the database id
 - **Prices:**
@@ -116,7 +119,7 @@ TypeScript isn't a dependency: don't use `bunx tsc`, which fetches an unrelated 
   Tests assert on spans with `tests/server/capture-spans.ts`.
 - **Secrets:** MTGin, CartOn, Nerdik and Magic World need `MTGIN_API_KEY`, `CARTON_API_KEY`, `NERDIK_API_KEY` and `MWSHOP_API_KEY` (Bun loads `.env`). Without one, that shop fails every search with an error rather than silently finding nothing.
   Traders' sign-in needs `TELEGRAM_CLIENT_ID` and `TELEGRAM_CLIENT_SECRET` (see Traders' lists); without them it's off and the rest of the site works.
-  Moderators' notifications and card watch alerts need `TELEGRAM_BOT_TOKEN`, the bot's API token (not the Login Widget's secret); without it they're off, and watches are stored but not checked.
+  Moderators' notifications, their weekly digest and card watch alerts need `TELEGRAM_BOT_TOKEN`, the bot's API token (not the Login Widget's secret); without it they're off, and watches are stored but not checked.
   Lists from chats need `CHATLISTS_API_KEY`, the chat bot's feed key; without it they aren't imported.
 
 ### Traders' lists
@@ -208,7 +211,7 @@ A signed-in user lists cards on `/watches` (a search's 🔔 links there with `?a
 - **The result cache is 30 minutes.** When testing parser changes against a running server, restart it, or you'll see cached results.
 - **`bun --hot` (`bun dev`) re-runs `src/index.ts` on every change but keeps the old run's timers**, and the server has no `import.meta.hot` to dispose them. Schedule recurring work with in-process `Bun.cron`, which Bun stops before each reload (as the list refresher does); anything on `setInterval` must stop its predecessor itself.
 - **`bun dev` reads the approved lists in your local database for real**, each night (and at start, if it starts at night). Seed a scratch `DB_PATH` for experiments rather than approving many lists locally.
-  With `TELEGRAM_BOT_TOKEN` set, it also checks your local card watches against the real shops every 10 minutes, and messages their owners.
+  With `TELEGRAM_BOT_TOKEN` set, it also checks your local card watches against the real shops every 10 minutes, and messages their owners; and if it's running on a Monday at 09:00, it sends the moderators a digest of your local statistics, besides production's.
 - **On Windows, a backgrounded `bun dev` can report exiting while its `bun --hot` child keeps the port.** After a smoke test, stop whatever listens on the port and check it's free.
 - **Frontend performance relies on stable `SearchResult` objects:**
     - `CardSection` is `memo`ized

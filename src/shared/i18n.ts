@@ -49,6 +49,17 @@ export const USERS: PluralForms = {
     many: 'користувачів'
 };
 export const DAYS: PluralForms = { one: 'день', few: 'дні', many: 'днів' };
+export const SEARCHES: PluralForms = {
+    one: 'пошук',
+    few: 'пошуки',
+    many: 'пошуків'
+};
+// offers opened from the results
+export const CLICKS: PluralForms = {
+    one: 'перехід',
+    few: 'переходи',
+    many: 'переходів'
+};
 export const HOURS: PluralForms = {
     one: 'година',
     few: 'години',

@@ -29,9 +29,11 @@ describe('openDatabase', () => {
         expect(version(db)).toBe(MIGRATIONS.length);
         expect(tables(db)).toEqual([
             'card_prices',
+            'clicks',
             'import_optouts',
             'list_cards',
             'lists',
+            'searches',
             'sessions',
             'users',
             'watches'

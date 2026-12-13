@@ -143,10 +143,34 @@ describe('clickHandler', () => {
         expect(spans()).toHaveLength(0);
     });
 
+    test('gives the click to the recorder, without the visitor id', async () => {
+        const recorded: OfferClick[] = [];
+        await clickHandler(visitors(), undefined, (c) => recorded.push(c))(
+            post(CLICK),
+            '1.2.3.4'
+        );
+        expect(recorded).toEqual([CLICK]);
+    });
+
+    test('a recorder that fails is logged, and the click still answers 204', async () => {
+        const res = await clickHandler(visitors(), undefined, () => {
+            throw new Error('disk full');
+        })(post(CLICK), '1.2.3.4');
+        expect(res.status).toBe(204);
+        expect(logs).toContainEqual(
+            expect.objectContaining({
+                level: 'warn',
+                message: 'click not recorded'
+            })
+        );
+    });
+
     test('a client over its rate gets a 429 and records nothing more', async () => {
+        const recorded: OfferClick[] = [];
         const handle = clickHandler(
             visitors(),
-            new RateLimiter([{ capacity: 2, refillMs: 60_000 }])
+            new RateLimiter([{ capacity: 2, refillMs: 60_000 }]),
+            (c) => recorded.push(c)
         );
         expect((await handle(post(CLICK), '1.2.3.4')).status).toBe(204);
         expect((await handle(post(CLICK), '1.2.3.4')).status).toBe(204);
@@ -154,6 +178,7 @@ describe('clickHandler', () => {
         expect(refused.status).toBe(429);
         expect(refused.headers.get('Retry-After')).toBe('30');
         expect(spans()).toHaveLength(2);
+        expect(recorded).toHaveLength(2);
         // a bad click is refused before it costs a token
         expect((await handle(post('nope'), '5.6.7.8')).status).toBe(400);
         expect((await handle(post(CLICK), '5.6.7.8')).status).toBe(204);

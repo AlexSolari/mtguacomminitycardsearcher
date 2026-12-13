@@ -65,12 +65,14 @@ export function parseClick(text: string): OfferClick | null {
 
 // POST /api/click {OfferClick} → 204, sent by the frontend (sendBeacon) when someone opens an offer. Each click is
 // one `offer click` span, so the dashboard can break clicks down by shop, card, group and view, and count distinct
-// `visitor.id`s per day. It's only recorded as a span: with tracing off, clicks go nowhere.
+// `visitor.id`s per day. It's also logged, and given to `record` (without the visitor id) for the moderators'
+// statistics (StatsStore).
 // Anyone can post here, so the numbers can be inflated by hand; nothing else depends on them. A client over
 // CLICK_BUCKETS gets a 429 and nothing is recorded (the frontend's sendBeacon ignores the answer).
 export function clickHandler(
     visitors: VisitorIds,
-    rate = new RateLimiter(CLICK_BUCKETS)
+    rate = new RateLimiter(CLICK_BUCKETS),
+    record: (click: OfferClick) => void = () => {}
 ) {
     return async (req: Request, client: string): Promise<Response> => {
         const text = await readText(req, MAX_CLICK_BYTES);
@@ -97,6 +99,11 @@ export function clickHandler(
             .end();
         // `client` is the IP: the visitor id stands in for it (see "never log client IPs" in AGENTS.md)
         logger.info('click', attributes);
+        try {
+            record(click);
+        } catch (error) {
+            logger.warn('click not recorded', { error });
+        }
         return new Response(null, { status: 204 });
     };
 }
