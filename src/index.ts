@@ -46,6 +46,7 @@ import { PriceCache } from '@/server/lists/price-cache';
 import { ListPrices } from '@/server/lists/list-prices';
 import { ListReader } from '@/server/lists/list-reader';
 import { ListRefresher } from '@/server/lists/list-refresher';
+import { ChatListLoader } from '@/server/lists/chat-list-loader';
 import { WatchStore } from '@/server/watches/watch-store';
 import { watchesHandlers } from '@/server/watches/watches-route';
 import { WatchChecker } from '@/server/watches/watch-checker';
@@ -154,6 +155,22 @@ const lists = listsHandlers(listStore, users, auth, {
 const admin = adminHandlers(listStore, users, auth, {
     onDue: (ids) => void refresher.run(ids)
 });
+// Imports the lists posted in public trade chats from the chats' bot's feed, hourly, for review (ADR 0015)
+const chatListsKey = process.env.CHATLISTS_API_KEY?.trim();
+if (chatListsKey)
+    new ChatListLoader(
+        listStore,
+        chatListsKey,
+        (added) =>
+            void notifier?.chatListsAdded(
+                added,
+                listStore.withStatus('pending').length
+            )
+    ).start();
+else
+    logger.info('chat lists import is off', {
+        reason: 'CHATLISTS_API_KEY is not set'
+    });
 const watchStore = new WatchStore(db);
 // Searches watched cards every few hours and tells their watchers in Telegram; without the bot, nobody could be told,
 // so watches are only stored.
@@ -247,7 +264,8 @@ const server = serve({
         '/api/admin/refresh': { POST: (req) => admin.refresh(req) },
         '/api/admin/sellers': { GET: (req) => admin.sellers(req) },
         '/api/admin/users/:id': {
-            POST: (req) => admin.ban(req, req.params.id)
+            POST: (req) => admin.ban(req, req.params.id),
+            DELETE: (req) => admin.removeUser(req, req.params.id)
         },
 
         '/api/watches': {

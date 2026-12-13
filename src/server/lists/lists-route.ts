@@ -51,7 +51,9 @@ export const myList = (l: TraderList): MyList => ({
     fetchedAt: l.fetchedAt,
     cardCount: l.cardCount,
     lastError: l.lastError,
-    usdRate: l.usdRate
+    usdRate: l.usdRate,
+    post:
+        l.postUrl === null ? null : { url: l.postUrl, chat: l.chatTitle ?? '' }
 });
 
 export function listsHandlers(

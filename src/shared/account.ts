@@ -39,7 +39,11 @@ export type MyList = {
     cardCount: number; // copies, from that refresh
     lastError: ListRefreshError | null;
     usdRate: number | null; // UAH per USD for this list's prices; null: the owner's default (MyLists.usdRate)
+    post: ChatPost | null; // the chat post it was imported from (ADR 0015); null for a list its owner added
 };
+
+// A public Telegram chat's post that linked a list.
+export type ChatPost = { url: string; chat: string };
 
 // Why a list's last refresh failed. The cards from the refresh before stay in search meanwhile.
 export type ListRefreshError =
@@ -97,6 +101,7 @@ export type ModeratedSeller = {
     usdRate: number | null; // their default exchange rate
     createdAt: number;
     lastLoginAt: number;
+    joined: boolean; // false: made from a chat post, never signed in (ADR 0015)
     lists: Record<ListStatus, number>; // how many of their lists are in each state
     watches: number; // how many cards they watch
 };
@@ -109,6 +114,10 @@ export type ModeratedList = MyList & {
         username: string;
         displayName: string;
         banned: boolean;
+        joined: boolean; // false: made from a chat post, never signed in
         usdRate: number | null; // their default exchange rate; the list's own (`usdRate`) wins over it
     };
 };
+
+// A list from a chat (ADR 0015) shows in search this many days after its latest post, unless its poster has signed in since.
+export const CHAT_LIST_DAYS = 30;

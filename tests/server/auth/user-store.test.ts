@@ -22,6 +22,7 @@ describe('UserStore', () => {
             displayName: 'Trader',
             createdAt: 1000,
             lastLoginAt: 1000,
+            joinedAt: 1000,
             banned: false
         });
         const again = users.login(
@@ -159,10 +160,34 @@ describe('UserStore', () => {
             `INSERT INTO lists (user_id, source, ref, created_at) VALUES (?, 'manabox', 'abc', 0)`,
             [user.id]
         );
-        expect(users.remove(user.id)).toBe(true);
+        expect(users.remove(user.id, 500)).toBe(true);
         expect(users.get(user.id)).toBeNull();
         expect(db.query('SELECT * FROM sessions').all()).toEqual([]);
         expect(db.query('SELECT * FROM lists').all()).toEqual([]);
         expect(users.remove(user.id)).toBe(false);
+        // so a chat import doesn't add them back (ADR 0015)
+        expect(db.query('SELECT * FROM import_optouts').all()).toEqual([
+            { telegram_id: 1001, created_at: 500 }
+        ]);
+    });
+
+    test("a user made from a chat post joins at their first sign-in, and is listed after those who've signed in", () => {
+        db.run(
+            `INSERT INTO users (telegram_id, username, display_name, created_at, last_login_at)
+             VALUES (1001, 'poster', 'Poster', 900, 900)`
+        );
+        const other = users.login({ ...profile, telegramId: 1002 }, 100);
+        expect(users.sellers().map((s) => [s.username, s.joinedAt])).toEqual([
+            ['trader', 100],
+            ['poster', null]
+        ]);
+        const joined = users.login(profile, 2000);
+        expect(joined).toMatchObject({
+            username: 'trader',
+            createdAt: 900,
+            joinedAt: 2000
+        });
+        expect(users.login(profile, 3000).joinedAt).toBe(2000);
+        expect(users.sellers().map((s) => s.id)).toEqual([joined.id, other.id]);
     });
 });

@@ -57,6 +57,7 @@ describe('admin routes', () => {
                     username: 'alice',
                     displayName: 'ALICE',
                     banned: false,
+                    joined: true,
                     usdRate: null
                 }
             },
@@ -68,6 +69,7 @@ describe('admin routes', () => {
                     username: 'bob',
                     displayName: 'BOB',
                     banned: false,
+                    joined: true,
                     usdRate: null
                 }
             }
@@ -181,6 +183,7 @@ describe('admin routes', () => {
             usdRate: 42,
             createdAt: 0,
             lastLoginAt: 0,
+            joined: true,
             lists: { pending: 1, approved: 1, rejected: 0 },
             watches: 0
         });
@@ -332,4 +335,52 @@ test('by default, approving needs no listener and uses the clock', async () => {
     );
     expect(res.status).toBe(204);
     expect(lists.get(list.id)?.reviewedAt).toBeGreaterThan(Date.now() - 60_000);
+});
+
+describe('lists from chats (ADR 0015)', () => {
+    beforeEach(() => {
+        setUpRoutes();
+    });
+
+    const ENTRY = {
+        telegramId: 500,
+        username: 'poster',
+        displayName: 'Poster',
+        link: { source: 'mtggoldfish', ref: '6906342' } as const,
+        postUrl: 'https://t.me/mtgtradeukraine/10',
+        chatTitle: 'Торговий майданчик MTG',
+        postedAt: 900
+    };
+    const importChat = () => lists.importFromChat([ENTRY], 10, 1000);
+    const removeUser = (id: number | string, user = mod) =>
+        routes.removeUser(
+            request(`/api/admin/users/${id}`, user, { method: 'DELETE' }),
+            String(id)
+        );
+
+    test('an imported list waits for review with its post, its owner not signed in', async () => {
+        importChat();
+        expect(await queue()).toMatchObject([
+            {
+                url: 'https://www.mtggoldfish.com/deck/6906342',
+                status: 'pending',
+                post: {
+                    url: 'https://t.me/mtgtradeukraine/10',
+                    chat: 'Торговий майданчик MTG'
+                },
+                owner: { username: 'poster', joined: false }
+            }
+        ]);
+    });
+
+    test('a moderator removes a user made from a chat post, and the next import skips them', async () => {
+        importChat();
+        const poster = (await queue())[0]!.owner;
+        expect((await removeUser(poster.id, alice)).status).toBe(403);
+        expect((await removeUser(alice.id)).status).toBe(400);
+        expect((await removeUser(9999)).status).toBe(404);
+        expect((await removeUser(poster.id)).status).toBe(204);
+        expect(await queue()).toEqual([]);
+        expect(importChat().outcomes).toEqual(['opted-out']);
+    });
 });

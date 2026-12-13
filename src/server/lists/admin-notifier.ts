@@ -61,6 +61,16 @@ export function submittedMessage(
     ].join('\n');
 }
 
+// The message about lists the chat lists' feed added (ChatListLoader, ADR 0015): a load adds a few at most, from
+// posters who haven't signed in, so it's one message without the lists.
+export function chatListsMessage(added: number, pending: number): string {
+    return [
+        `💬 <b>Нові списки з чатів на перевірку: ${added}</b>`,
+        '',
+        `Усього на перевірці: ${plural(pending, LISTS)}`
+    ].join('\n');
+}
+
 type Held = { user: User; lists: TraderList[]; more: number; pending: number };
 
 // Runs `run` after `ms`, without keeping the process alive for it; a parameter for tests. A one-off timer, so a
@@ -141,21 +151,41 @@ export class AdminNotifier {
             );
     }
 
+    // Tells every moderator about lists the chat lists' feed added. Never throws, like listsSubmitted.
+    async chatListsAdded(added: number, pending: number): Promise<void> {
+        const sent = await this.sendAll(chatListsMessage(added, pending));
+        for (const result of sent)
+            if (result.status === 'rejected')
+                logger.warn('admin notification failed', {
+                    error: result.reason
+                });
+        logger.info('admins notified of chat lists', {
+            lists: added,
+            sent: sent.filter((r) => r.status === 'fulfilled').length,
+            failed: sent.filter((r) => r.status === 'rejected').length
+        });
+    }
+
+    private sendAll(text: string) {
+        const button = {
+            text: 'Відкрити модерацію',
+            url: this.config.adminUrl
+        };
+        return Promise.allSettled(
+            this.config.adminChatIds.map((chatId) =>
+                this.bot.sendMessage(chatId, text, button)
+            )
+        );
+    }
+
     private async send(
         user: User,
         lists: TraderList[],
         pending: number,
         more: number
     ) {
-        const text = submittedMessage(user, lists, pending, more);
-        const button = {
-            text: 'Відкрити модерацію',
-            url: this.config.adminUrl
-        };
-        const sent = await Promise.allSettled(
-            this.config.adminChatIds.map((chatId) =>
-                this.bot.sendMessage(chatId, text, button)
-            )
+        const sent = await this.sendAll(
+            submittedMessage(user, lists, pending, more)
         );
         // the moderators' Telegram ids stay out of the log, like every user's
         for (const result of sent)

@@ -8,6 +8,7 @@ export type User = {
     displayName: string;
     createdAt: number;
     lastLoginAt: number;
+    joinedAt: number | null; // their first sign-in; null for a user made from a chat post (ADR 0015)
     banned: boolean;
 };
 
@@ -29,7 +30,7 @@ type UserRow = Omit<User, 'banned'> & { banned: number };
 
 const USER_COLUMNS = `
     users.id, users.telegram_id AS telegramId, users.username, users.display_name AS displayName,
-    users.created_at AS createdAt, users.last_login_at AS lastLoginAt, users.banned`;
+    users.created_at AS createdAt, users.last_login_at AS lastLoginAt, users.joined_at AS joinedAt, users.banned`;
 
 const toUser = (row: UserRow | null): User | null =>
     row && { ...row, banned: row.banned === 1 };
@@ -40,17 +41,19 @@ export class UserStore {
     constructor(private readonly db: Database) {}
 
     // Records a sign-in: creates the user on their first one, otherwise takes Telegram's current username and
-    // name. A banned user is still returned (with `banned`), for the caller to turn away.
+    // name. A user made from a chat post joins now, and so owns the lists found in their posts (ADR 0015). A banned
+    // user is still returned (with `banned`), for the caller to turn away.
     login(profile: TelegramProfile, now = Date.now()): User {
         return toUser(
             this.db
                 .query<UserRow, Record<string, string | number>>(
-                    `INSERT INTO users (telegram_id, username, display_name, created_at, last_login_at)
-                     VALUES ($telegramId, $username, $displayName, $now, $now)
+                    `INSERT INTO users (telegram_id, username, display_name, created_at, last_login_at, joined_at)
+                     VALUES ($telegramId, $username, $displayName, $now, $now, $now)
                      ON CONFLICT (telegram_id) DO UPDATE SET
                          username = excluded.username,
                          display_name = excluded.display_name,
-                         last_login_at = excluded.last_login_at
+                         last_login_at = excluded.last_login_at,
+                         joined_at = COALESCE(users.joined_at, excluded.joined_at)
                      RETURNING ${USER_COLUMNS}`
                 )
                 .get({ ...profile, now })
@@ -58,7 +61,8 @@ export class UserStore {
     }
 
     // Every user with how many lists they have in each state and how many cards they watch, most recently signed in
-    // first: the moderators' "Користувачі" tab, traders and buyers who only watch cards alike.
+    // first, then those made from chat posts: the moderators' "Користувачі" tab, traders and buyers who only watch
+    // cards alike.
     sellers(): SellerRow[] {
         return this.db
             .query<Omit<SellerRow, 'banned'> & { banned: number }, []>(
@@ -69,7 +73,7 @@ export class UserStore {
                         (SELECT COUNT(*) FROM watches WHERE watches.user_id = users.id) AS watches
                  FROM users LEFT JOIN lists ON lists.user_id = users.id
                  GROUP BY users.id
-                 ORDER BY users.last_login_at DESC, users.id DESC`
+                 ORDER BY users.joined_at IS NULL, users.last_login_at DESC, users.id DESC`
             )
             .all()
             .map((row) => ({ ...row, banned: row.banned === 1 }));
@@ -85,9 +89,19 @@ export class UserStore {
         );
     }
 
-    // Deletes the user with their sessions and lists (the account deletion they can ask for).
-    remove(id: number): boolean {
-        return this.db.run('DELETE FROM users WHERE id = ?', [id]).changes > 0;
+    // Deletes the user with their sessions and lists (the account deletion they can ask for, or a moderator's for
+    // someone made from a chat post), and keeps the next chat import from adding them back (ADR 0015).
+    remove(id: number, now = Date.now()): boolean {
+        return this.db.transaction(() => {
+            this.db.run(
+                `INSERT INTO import_optouts (telegram_id, created_at)
+                 SELECT telegram_id, ? FROM users WHERE id = ? ON CONFLICT DO NOTHING`,
+                [now, id]
+            );
+            return (
+                this.db.run('DELETE FROM users WHERE id = ?', [id]).changes > 0
+            );
+        })();
     }
 
     // The seller's exchange rate, UAH per USD, for their lists that have none of their own; null when unset.

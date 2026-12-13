@@ -29,23 +29,14 @@ export const ResultTile = memo(function ResultTile({
     group: OfferGroup;
 }) {
     const discount = discountOf(link);
+    // The whole tile opens the offer: the name's link is stretched over it (its ::after), so a link of its own
+    // (a chat list's post) can sit above it, which a tile that is itself one <a> couldn't hold.
     return (
-        <a
-            href={link.url}
-            target='_blank'
-            rel='noopener noreferrer'
-            {...clickReporters({
-                shop: link.shop,
-                card,
-                group,
-                view: 'grid',
-                best,
-                price: link.price
-            })}
+        <div
             className={cn(
                 'group relative flex flex-col overflow-hidden rounded-xl border bg-card transition-[border-color,box-shadow,translate] duration-300 ease-out',
                 'motion-safe:hover:-translate-y-1 hover:border-primary/40 hover:shadow-md',
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring',
                 best && 'border-primary/35 ring-1 ring-primary/20'
             )}
         >
@@ -92,9 +83,22 @@ export const ResultTile = memo(function ResultTile({
                 </span>
             </div>
             <div className='flex flex-1 flex-col gap-2 p-3'>
-                <span className='line-clamp-2 text-sm font-medium leading-snug'>
+                <a
+                    href={link.url}
+                    target='_blank'
+                    rel='noopener noreferrer'
+                    {...clickReporters({
+                        shop: link.shop,
+                        card,
+                        group,
+                        view: 'grid',
+                        best,
+                        price: link.price
+                    })}
+                    className='line-clamp-2 text-sm font-medium leading-snug outline-none after:absolute after:inset-0'
+                >
                     {link.name}
-                </span>
+                </a>
                 {link.auction && <AuctionMeta auction={link.auction} />}
                 {link.seller && <SellerDetails link={link} />}
                 {link.stock !== undefined && (
@@ -114,7 +118,7 @@ export const ResultTile = memo(function ResultTile({
                     <PriceBlock link={link} best={best} />
                 </div>
             </div>
-        </a>
+        </div>
     );
 });
 

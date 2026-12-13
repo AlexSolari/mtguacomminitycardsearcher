@@ -1,6 +1,10 @@
 import { Trash2 } from 'lucide-react';
 import type { MyList } from '@/shared/account';
-import { ListName, ListStatusLine } from '@/components/lists/list-parts';
+import {
+    ListName,
+    ListPost,
+    ListStatusLine
+} from '@/components/lists/list-parts';
 import { RateField } from '@/components/lists/rate-field';
 import { Button } from '@/components/ui/button';
 
@@ -23,6 +27,7 @@ export function MyListItem({
                 <div className='grid gap-0.5'>
                     <ListName list={list} />
                     <ListStatusLine list={list} />
+                    <ListPost list={list} />
                 </div>
                 <div className='flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground'>
                     <span>Курс цього списку:</span>

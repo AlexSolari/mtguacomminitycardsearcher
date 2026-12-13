@@ -76,13 +76,14 @@ export class WatchStore {
                     displayName: string;
                     userCreatedAt: number;
                     lastLoginAt: number;
+                    joinedAt: number | null;
                     banned: number;
                 },
                 []
             >(
                 `SELECT ${WATCH_COLUMNS}, users.telegram_id AS telegramId, users.username,
                         users.display_name AS displayName, users.created_at AS userCreatedAt,
-                        users.last_login_at AS lastLoginAt, users.banned
+                        users.last_login_at AS lastLoginAt, users.joined_at AS joinedAt, users.banned
                  FROM watches JOIN users ON users.id = watches.user_id
                  ORDER BY watches.created_at DESC, watches.id DESC`
             )
@@ -96,6 +97,7 @@ export class WatchStore {
                     displayName: row.displayName,
                     createdAt: row.userCreatedAt,
                     lastLoginAt: row.lastLoginAt,
+                    joinedAt: row.joinedAt,
                     banned: row.banned === 1
                 }
             }));

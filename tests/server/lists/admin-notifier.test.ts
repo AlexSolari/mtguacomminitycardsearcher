@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test } from 'bun:test';
 import {
     AdminNotifier,
     adminNotifierConfig,
+    chatListsMessage,
     COOLDOWN_MS,
     MAX_ROWS,
     submittedMessage,
@@ -30,6 +31,7 @@ const user: User = {
     displayName: 'Іван <Ваня>',
     createdAt: 0,
     lastLoginAt: 0,
+    joinedAt: 0,
     banned: false
 };
 const list = (id: number, source: TraderList['source'], ref: string) =>
@@ -229,4 +231,26 @@ test('by default the cooldown is a timer that keeps nothing alive', async () => 
     );
     await n.listsSubmitted(user, lists, 2);
     expect(sent).toHaveLength(1);
+});
+
+describe('chat lists (ADR 0015)', () => {
+    test('the message counts the lists added and the queue', () => {
+        expect(chatListsMessage(3, 5)).toBe(
+            '💬 <b>Нові списки з чатів на перевірку: 3</b>\n\nУсього на перевірці: 5 списків'
+        );
+    });
+
+    test('each moderator gets it with the button; a failure is logged and the rest still go', async () => {
+        await notifier({ adminChatIds: [BLOCKED, 1] }).chatListsAdded(3, 5);
+        expect(sent.map((s) => s.body.text)).toEqual([
+            chatListsMessage(3, 5),
+            chatListsMessage(3, 5)
+        ]);
+        expect(sent[1]!.body.reply_markup).toBeDefined();
+        expect(logs.map((l) => l.message)).toEqual([
+            'admin notification failed',
+            'admins notified of chat lists'
+        ]);
+        expect(logs[1]).toMatchObject({ lists: 3, sent: 1, failed: 1 });
+    });
 });

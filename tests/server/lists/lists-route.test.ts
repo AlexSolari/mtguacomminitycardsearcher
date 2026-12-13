@@ -49,7 +49,8 @@ describe('lists routes', () => {
                     fetchedAt: null,
                     cardCount: 0,
                     lastError: null,
-                    usdRate: null
+                    usdRate: null,
+                    post: null
                 }
             ],
             skipped: []

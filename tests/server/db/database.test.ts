@@ -29,6 +29,7 @@ describe('openDatabase', () => {
         expect(version(db)).toBe(MIGRATIONS.length);
         expect(tables(db)).toEqual([
             'card_prices',
+            'import_optouts',
             'list_cards',
             'lists',
             'sessions',
@@ -165,6 +166,25 @@ describe('migrate', () => {
         ).toEqual({ foreign_keys: 1 });
         db.run('DELETE FROM users');
         expect(db.query('SELECT * FROM list_cards').all()).toEqual([]);
+    });
+
+    test('migration 5: users who signed in before it have joined, and lists keep no chat post', () => {
+        const db = new Database(':memory:', { strict: true });
+        migrate(db, MIGRATIONS.slice(0, 4));
+        db.run(
+            `INSERT INTO users (telegram_id, username, display_name, created_at, last_login_at)
+             VALUES (1, 'trader', 'Trader', 7, 9)`
+        );
+        db.run(
+            `INSERT INTO lists (user_id, source, ref, created_at) VALUES (1, 'manabox', 'abc', 8)`
+        );
+        migrate(db);
+        expect(db.query('SELECT joined_at FROM users').get()).toEqual({
+            joined_at: 7
+        });
+        expect(
+            db.query('SELECT post_url, chat_title, posted_at FROM lists').get()
+        ).toEqual({ post_url: null, chat_title: null, posted_at: null });
     });
 
     test('a migration that leaves rows pointing at nothing is rolled back, foreign keys back as they were', () => {

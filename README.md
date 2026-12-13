@@ -49,6 +49,7 @@ A shop redesign can break its parser. If one shop stops returning results, that'
 - **Traders' lists**: people who sell cards in Telegram groups sign in with Telegram on `/lists` and add their MTGGoldfish, ManaBox or Moxfield lists: one link, or a whole Telegram post with several (every list linked in it is added).
   Once a moderator approves a list on `/admin`, its cards show under each card as "Гравці", with the seller's Telegram and Scryfall's USD price as a guide; they never count toward best price or the total.
   Lists are read again every night. A trader can delete a list, or their whole account, at any time.
+- **Lists from trade chats**: sale lists posted in public Telegram trade chats are imported for review too (from a separate bot that follows the chats). Until the poster signs in, a list shows for 30 days after its latest post, marked "з чату" with a link to the post; signing in with Telegram makes the lists theirs. A moderator removes a poster's lists on request, and later imports skip them.
 - **Card watches**: a card that's out of stock has a 🔔 that opens `/watches`, where a user signed in with Telegram lists the cards they're waiting for, with a price limit if they like. The site's bot writes to them in Telegram when one turns up: shops are checked every 4 hours, Magic World with each hourly snapshot. A watch lasts 60 days and can be renewed.
 
 ## Running locally
@@ -75,6 +76,7 @@ Signing in needs a Telegram bot with Login Widget set up in @BotFather, with `<s
 | `TELEGRAM_CLIENT_ID`, `TELEGRAM_CLIENT_SECRET` | the bot's client ID and secret; without them sign-in is off and the rest of the site works       |
 | `ADMIN_TELEGRAM_IDS`                           | comma-separated numeric Telegram ids of the moderators                                           |
 | `TELEGRAM_BOT_TOKEN`                           | the bot's API token; the bot messages moderators about new lists, and users about watched cards  |
+| `CHATLISTS_API_KEY`                            | the trade chats' bot's feed key; without it lists from chats aren't imported                     |
 | `PUBLIC_URL`                                   | the site's address for the redirect; defaults to Railway's domain, else `http://localhost:$PORT` |
 | `DB_PATH`                                      | the database file; Magic World's saved inventory goes in the same folder                         |
 
@@ -82,6 +84,7 @@ Telegram may not accept a `localhost` redirect; a tunnel (VS Code's port forward
 For the messages, each moderator (and each user watching cards) presses Start in the bot once: a bot can't write to someone who hasn't.
 With the token set, `bun dev` checks the watches in the local database against the real shops every 10 minutes.
 `bun dev` reads approved lists in the local database from MTGGoldfish, ManaBox and Moxfield, so keep experiments to a few lists.
+With `CHATLISTS_API_KEY` set, it also loads the chats' lists at each start (each `bun dev` reload) and hourly, and messages moderators when that adds lists for review.
 
 ### Production
 
@@ -122,6 +125,7 @@ browser ──POST /api/search {cards:[…]}──▶ Bun server
 - **Grouping:** the browser groups the results.
 - **Card watches:** a job in the server searches up to 20 watched cards every 10 minutes, each at most every 4 hours and once for all its watchers, one card at a time at each scraped shop, through the same pipeline and cache as searches. Offers it hasn't seen for that watch go to its owner in one Telegram message.
 - **Traders' lists:** a job in the server reads each approved list right after approval and then every night, 02:00–07:00 Kyiv time, when traffic is lowest (one request every 5 s per source), prices rows from Scryfall in USD, and stores them in SQLite. Search reads them from there alongside the shops, uncached.
+  Another job loads the lists posted in public trade chats from the chats' bot's feed hourly; new ones wait for review. The feed's host has power outages: a load that fails is tried at the next hour, and loads only add lists, so an outage removes nothing.
 
 ## Project layout
 
@@ -186,7 +190,8 @@ src/
     db/                     SQLite: the connection and the schema's migrations
     lists/                  traders' lists: /api/lists (lists-route.ts) and /api/admin (admin-route.ts), links,
                             parsers (MTGGoldfish, ManaBox, Moxfield), storage (list-store.ts), nightly refresh,
-                            Scryfall prices, search (trader-list-searcher.ts), moderators' notifications
+                            Scryfall prices, search (trader-list-searcher.ts), moderators' notifications,
+                            lists from trade chats (chat-list-loader.ts)
     watches/                card watches: /api/watches (watches-route.ts), storage (watch-store.ts), the checker
                             (watch-checker.ts) and the bot's messages (watch-notifier.ts)
     telegram/               the bot both write through (telegram-bot.ts): sending, quiet hours, HTML escaping

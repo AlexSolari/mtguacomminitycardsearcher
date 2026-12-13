@@ -38,8 +38,9 @@ const list = (
     cardCount: 0,
     lastError: null,
     usdRate: null,
+    post: null,
     reviewedAt: null,
-    owner: { ...owner, displayName: 'Trader', usdRate: null }
+    owner: { ...owner, displayName: 'Trader', joined: true, usdRate: null }
 });
 
 const QUEUES: Record<ListStatus, ModeratedList[]> = {

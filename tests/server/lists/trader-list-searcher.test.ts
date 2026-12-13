@@ -2,7 +2,10 @@ import { beforeEach, describe, expect, test } from 'bun:test';
 import { ListStore, type StoredCard } from '@/server/lists/list-store';
 import { UserStore } from '@/server/auth/user-store';
 import type { ListLink } from '@/server/lists/list-link';
-import { TraderListSearcher } from '@/server/lists/trader-list-searcher';
+import {
+    TraderListSearcher,
+    traderOffer
+} from '@/server/lists/trader-list-searcher';
 import { openTestDatabase } from '../test-database';
 
 const IMAGE = 'https://cards.scryfall.io/normal/front/sol-ring.jpg';
@@ -149,4 +152,39 @@ describe('TraderListSearcher', () => {
         expect(await searcher.search('Bonecrusher Giant')).toEqual([]);
         expect(await searcher.search('Black Lotus')).toEqual([]);
     });
+});
+
+test('a list from a chat says where it was posted, until its poster signs in (ADR 0015)', () => {
+    const offer = {
+        listId: 1,
+        source: 'mtggoldfish',
+        ref: '42',
+        title: null,
+        fetchedAt: 0,
+        username: 'poster',
+        displayName: 'Poster',
+        name: 'Sol Ring',
+        quantity: 1,
+        finish: 'nonfoil',
+        set: null,
+        collectorNumber: null,
+        variant: null,
+        image: null,
+        usd: null,
+        approxPrice: false,
+        usdRate: null,
+        postUrl: 'https://t.me/mtgtradeukraine/10',
+        chatTitle: 'Торговий майданчик MTG',
+        joined: false
+    } as const;
+    expect(traderOffer(offer).seller?.fromChat).toEqual({
+        chat: 'Торговий майданчик MTG',
+        post: 'https://t.me/mtgtradeukraine/10'
+    });
+    expect(traderOffer({ ...offer, joined: true }).seller).not.toHaveProperty(
+        'fromChat'
+    );
+    expect(
+        traderOffer({ ...offer, postUrl: null, chatTitle: null }).seller
+    ).not.toHaveProperty('fromChat');
 });

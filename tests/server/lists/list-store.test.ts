@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
 import type { Database } from 'bun:sqlite';
-import { ListStore, type StoredCard } from '@/server/lists/list-store';
+import { CHAT_LIST_DAYS } from '@/shared/account';
+import {
+    ListStore,
+    type ChatListEntry,
+    type StoredCard
+} from '@/server/lists/list-store';
 import { UserStore, type User } from '@/server/auth/user-store';
 import type { ListLink } from '@/server/lists/list-link';
 import { openTestDatabase } from '../test-database';
@@ -76,7 +81,10 @@ describe('ListStore', () => {
             lastError: null,
             failures: 0,
             cardCount: 0,
-            usdRate: null
+            usdRate: null,
+            postUrl: null,
+            chatTitle: null,
+            postedAt: null
         });
         expect(lists.due(Number.MAX_SAFE_INTEGER)).toEqual([]);
     });
@@ -128,6 +136,7 @@ describe('ListStore', () => {
                 username: 'alice',
                 displayName: 'Alice',
                 banned: false,
+                joined: true,
                 ownerUsdRate: null
             }
         ]);
@@ -318,7 +327,10 @@ describe('ListStore', () => {
             image: 'https://cards.scryfall.io/normal/front/0/0/sol-ring.jpg',
             usd: 1.5,
             approxPrice: false,
-            usdRate: null
+            usdRate: null,
+            postUrl: null,
+            chatTitle: null,
+            joined: true
         });
         expect(
             lists.offers('sol ring').map((o) => [o.username, o.usd])
@@ -355,5 +367,180 @@ describe('ListStore', () => {
         ]);
         lists.review(a.id, 'rejected');
         expect(lists.offers('Sol Ring')).toEqual([]);
+    });
+});
+
+describe('ListStore.importFromChat', () => {
+    let db: Database;
+    let users: UserStore;
+    let lists: ListStore;
+    const NOW = 1_000 * DAY;
+    beforeEach(() => {
+        db = openTestDatabase();
+        users = new UserStore(db);
+        lists = new ListStore(db);
+    });
+
+    const entry = (over: Partial<ChatListEntry> = {}): ChatListEntry => ({
+        telegramId: 500,
+        username: 'poster',
+        displayName: 'Poster',
+        link: goldfish,
+        postUrl: 'https://t.me/mtgtradeukraine/10',
+        chatTitle: 'Торговий майданчик MTG',
+        postedAt: NOW - DAY,
+        ...over
+    });
+    const userOf = (telegramId: number) =>
+        db
+            .query<
+                { id: number; username: string; joined_at: number | null },
+                [number]
+            >('SELECT id, username, joined_at FROM users WHERE telegram_id = ?')
+            .get(telegramId);
+    // the list approved and read, as moderators would have it
+    const approveAndRead = (id: number) => {
+        lists.review(id, 'approved', NOW);
+        lists.saveCards(id, { cards: [solRing] }, NOW, NOW + DAY);
+    };
+
+    test('a new poster becomes a user who has not signed in, and their list waits for review with its post', () => {
+        expect(lists.importFromChat([entry()], 25, NOW)).toEqual({
+            outcomes: ['added'],
+            newUsers: 1
+        });
+        const user = userOf(500)!;
+        expect(user).toEqual({
+            id: user.id,
+            username: 'poster',
+            joined_at: null
+        });
+        const [list] = lists.ofUser(user.id);
+        expect(list).toMatchObject({
+            source: 'mtggoldfish',
+            ref: '6906342',
+            status: 'pending',
+            createdAt: NOW,
+            postUrl: 'https://t.me/mtgtradeukraine/10',
+            chatTitle: 'Торговий майданчик MTG',
+            postedAt: NOW - DAY
+        });
+        expect(lists.withStatus('pending')[0]?.joined).toBe(false);
+    });
+
+    test('posting a list again keeps its latest post, and the poster their latest name', () => {
+        lists.importFromChat([entry()], 25, NOW);
+        const later = entry({
+            username: 'renamed',
+            postUrl: 'https://t.me/mtgtradeukraine/20',
+            postedAt: NOW
+        });
+        const older = entry({
+            postUrl: 'https://t.me/mtgtradeukraine/5',
+            postedAt: NOW - 5 * DAY
+        });
+        expect(lists.importFromChat([later, older], 25, NOW)).toEqual({
+            outcomes: ['reposted', 'reposted'],
+            newUsers: 0
+        });
+        const user = userOf(500)!;
+        expect(user.username).toBe('poster'); // the older entry came last
+        expect(lists.ofUser(user.id)).toMatchObject([
+            { postUrl: 'https://t.me/mtgtradeukraine/20', postedAt: NOW }
+        ]);
+    });
+
+    test('skips posters who opted out, are banned or have signed in, lists someone else has, and lists past the limit', () => {
+        const alice = users.login(
+            { telegramId: 1, username: 'alice', displayName: 'Alice' },
+            0
+        );
+        lists.submit(alice.id, manabox, 0);
+        lists.importFromChat([entry({ telegramId: 2 })], 25, NOW);
+        users.setBanned(userOf(2)!.id, true);
+        lists.importFromChat(
+            [
+                entry({
+                    telegramId: 3,
+                    link: { source: 'mtggoldfish', ref: '1' }
+                })
+            ],
+            25,
+            NOW
+        );
+        users.remove(userOf(3)!.id, NOW);
+
+        const result = lists.importFromChat(
+            [
+                entry({
+                    telegramId: 3,
+                    link: { source: 'mtggoldfish', ref: '2' }
+                }),
+                entry({
+                    telegramId: 2,
+                    link: { source: 'mtggoldfish', ref: '3' }
+                }),
+                entry({
+                    telegramId: 1,
+                    link: { source: 'mtggoldfish', ref: '4' }
+                }),
+                entry({ telegramId: 4, link: manabox }),
+                entry({
+                    telegramId: 4,
+                    link: { source: 'mtggoldfish', ref: '5' }
+                }),
+                entry({
+                    telegramId: 4,
+                    link: { source: 'mtggoldfish', ref: '6' }
+                })
+            ],
+            1,
+            NOW
+        );
+        expect(result).toEqual({
+            outcomes: [
+                'opted-out',
+                'banned',
+                'joined',
+                'taken',
+                'added',
+                'too-many'
+            ],
+            newUsers: 1
+        });
+        expect(lists.ofUser(alice.id)).toHaveLength(1);
+    });
+
+    test(`a list from a chat shows and is read for ${CHAT_LIST_DAYS} days after its latest post, or for good once its poster signs in`, () => {
+        lists.importFromChat([entry({ postedAt: NOW })], 25, NOW);
+        const user = userOf(500)!;
+        const id = lists.ofUser(user.id)[0]!.id;
+        approveAndRead(id);
+
+        const offer = lists.offers('Sol Ring', 'Sol Ring', NOW)[0];
+        expect(offer).toMatchObject({
+            postUrl: 'https://t.me/mtgtradeukraine/10',
+            chatTitle: 'Торговий майданчик MTG',
+            joined: false
+        });
+
+        const expired = NOW + CHAT_LIST_DAYS * DAY + 1;
+        expect(lists.offers('Sol Ring', 'Sol Ring', expired)).toEqual([]);
+        expect(lists.due(expired)).toEqual([]);
+        expect(lists.refreshNow('all', expired)).toEqual([]);
+        expect(lists.dueList(id, expired)).toBeNull();
+
+        // signing in makes the user, and the list, theirs
+        const joined = users.login(
+            { telegramId: 500, username: 'poster', displayName: 'Poster' },
+            expired
+        );
+        expect(joined).toMatchObject({ id: user.id, joinedAt: expired });
+        expect(lists.offers('Sol Ring', 'Sol Ring', expired)[0]?.joined).toBe(
+            true
+        );
+        expect(lists.due(expired).map((l) => l.id)).toEqual([id]);
+        expect(lists.refreshNow([id], expired)).toEqual([id]);
+        expect(lists.dueList(id, expired)?.id).toBe(id);
     });
 });

@@ -124,6 +124,20 @@ export const MIGRATIONS = [
         UNIQUE (user_id, name_key)
     ) STRICT;
     CREATE INDEX watches_key ON watches (name_key);
+    `,
+    // Lists found in public Telegram trade chats (ADR 0015): a user row made from the poster's Telegram id, who owns
+    // the lists once they sign in, and where each list was posted. Opt-outs keep the next import from adding someone
+    // back.
+    `
+    ALTER TABLE users ADD COLUMN joined_at INTEGER; -- null: made from a chat post, never signed in
+    UPDATE users SET joined_at = created_at;
+    ALTER TABLE lists ADD COLUMN post_url TEXT;     -- the chat post that linked it: https://t.me/<chat>/<message>
+    ALTER TABLE lists ADD COLUMN chat_title TEXT;
+    ALTER TABLE lists ADD COLUMN posted_at INTEGER; -- the latest such post
+    CREATE TABLE import_optouts (
+        telegram_id INTEGER PRIMARY KEY,
+        created_at INTEGER NOT NULL
+    ) STRICT;
     `
 ];
 

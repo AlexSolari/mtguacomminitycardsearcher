@@ -45,7 +45,12 @@ export function traderOffer(o: ListOffer): CardResult {
             list: LIST_SOURCES[o.source].link(o.ref),
             listTitle: o.title,
             updatedAt: o.fetchedAt,
-            printing: printing || null
+            printing: printing || null,
+            // until its poster signs in, a list from a chat says where it was found (ADR 0015)
+            ...(!o.joined &&
+                o.postUrl !== null && {
+                    fromChat: { chat: o.chatTitle ?? '', post: o.postUrl }
+                })
         }
     };
 }

@@ -1,14 +1,14 @@
-import { Bell, List } from 'lucide-react';
+import { Bell, List, Trash2 } from 'lucide-react';
 import type { ModeratedSeller } from '@/shared/account';
 import { CARDS, plural } from '@/shared/i18n';
 import { formatDate } from '@/lib/format';
 import { BanButton, type Act } from '@/components/lists/moderated-list-item';
 import { Button } from '@/components/ui/button';
-import { setBanned } from '@/lib/account-api';
+import { removeChatUser, setBanned } from '@/lib/account-api';
 
 // A user on /admin's "Користувачі" tab: who they are, their lists' states, how many cards they watch (a badge, so
 // buyers who only watch stand out), exchange rate and dates. "Показати списки" opens their lists; a moderator
-// can't be banned.
+// can't be banned. Someone made from a chat post, who hasn't signed in, can be removed when they ask (ADR 0015).
 export function SellerItem({
     seller,
     busy,
@@ -39,6 +39,12 @@ export function SellerItem({
                             · модератор
                         </span>
                     )}
+                    {!seller.joined && (
+                        <span className='font-normal text-muted-foreground'>
+                            {' '}
+                            · з чату, без входу на сайт
+                        </span>
+                    )}
                     {seller.banned && (
                         <span className='font-normal text-destructive'>
                             {' '}
@@ -60,10 +66,19 @@ export function SellerItem({
                     {seller.usdRate === null
                         ? 'курс не вказано'
                         : `курс ${seller.usdRate.toLocaleString('uk-UA')} ₴ за $1`}
-                    {' · з нами з '}
-                    {formatDate(seller.createdAt)}
-                    {' · останній вхід '}
-                    {formatDate(seller.lastLoginAt)}
+                    {seller.joined ? (
+                        <>
+                            {' · з нами з '}
+                            {formatDate(seller.createdAt)}
+                            {' · останній вхід '}
+                            {formatDate(seller.lastLoginAt)}
+                        </>
+                    ) : (
+                        <>
+                            {' · додано з чату '}
+                            {formatDate(seller.createdAt)}
+                        </>
+                    )}
                 </p>
             </div>
             <div className='flex flex-wrap gap-2'>
@@ -80,6 +95,25 @@ export function SellerItem({
                             act(() => setBanned(seller.id, banned))
                         }
                     />
+                )}
+                {!seller.joined && (
+                    <Button
+                        size='sm'
+                        variant='ghost'
+                        disabled={busy}
+                        className='text-destructive hover:text-destructive'
+                        onClick={() => {
+                            if (
+                                confirm(
+                                    `Видалити @${seller.username} з усіма списками? Наступний імпорт з чатів цю людину пропустить.`
+                                )
+                            )
+                                act(() => removeChatUser(seller.id));
+                        }}
+                    >
+                        <Trash2 />
+                        Видалити
+                    </Button>
                 )}
             </div>
         </li>

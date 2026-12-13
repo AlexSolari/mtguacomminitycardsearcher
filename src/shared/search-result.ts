@@ -34,6 +34,8 @@ export type Seller = {
     listTitle: string | null;
     updatedAt: number; // when the list was last read, ms since the epoch
     printing: string | null; // what the list says of the printing: "RVR · retro", "C21 · #263"
+    // the public chat post the list was found in, while its poster hasn't signed in to confirm it (ADR 0015)
+    fromChat?: { chat: string; post: string };
 };
 
 export type AuctionInfo = {

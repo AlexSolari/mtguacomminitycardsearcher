@@ -139,6 +139,15 @@ export function TraderLists() {
                 </section>
             )}
 
+            {/* lists imported from the trader's chat posts became theirs at sign-in (ADR 0015) */}
+            {data?.lists.some((l) => l.post) && (
+                <Notice>
+                    Списки з позначкою «з допису в чаті» ми знайшли у ваших
+                    дописах у Telegram-чаті. Вони ваші: видаліть ті, що вже не
+                    актуальні, або задайте курс.
+                </Notice>
+            )}
+
             {data && data.lists.length >= SEARCH_FROM && (
                 <div className='relative'>
                     <Search className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground' />

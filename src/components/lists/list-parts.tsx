@@ -62,6 +62,24 @@ export function ListName({ list }: { list: MyList }) {
     );
 }
 
+// The chat post a list was imported from (ADR 0015): "з допису в чаті «Торговий майданчик MTG»".
+export function ListPost({ list }: { list: MyList }) {
+    if (!list.post) return null;
+    return (
+        <p className='text-sm text-muted-foreground'>
+            з{' '}
+            <a
+                href={list.post.url}
+                target='_blank'
+                rel='noopener noreferrer'
+                className='text-primary hover:underline'
+            >
+                допису в чаті «{list.post.chat}»
+            </a>
+        </p>
+    );
+}
+
 // Where the list stands: waiting for review, rejected, or approved and (once read) how many cards it has.
 export function ListStatusLine({ list }: { list: MyList }) {
     const parts: { text: string; className?: string }[] = [

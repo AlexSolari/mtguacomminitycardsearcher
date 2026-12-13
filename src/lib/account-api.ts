@@ -104,3 +104,6 @@ export const refreshLists = (ids: number[] | 'all') =>
     });
 export const setBanned = (userId: number, banned: boolean) =>
     api<void>(`/api/admin/users/${userId}`, { body: { banned } });
+// Only a user made from a chat post, who hasn't signed in (ADR 0015)
+export const removeChatUser = (userId: number) =>
+    api<void>(`/api/admin/users/${userId}`, { method: 'DELETE' });

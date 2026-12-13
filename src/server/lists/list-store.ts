@@ -1,5 +1,9 @@
 import type { Database } from 'bun:sqlite';
-import type { ListRefreshError, ListStatus } from '@/shared/account';
+import {
+    CHAT_LIST_DAYS,
+    type ListRefreshError,
+    type ListStatus
+} from '@/shared/account';
 import { normalize } from '@/shared/matching';
 import type { Finish, ListCard, ParsedList } from '@/server/lists/list-card';
 import type { ListLink, ListSource } from '@/server/lists/list-link';
@@ -22,12 +26,16 @@ export type TraderList = {
     failures: number;
     cardCount: number;
     usdRate: number | null; // UAH per USD for this list, over its owner's (UserStore.usdRate)
+    postUrl: string | null; // the chat post it was imported from (ADR 0015); null for a list its owner added
+    chatTitle: string | null;
+    postedAt: number | null; // that chat's latest post linking it
 };
 
 export type ReviewedList = TraderList & {
     username: string;
     displayName: string;
     banned: boolean;
+    joined: boolean; // false: the owner was made from a chat post and hasn't signed in
     ownerUsdRate: number | null; // the owner's default exchange rate (UserStore.usdRate)
 };
 
@@ -53,13 +61,45 @@ export type ListOffer = {
     usd: number | null;
     approxPrice: boolean;
     usdRate: number | null; // the list's rate, else its owner's
+    postUrl: string | null;
+    chatTitle: string | null;
+    joined: boolean; // the owner has signed in
 };
+
+// A list posted in a public Telegram chat, to import (ChatListLoader, ADR 0015).
+export type ChatListEntry = {
+    telegramId: number;
+    username: string;
+    displayName: string;
+    link: ListLink;
+    postUrl: string;
+    chatTitle: string;
+    postedAt: number;
+};
+
+// What became of each imported entry, in order: added for review, posted again (its post moved on), or skipped.
+export type ChatImportOutcome =
+    | 'added'
+    | 'reposted'
+    | 'opted-out' // the poster asked to be removed
+    | 'banned'
+    | 'joined' // the poster has signed in: they add their own lists
+    | 'taken' // another user has this list
+    | 'too-many'; // the poster has as many lists as a user may
+
+const DAY_MS = 24 * 60 * 60_000;
+
+// Whether a list is live: its owner has signed in, or it was posted in a chat in the last CHAT_LIST_DAYS (ADR 0015).
+// `?` is the cutoff (chatCutoff); the query must join users.
+const LIVE = '(users.joined_at IS NOT NULL OR lists.posted_at > ?)';
+const chatCutoff = (now: number) => now - CHAT_LIST_DAYS * DAY_MS;
 
 const LIST_COLUMNS = `
     lists.id, lists.user_id AS userId, lists.source, lists.ref, lists.title, lists.status,
     lists.created_at AS createdAt, lists.reviewed_at AS reviewedAt, lists.edited_at AS editedAt,
     lists.fetched_at AS fetchedAt, lists.next_fetch_at AS nextFetchAt, lists.last_error AS lastError,
-    lists.failures, lists.card_count AS cardCount, lists.usd_rate AS usdRate`;
+    lists.failures, lists.card_count AS cardCount, lists.usd_rate AS usdRate, lists.post_url AS postUrl,
+    lists.chat_title AS chatTitle, lists.posted_at AS postedAt`;
 
 // Traders' lists and the cards read from them. Only approved lists of users who aren't banned reach search or the
 // refresh job; pending and rejected ones are never fetched.
@@ -120,9 +160,15 @@ export class ListStore {
     // list, newest first (what a moderator's search looks through).
     withStatus(status?: ListStatus): ReviewedList[] {
         return this.db
-            .query<Omit<ReviewedList, 'banned'> & { banned: number }, string[]>(
+            .query<
+                Omit<ReviewedList, 'banned' | 'joined'> & {
+                    banned: number;
+                    joined: number;
+                },
+                string[]
+            >(
                 `SELECT ${LIST_COLUMNS}, users.username, users.display_name AS displayName, users.banned,
-                        users.usd_rate AS ownerUsdRate
+                        users.usd_rate AS ownerUsdRate, users.joined_at IS NOT NULL AS joined
                  FROM lists JOIN users ON users.id = lists.user_id
                  ${
                      status
@@ -131,7 +177,11 @@ export class ListStore {
                  }`
             )
             .all(...(status ? [status] : []))
-            .map((l) => ({ ...l, banned: l.banned === 1 }));
+            .map((l) => ({
+                ...l,
+                banned: l.banned === 1,
+                joined: l.joined === 1
+            }));
     }
 
     // Approving makes the list due at once, so it's read right away; later refreshes follow the daily schedule.
@@ -149,7 +199,8 @@ export class ListStore {
     // the refresher to read. That includes lists already due but not read: an approval's read lost to a restart, or
     // a list whose owner was unbanned in the day. A list already overdue keeps its time, so it stays first in line.
     // A second click doesn't read a list twice: the refresher checks each is still due just before reading it
-    // (dueList), and a read, or a failed one, moves it on. Banned users' lists wait until the ban is lifted.
+    // (dueList), and a read, or a failed one, moves it on. Banned users' lists wait until the ban is lifted, and lists
+    // from a chat that are no longer live (LIVE) aren't read.
     refreshNow(ids: number[] | 'all', now = Date.now()): number[] {
         if (ids !== 'all' && ids.length === 0) return [];
         const only =
@@ -159,34 +210,37 @@ export class ListStore {
                 `UPDATE lists SET next_fetch_at = MIN(COALESCE(next_fetch_at, ?), ?)
                  WHERE status = 'approved' ${only}
                    AND user_id NOT IN (SELECT id FROM users WHERE banned = 1)
+                   AND (posted_at > ? OR user_id IN (SELECT id FROM users WHERE joined_at IS NOT NULL))
                  RETURNING id`
             )
-            .all(now, now, ...(ids === 'all' ? [] : ids))
+            .all(now, now, ...(ids === 'all' ? [] : ids), chatCutoff(now))
             .map((r) => r.id)
             .sort((a, b) => a - b);
     }
 
-    // One list, if it's approved, due and its owner isn't banned: what an approval or a moderator's refresh reads.
+    // One list, if it's approved, due, live and its owner isn't banned: what an approval or a moderator's refresh
+    // reads.
     dueList(id: number, now = Date.now()): TraderList | null {
         return this.db
-            .query<TraderList, [number, number]>(
+            .query<TraderList, [number, number, number]>(
                 `SELECT ${LIST_COLUMNS} FROM lists JOIN users ON users.id = lists.user_id
-                 WHERE lists.id = ? AND lists.status = 'approved' AND lists.next_fetch_at <= ? AND users.banned = 0`
+                 WHERE lists.id = ? AND lists.status = 'approved' AND lists.next_fetch_at <= ? AND users.banned = 0
+                   AND ${LIVE}`
             )
-            .get(id, now);
+            .get(id, now, chatCutoff(now));
     }
 
     // Approved lists whose refresh is due, most overdue first, leaving out `except` (the ones a pass has read).
-    // Banned users' lists wait until the ban is lifted.
+    // Banned users' lists wait until the ban is lifted; lists from a chat that are no longer live aren't read.
     due(now = Date.now(), limit = 10, except: number[] = []): TraderList[] {
         return this.db
-            .query<TraderList, [number, string, number]>(
+            .query<TraderList, [number, number, string, number]>(
                 `SELECT ${LIST_COLUMNS} FROM lists JOIN users ON users.id = lists.user_id
-                 WHERE lists.status = 'approved' AND lists.next_fetch_at <= ? AND users.banned = 0
+                 WHERE lists.status = 'approved' AND lists.next_fetch_at <= ? AND users.banned = 0 AND ${LIVE}
                    AND lists.id NOT IN (SELECT value FROM json_each(?))
                  ORDER BY lists.next_fetch_at, lists.id LIMIT ?`
             )
-            .all(now, JSON.stringify(except), limit);
+            .all(now, chatCutoff(now), JSON.stringify(except), limit);
     }
 
     saveCards(
@@ -242,25 +296,122 @@ export class ListStore {
     }
 
     // What the traders' lists have of a card. `card` and `fullName` as the searchers get them (CardSearcher):
-    // a list may name a double-faced card by its front face or by both.
-    offers(card: string, fullName = card): ListOffer[] {
+    // a list may name a double-faced card by its front face or by both. Lists from a chat show only while live.
+    offers(card: string, fullName = card, now = Date.now()): ListOffer[] {
         const rows = this.db
             .query<
-                Omit<ListOffer, 'approxPrice'> & { approxPrice: number },
-                [string, string]
+                Omit<ListOffer, 'approxPrice' | 'joined'> & {
+                    approxPrice: number;
+                    joined: number;
+                },
+                [string, string, number]
             >(
                 `SELECT lists.id AS listId, lists.source, lists.ref, lists.title, lists.fetched_at AS fetchedAt,
                         users.username, users.display_name AS displayName,
                         c.name, c.quantity, c.finish, c.set_code AS "set", c.collector_number AS collectorNumber,
                         c.variant, c.image, c.usd, c.approx_price AS approxPrice,
-                        COALESCE(lists.usd_rate, users.usd_rate) AS usdRate
+                        COALESCE(lists.usd_rate, users.usd_rate) AS usdRate,
+                        lists.post_url AS postUrl, lists.chat_title AS chatTitle,
+                        users.joined_at IS NOT NULL AS joined
                  FROM list_cards c
                      JOIN lists ON lists.id = c.list_id
                      JOIN users ON users.id = lists.user_id
-                 WHERE c.name_key IN (?, ?) AND lists.status = 'approved' AND users.banned = 0
+                 WHERE c.name_key IN (?, ?) AND lists.status = 'approved' AND users.banned = 0 AND ${LIVE}
                  ORDER BY c.usd IS NULL, c.usd, lists.id`
             )
-            .all(normalize(card), normalize(fullName));
-        return rows.map((r) => ({ ...r, approxPrice: r.approxPrice === 1 }));
+            .all(normalize(card), normalize(fullName), chatCutoff(now));
+        return rows.map((r) => ({
+            ...r,
+            approxPrice: r.approxPrice === 1,
+            joined: r.joined === 1
+        }));
+    }
+
+    // Lists posted in public Telegram chats (ADR 0015), in one transaction. A poster we don't know becomes a user who
+    // hasn't signed in (joined_at null), so signing in later makes their lists theirs. A new list waits for review
+    // like any other; one this poster has already is posted again, and its latest post kept. Posters who opted out,
+    // are banned or have signed in (they add their own lists) are skipped, as are lists someone else has and lists
+    // past `maxLists`.
+    importFromChat(
+        entries: ChatListEntry[],
+        maxLists: number,
+        now = Date.now()
+    ): { outcomes: ChatImportOutcome[]; newUsers: number } {
+        const optedOut = this.db.query<unknown, [number]>(
+            'SELECT 1 FROM import_optouts WHERE telegram_id = ?'
+        );
+        const findUser = this.db.query<
+            { id: number; joined: number; banned: number },
+            [number]
+        >(
+            'SELECT id, joined_at IS NOT NULL AS joined, banned FROM users WHERE telegram_id = ?'
+        );
+        const addUser = this.db.query<
+            { id: number },
+            [number, string, string, number, number]
+        >(
+            `INSERT INTO users (telegram_id, username, display_name, created_at, last_login_at)
+             VALUES (?, ?, ?, ?, ?) RETURNING id`
+        );
+        const findList = this.db.query<
+            { id: number; userId: number },
+            [string, string]
+        >(
+            'SELECT id, user_id AS userId FROM lists WHERE source = ? AND ref = ?'
+        );
+        const countLists = this.db.query<{ n: number }, [number]>(
+            'SELECT COUNT(*) AS n FROM lists WHERE user_id = ?'
+        );
+        let newUsers = 0;
+        const importOne = (e: ChatListEntry): ChatImportOutcome => {
+            if (optedOut.get(e.telegramId)) return 'opted-out';
+            let user = findUser.get(e.telegramId);
+            if (user?.banned) return 'banned';
+            if (user?.joined) return 'joined';
+            if (user)
+                // the latest post's name: they may have changed it
+                this.db.run(
+                    'UPDATE users SET username = ?, display_name = ? WHERE id = ?',
+                    [e.username, e.displayName, user.id]
+                );
+            else {
+                const { id } = addUser.get(
+                    e.telegramId,
+                    e.username,
+                    e.displayName,
+                    now,
+                    now
+                )!;
+                user = { id, joined: 0, banned: 0 };
+                newUsers++;
+            }
+            const list = findList.get(e.link.source, e.link.ref);
+            if (list) {
+                if (list.userId !== user.id) return 'taken';
+                this.db.run(
+                    `UPDATE lists SET post_url = ?, chat_title = ?, posted_at = ?
+                     WHERE id = ? AND (posted_at IS NULL OR posted_at < ?)`,
+                    [e.postUrl, e.chatTitle, e.postedAt, list.id, e.postedAt]
+                );
+                return 'reposted';
+            }
+            if (countLists.get(user.id)!.n >= maxLists) return 'too-many';
+            this.db.run(
+                `INSERT INTO lists (user_id, source, ref, created_at, post_url, chat_title, posted_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?)`,
+                [
+                    user.id,
+                    e.link.source,
+                    e.link.ref,
+                    now,
+                    e.postUrl,
+                    e.chatTitle,
+                    e.postedAt
+                ]
+            );
+            return 'added';
+        };
+        const outcomes = this.db.transaction(() => entries.map(importOne))();
+        return { outcomes, newUsers };
     }
 }

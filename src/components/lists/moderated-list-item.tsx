@@ -1,7 +1,11 @@
 import { Ban, Check, Undo2, X } from 'lucide-react';
 import type { ModeratedList } from '@/shared/account';
 import { formatDate } from '@/lib/format';
-import { ListName, ListStatusLine } from '@/components/lists/list-parts';
+import {
+    ListName,
+    ListPost,
+    ListStatusLine
+} from '@/components/lists/list-parts';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { reviewList, setBanned } from '@/lib/account-api';
@@ -39,6 +43,7 @@ export function ModeratedListItem({
                 <div className='grid min-w-0 gap-0.5'>
                     <ListName list={list} />
                     <ListStatusLine list={list} />
+                    <ListPost list={list} />
                     <Owner list={list} />
                 </div>
             </div>
@@ -94,6 +99,7 @@ function Owner({ list }: { list: ModeratedList }) {
             >
                 @{owner.username}
             </a>
+            {!owner.joined && <> · без входу на сайт</>}
             {owner.banned && (
                 <span className='text-destructive'> · заблоковано</span>
             )}
