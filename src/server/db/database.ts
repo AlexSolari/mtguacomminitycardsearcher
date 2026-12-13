@@ -169,6 +169,11 @@ export const MIGRATIONS = [
     ) STRICT;
     CREATE INDEX clicks_at ON clicks (at);
     CREATE INDEX clicks_key ON clicks (name_key, at);
+    `,
+    // The profile photo's link from the last sign-in, for the user's own avatar (ADR 0017); null for none, and for
+    // users made from chat posts.
+    `
+    ALTER TABLE users ADD COLUMN photo_url TEXT;
     `
 ];
 

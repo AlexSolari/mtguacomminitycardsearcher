@@ -118,7 +118,8 @@ describe('TelegramLogin', () => {
         ).toEqual({
             telegramId: 987654321,
             username: 'johndoe',
-            displayName: 'John Doe'
+            displayName: 'John Doe',
+            photoUrl: 'https://cdn4.telesco.pe/file'
         });
         const token = requests[0]!;
         expect(token.url).toBe('https://oauth.telegram.org/token');
@@ -167,12 +168,14 @@ describe('TelegramLogin', () => {
                 name: undefined,
                 given_name: undefined,
                 family_name: undefined,
-                preferred_username: undefined
+                preferred_username: undefined,
+                picture: undefined
             })
         ).toEqual({
             telegramId: 987654321,
             username: null,
-            displayName: '987654321'
+            displayName: '987654321',
+            photoUrl: null
         });
     });
 
@@ -186,6 +189,23 @@ describe('TelegramLogin', () => {
         expect(
             (await identifyWith({ preferred_username: 42 })).username
         ).toBeNull();
+    });
+
+    test('the photo is an https link of reasonable length, else none', async () => {
+        const photo = async (picture: unknown) =>
+            (await identifyWith({ picture })).photoUrl;
+        expect(await photo(' https://cdn4.telesco.pe/file/a.jpg ')).toBe(
+            'https://cdn4.telesco.pe/file/a.jpg'
+        );
+        for (const bad of [
+            'http://cdn4.telesco.pe/file/a.jpg',
+            'javascript:alert(1)',
+            'not a link',
+            `https://cdn4.telesco.pe/${'a'.repeat(1000)}`,
+            42,
+            ''
+        ])
+            expect(await photo(bad)).toBeNull();
     });
 
     test('the user id may come as a string of digits', async () => {

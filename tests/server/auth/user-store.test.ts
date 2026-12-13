@@ -20,6 +20,7 @@ describe('UserStore', () => {
             telegramId: 1001,
             username: 'trader',
             displayName: 'Trader',
+            photoUrl: null,
             createdAt: 1000,
             lastLoginAt: 1000,
             joinedAt: 1000,
@@ -39,6 +40,16 @@ describe('UserStore', () => {
         expect(users.login({ ...profile, telegramId: 1002 }, 3000).id).not.toBe(
             first.id
         );
+    });
+
+    test("each sign-in takes the user's current photo, and none clears it", () => {
+        const photo = 'https://cdn4.telesco.pe/file/a.jpg';
+        const user = users.login({ ...profile, photoUrl: photo }, 1000);
+        expect(user.photoUrl).toBe(photo);
+        expect(
+            users.login({ ...profile, photoUrl: null }, 2000).photoUrl
+        ).toBeNull();
+        expect(users.get(user.id)?.photoUrl).toBeNull();
     });
 
     test('get: an unknown id is null', () => {

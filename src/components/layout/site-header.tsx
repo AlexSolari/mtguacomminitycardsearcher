@@ -10,14 +10,13 @@ import { SHOP_IDS, SHOP_INFO } from '@/shared/shops';
 const TITLE_CLASS =
     'cursor-pointer rounded-lg outline-none transition-opacity hover:opacity-80 focus-visible:ring-[3px] focus-visible:ring-ring/50';
 
-// On the search page `onTitleClick` reopens the card list, so the title doubles as a "back to the search" button;
-// on the other pages the title links to the search.
-export function SiteHeader({ onTitleClick }: { onTitleClick?: () => void }) {
-    const title = (
-        <>
-            MTG UA Community <span className='text-primary'>Card Searcher</span>
-        </>
-    );
+// One size on every page, 44px: as tall as the search's collapsed card list bar (its 32px button, 2×5px padding and
+// 2×1px border), the row `SiteLogo` shares there. Change both together.
+const LOGO_CLASS = 'size-11 rounded-[22%] shadow-[0_0_14px] shadow-primary/25';
+
+// The header in full: the logo, the site's name and the shops. Shown where there's room for it: the landing page,
+// and the account pages while signed out. Elsewhere the page puts `SiteLogo` beside its own first row.
+export function SiteHeader() {
     const easterEgg = useGreasefangEasterEgg();
     return (
         <header className='flex flex-col items-center gap-3 text-center'>
@@ -29,23 +28,16 @@ export function SiteHeader({ onTitleClick }: { onTitleClick?: () => void }) {
                     alt=''
                     onClick={easterEgg.play}
                     onPointerEnter={easterEgg.preload}
-                    className='relative -top-0.5 size-11 rounded-[22%] shadow-[0_0_14px] shadow-primary/25 motion-safe:hover:animate-shake'
+                    className={cn(
+                        LOGO_CLASS,
+                        'relative -top-0.5 motion-safe:hover:animate-shake'
+                    )}
                 />
                 <h1 className='font-display text-2xl font-semibold leading-tight tracking-wide sm:text-3xl lg:text-4xl'>
-                    {onTitleClick ? (
-                        <button
-                            type='button'
-                            onClick={onTitleClick}
-                            title='Змінити список карт'
-                            className={TITLE_CLASS}
-                        >
-                            {title}
-                        </button>
-                    ) : (
-                        <a href='/' className={TITLE_CLASS}>
-                            {title}
-                        </a>
-                    )}
+                    <a href='/' className={TITLE_CLASS}>
+                        MTG UA Community{' '}
+                        <span className='text-primary'>Card Searcher</span>
+                    </a>
                 </h1>
             </div>
             <ShopListCollapsible />
@@ -62,6 +54,26 @@ export function SiteHeader({ onTitleClick }: { onTitleClick?: () => void }) {
             </p>
             {easterEgg.show}
         </header>
+    );
+}
+
+// The header cut down to its logo, linking to a fresh search, for pages whose content needs the room: the search's
+// results and the signed-in account pages. The site's name is still the page's h1, for screen readers.
+export function SiteLogo({ className }: { className?: string }) {
+    return (
+        <h1 className={cn('shrink-0', className)}>
+            <a
+                href='/'
+                title='Новий пошук'
+                className='block rounded-[22%] outline-none transition-opacity hover:opacity-80 focus-visible:ring-[3px] focus-visible:ring-ring/50'
+            >
+                <img
+                    src={logo}
+                    alt='MTG UA Community Card Searcher'
+                    className={LOGO_CLASS}
+                />
+            </a>
+        </h1>
     );
 }
 

@@ -64,21 +64,22 @@ function Invite({
             <p className='text-sm leading-relaxed text-muted-foreground'>
                 {children}
             </p>
+            {/* leading-relaxed like the text above, so the lines keep one rhythm */}
             {footer && (
-                <p className='text-sm text-muted-foreground'>{footer}</p>
+                <p className='text-sm leading-relaxed text-muted-foreground'>
+                    {footer}
+                </p>
             )}
-            {/* the buttons line up at the bottom, whatever the text above them */}
-            <Button
-                asChild
-                variant='outline'
-                size='sm'
-                className='mt-auto self-start'
-            >
-                <a href={action.href}>
-                    {action.label}
-                    <ArrowRight />
-                </a>
-            </Button>
+            {/* the buttons line up at the bottom, whatever the text above them, and always sit 16px (the gap and
+                pt-2) below it: mt-auto alone left them 8px under the text in the taller card */}
+            <div className='mt-auto pt-2'>
+                <Button asChild variant='outline' size='sm'>
+                    <a href={action.href}>
+                        {action.label}
+                        <ArrowRight />
+                    </a>
+                </Button>
+            </div>
         </section>
     );
 }

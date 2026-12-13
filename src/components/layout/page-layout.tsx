@@ -2,10 +2,12 @@ import type { ReactNode } from 'react';
 import { AlertTriangle, CheckCircle2, Info, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { SiteFooter } from '@/components/layout/site-footer';
-import { SiteHeader } from '@/components/layout/site-header';
+import { SiteHeader, SiteLogo } from '@/components/layout/site-header';
 
 // The frame of the pages besides the search (traders' lists, moderation): the site's header and footer around a
-// narrower column, with the page's title, or `heading` in its place (AccountLayout's tabs).
+// narrower column, with the page's title. A `heading` (AccountLayout's tabs and account menu) takes the title's
+// place, and the full header gives way to a row like the search results': the logo, then `heading`, across the
+// page's full width, so the logo and the account sit where they do on the search.
 export function PageLayout({
     title,
     heading,
@@ -17,10 +19,17 @@ export function PageLayout({
 }) {
     return (
         <div className='mx-auto flex min-h-dvh max-w-7xl flex-col gap-6 px-4 pt-6 pb-10 sm:px-6 sm:pt-10 lg:py-8'>
-            <SiteHeader />
+            {heading ? (
+                <div className='flex items-center gap-3'>
+                    <SiteLogo />
+                    {heading}
+                </div>
+            ) : (
+                <SiteHeader />
+            )}
             {/* grid-cols-1: a long link must wrap, not widen the page */}
             <main className='mx-auto grid w-full max-w-3xl grid-cols-1 content-start gap-5'>
-                {heading ?? (
+                {!heading && (
                     <h2 className='font-display text-2xl font-semibold tracking-wide'>
                         {title}
                     </h2>

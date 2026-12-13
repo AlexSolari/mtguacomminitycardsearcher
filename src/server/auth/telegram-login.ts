@@ -19,7 +19,12 @@ export type TelegramIdentity = {
     telegramId: number;
     username: string | null;
     displayName: string;
+    photoUrl: string | null; // the profile photo, shown to the user only (ADR 0017)
 };
+
+// The `picture` claim's limits: an https link of reasonable length, else none. Telegram signs the token, so this
+// only guards the <img> it ends up in against a claim we don't expect.
+const MAX_PHOTO_URL = 1000;
 
 export function publicOrigin(
     env: Record<string, string | undefined> = process.env
@@ -125,6 +130,13 @@ function identity(claims: Record<string, unknown>): TelegramIdentity {
         telegramId,
         username,
         displayName:
-            text(claims.name) ?? (fullName || username || String(telegramId))
+            text(claims.name) ?? (fullName || username || String(telegramId)),
+        photoUrl: photoUrl(text(claims.picture))
     };
+}
+
+function photoUrl(value: string | null): string | null {
+    if (!value || value.length > MAX_PHOTO_URL || !URL.canParse(value))
+        return null;
+    return new URL(value).protocol === 'https:' ? value : null;
 }

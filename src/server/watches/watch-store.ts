@@ -74,6 +74,7 @@ export class WatchStore {
                     telegramId: number;
                     username: string;
                     displayName: string;
+                    photoUrl: string | null;
                     userCreatedAt: number;
                     lastLoginAt: number;
                     joinedAt: number | null;
@@ -82,7 +83,7 @@ export class WatchStore {
                 []
             >(
                 `SELECT ${WATCH_COLUMNS}, users.telegram_id AS telegramId, users.username,
-                        users.display_name AS displayName, users.created_at AS userCreatedAt,
+                        users.display_name AS displayName, users.photo_url AS photoUrl, users.created_at AS userCreatedAt,
                         users.last_login_at AS lastLoginAt, users.joined_at AS joinedAt, users.banned
                  FROM watches JOIN users ON users.id = watches.user_id
                  ORDER BY watches.created_at DESC, watches.id DESC`
@@ -95,6 +96,7 @@ export class WatchStore {
                     telegramId: row.telegramId,
                     username: row.username,
                     displayName: row.displayName,
+                    photoUrl: row.photoUrl,
                     createdAt: row.userCreatedAt,
                     lastLoginAt: row.lastLoginAt,
                     joinedAt: row.joinedAt,

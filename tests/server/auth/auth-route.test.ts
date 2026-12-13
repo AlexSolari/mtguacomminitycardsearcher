@@ -26,7 +26,8 @@ const BASE = 'https://cards.example';
 const john = {
     telegramId: 987654321,
     username: 'johndoe',
-    displayName: 'John Doe'
+    displayName: 'John Doe',
+    photoUrl: 'https://cdn4.telesco.pe/file/john.jpg'
 };
 
 // A stand-in for Telegram: hands out an authorize URL, and answers `identify` with `who` (or throws it).
@@ -179,6 +180,7 @@ describe('auth routes', () => {
             user: {
                 username: 'johndoe',
                 displayName: 'John Doe',
+                photoUrl: 'https://cdn4.telesco.pe/file/john.jpg',
                 admin: false
             },
             loginEnabled: true
@@ -266,6 +268,18 @@ describe('auth routes', () => {
                 })
             ).headers.get('Location')
         ).toBe('/watches?login=no-username');
+    });
+
+    test('a sign-in started on the search returns to it with its cards; a failed one too, saying why', async () => {
+        const next = '/?q=Sol+Ring&q=2+Opt';
+        expect(
+            (await signIn(handlers().auth, { next })).headers.get('Location')
+        ).toBe(next);
+        const turnedAway = handlers(() => ({ ...john, username: null }));
+        expect(
+            (await signIn(turnedAway.auth, { next })).headers.get('Location')
+        ).toBe('/?q=Sol+Ring&q=2+Opt&login=no-username');
+        expect(returnPage('/')).toBe('/');
     });
 
     test('a `next` that is not one of our sign-in pages is ignored', async () => {

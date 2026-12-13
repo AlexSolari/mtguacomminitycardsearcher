@@ -4,6 +4,7 @@
 export type CurrentUser = {
     username: string; // Telegram username, without the @
     displayName: string;
+    photoUrl: string | null; // Telegram's link to their profile photo, if any
     admin: boolean; // may moderate lists
 };
 

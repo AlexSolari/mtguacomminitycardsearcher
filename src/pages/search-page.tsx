@@ -6,10 +6,13 @@ import { useMutagenicGrowthEasterEgg } from '@/components/search/mutagenic-growt
 import { ResultsPanel } from '@/components/search/results-panel';
 import { LandingInvites } from '@/components/search/landing-invites';
 import { SiteFooter } from '@/components/layout/site-footer';
-import { SiteHeader } from '@/components/layout/site-header';
+import { SiteHeader, SiteLogo } from '@/components/layout/site-header';
+import { SignedInAccountButton } from '@/components/layout/account-button';
 import { useResultsView } from '@/components/search/view-toggle';
 import { useCardSearch } from '@/hooks/use-card-search';
 import { usePreventFileDropNavigation } from '@/hooks/use-file-drop';
+import { useLoginFailure } from '@/hooks/use-login-failure';
+import { LoginFailureNotice } from '@/components/account';
 import { cardListFromQuery, searchQuery } from '@/lib/search-url';
 import { parseCardList, type CardEntry } from '@/lib/decklist';
 
@@ -21,6 +24,8 @@ export function SearchPage() {
     const { entries, submitting, search } = useCardSearch();
     const [view, setView] = useResultsView();
     usePreventFileDropNavigation();
+    // a sign-in from the results that failed comes back here with its cards and `?login=<reason>`
+    const loginFailure = useLoginFailure();
     const easterEgg = useMutagenicGrowthEasterEgg(cardNames);
 
     // After a search the card list folds into a one-line bar, so results get the full width.
@@ -34,7 +39,7 @@ export function SearchPage() {
     // The landing page is just the card list, so it's ready for typing or pasting straight away.
     useEffect(() => textareaRef.current?.focus(), []);
 
-    // Starting a search scrolls the header out of view, so the results start at the top of the screen.
+    // Starting a search scrolls back to the top of the results (the full header gives way to the logo then).
     const mainRef = useRef<HTMLElement>(null);
     const startSearch = (toSearch: CardEntry[] = cards) => {
         if (!search(toSearch)) return;
@@ -72,16 +77,26 @@ export function SearchPage() {
 
     return (
         <div className='mx-auto flex min-h-dvh max-w-7xl flex-col gap-4 px-4 pt-6 pb-10 sm:gap-6 sm:px-6 sm:pt-10 lg:py-8'>
-            <SiteHeader onTitleClick={expandList} />
+            {/* with results on screen the full header gives way to the logo, beside the card list (below) */}
+            {layout === 'landing' && <SiteHeader />}
+            {loginFailure && (
+                <div
+                    className={cn(
+                        'w-full',
+                        layout === 'landing' && 'mx-auto max-w-2xl'
+                    )}
+                >
+                    <LoginFailureNotice reason={loginFailure} />
+                </div>
+            )}
 
             {/* grid-cols-1 = minmax(0, 1fr): without it the single column grows to fit its widest content
                 (e.g. the collapsed bar's long line of card names) and the whole page overflows */}
-            {/* min-h-dvh once there are results: a short page can't scroll the header away */}
             <main
                 ref={mainRef}
                 className={cn(
                     'grid scroll-mt-4 grid-cols-1 items-start gap-x-8 gap-y-4',
-                    entries && 'min-h-dvh content-start',
+                    entries && 'content-start',
                     layout === 'landing' && 'justify-items-center',
                     layout === 'sidebar' && 'lg:grid-cols-[340px_minmax(0,1fr)]'
                 )}
@@ -89,15 +104,29 @@ export function SearchPage() {
                 <aside
                     className={cn(
                         'min-w-0',
+                        // landing: a plain block, so the form takes the full max-w-2xl (a flex row shrank it)
                         layout === 'landing' && 'w-full max-w-2xl',
-                        layout === 'sidebar' && 'lg:sticky lg:top-8'
+                        layout === 'collapsed' && 'flex items-center gap-3',
+                        layout === 'sidebar' &&
+                            'flex flex-col gap-3 lg:sticky lg:top-8'
                     )}
                 >
+                    {/* sidebar: the logo and the account button in a row of their own, above the form */}
+                    {layout === 'sidebar' && (
+                        <div className='flex items-center justify-between gap-3'>
+                            <SiteLogo />
+                            <SignedInAccountButton />
+                        </div>
+                    )}
                     {listCollapsed ? (
-                        <CollapsedCardList
-                            cardNames={cardNames}
-                            onExpand={expandList}
-                        />
+                        <>
+                            <SiteLogo />
+                            <CollapsedCardList
+                                cardNames={cardNames}
+                                onExpand={expandList}
+                            />
+                            <SignedInAccountButton />
+                        </>
                     ) : (
                         <CardListForm
                             text={text}

@@ -29,9 +29,11 @@ const LOGIN_MS = 10 * 60_000;
 
 // Where the user lands after signing in (the "Мої списки" page), with `?login=<reason>` when it failed.
 export const LISTS_PAGE = '/lists';
-// The pages a sign-in may return to instead (`next`): buyers sign in on /watches. Only these, so a link to our
-// sign-in can't send anyone on to another site.
-const RETURN_PAGES = new Set([LISTS_PAGE, '/watches']);
+// The search page: signing in from its results returns to them, its query (the cards) and all.
+const SEARCH_PAGE = '/';
+// The pages a sign-in may return to instead (`next`): buyers sign in on /watches, anyone from the search's
+// results. Only these, so a link to our sign-in can't send anyone on to another site.
+const RETURN_PAGES = new Set([LISTS_PAGE, '/watches', SEARCH_PAGE]);
 const SITE = 'https://site.invalid'; // a base for parsing paths; never requested
 
 // `next` as one of RETURN_PAGES with its query, else null.
@@ -136,12 +138,14 @@ export function authHandlers(
                 returnPage(
                     next ? Buffer.from(next, 'base64url').toString() : null
                 ) ?? LISTS_PAGE;
-            // back to the page the sign-in started on, with `?login=<reason>` in place of its query
-            const fail = (reason: LoginFailure) =>
-                redirect(
-                    `${new URL(page, SITE).pathname}?login=${reason}`,
-                    clearLogin
-                );
+            // back to the page the sign-in started on, with `?login=<reason>` in place of its query; the search keeps
+            // its query, the cards searched, so the results come back too
+            const fail = (reason: LoginFailure) => {
+                const url = new URL(page, SITE);
+                if (url.pathname !== SEARCH_PAGE) url.search = '';
+                url.searchParams.set('login', reason);
+                return redirect(url.pathname + url.search, clearLogin);
+            };
             const code = params.get('code');
             if (!telegram || !code) return fail('cancelled');
             const returned = params.get('state');
@@ -195,6 +199,7 @@ export function authHandlers(
                 user: user && {
                     username: user.username,
                     displayName: user.displayName,
+                    photoUrl: user.photoUrl,
                     admin: isAdmin(user)
                 },
                 loginEnabled: telegram !== null

@@ -6,6 +6,7 @@ export type User = {
     telegramId: number;
     username: string; // without the @
     displayName: string;
+    photoUrl: string | null; // shown only to the user themself (ADR 0017)
     createdAt: number;
     lastLoginAt: number;
     joinedAt: number | null; // their first sign-in; null for a user made from a chat post (ADR 0015)
@@ -24,13 +25,14 @@ export type TelegramProfile = {
     telegramId: number;
     username: string;
     displayName: string;
+    photoUrl?: string | null; // none when left out
 };
 
 type UserRow = Omit<User, 'banned'> & { banned: number };
 
 const USER_COLUMNS = `
     users.id, users.telegram_id AS telegramId, users.username, users.display_name AS displayName,
-    users.created_at AS createdAt, users.last_login_at AS lastLoginAt, users.joined_at AS joinedAt, users.banned`;
+    users.photo_url AS photoUrl, users.created_at AS createdAt, users.last_login_at AS lastLoginAt, users.joined_at AS joinedAt, users.banned`;
 
 const toUser = (row: UserRow | null): User | null =>
     row && { ...row, banned: row.banned === 1 };
@@ -40,23 +42,24 @@ const toUser = (row: UserRow | null): User | null =>
 export class UserStore {
     constructor(private readonly db: Database) {}
 
-    // Records a sign-in: creates the user on their first one, otherwise takes Telegram's current username and
-    // name. A user made from a chat post joins now, and so owns the lists found in their posts (ADR 0015). A banned
+    // Records a sign-in: creates the user on their first one, otherwise takes Telegram's current username, name
+    // and photo (none clears it). A user made from a chat post joins now, and so owns the lists found in their posts (ADR 0015). A banned
     // user is still returned (with `banned`), for the caller to turn away.
     login(profile: TelegramProfile, now = Date.now()): User {
         return toUser(
             this.db
-                .query<UserRow, Record<string, string | number>>(
-                    `INSERT INTO users (telegram_id, username, display_name, created_at, last_login_at, joined_at)
-                     VALUES ($telegramId, $username, $displayName, $now, $now, $now)
+                .query<UserRow, Record<string, string | number | null>>(
+                    `INSERT INTO users (telegram_id, username, display_name, photo_url, created_at, last_login_at, joined_at)
+                     VALUES ($telegramId, $username, $displayName, $photoUrl, $now, $now, $now)
                      ON CONFLICT (telegram_id) DO UPDATE SET
                          username = excluded.username,
                          display_name = excluded.display_name,
+                         photo_url = excluded.photo_url,
                          last_login_at = excluded.last_login_at,
                          joined_at = COALESCE(users.joined_at, excluded.joined_at)
                      RETURNING ${USER_COLUMNS}`
                 )
-                .get({ ...profile, now })
+                .get({ ...profile, photoUrl: profile.photoUrl ?? null, now })
         )!;
     }
 

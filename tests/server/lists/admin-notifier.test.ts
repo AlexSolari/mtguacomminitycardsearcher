@@ -29,6 +29,7 @@ const user: User = {
     telegramId: 555,
     username: 'trader',
     displayName: 'Іван <Ваня>',
+    photoUrl: null,
     createdAt: 0,
     lastLoginAt: 0,
     joinedAt: 0,
