@@ -266,6 +266,53 @@ describe('StatsStore', () => {
         ]);
     });
 
+    test('daily counts searches of placed names and clicks on each Kyiv day of the period, zeros included', () => {
+        const search = (at: number, visitor: string, known = true) => {
+            now = at;
+            stats.recordSearch(visitor, found('Sol Ring'), known);
+        };
+        // 2026-12-13 22:30 UTC is already the 14th in Kyiv (UTC+2), today
+        search(Date.UTC(2026, 11, 13, 22, 30), 'a');
+        // 21:59 UTC is still the 13th
+        search(Date.UTC(2026, 11, 13, 21, 59), 'b');
+        search(Date.UTC(2026, 11, 13, 10), 'c');
+        search(Date.UTC(2026, 11, 13, 10), 'd', false);
+        now = Date.UTC(2026, 11, 13, 12);
+        stats.recordClick(CLICK);
+        // two days before the first day, outside the period
+        search(Date.UTC(2026, 11, 9, 12), 'e');
+
+        const today = Date.UTC(2026, 11, 14, 8);
+        expect(stats.daily(3, today)).toEqual([
+            { day: '2026-12-12', searches: 0, clicks: 0 },
+            { day: '2026-12-13', searches: 2, clicks: 1 },
+            { day: '2026-12-14', searches: 1, clicks: 0 }
+        ]);
+        expect(stats.daily(7, today)).toHaveLength(7);
+        expect(stats.daily(7, today)[2]).toEqual({
+            day: '2026-12-10',
+            searches: 0,
+            clicks: 0
+        });
+        // by default it ends at the store's clock
+        now = today;
+        expect(stats.daily(1)).toEqual([
+            { day: '2026-12-14', searches: 1, clicks: 0 }
+        ]);
+    });
+
+    test('daily follows Kyiv through daylight saving', () => {
+        // summer, UTC+3: 21:30 UTC on 1 July is 00:30 on the 2nd
+        now = Date.UTC(2026, 6, 1, 21, 30);
+        stats.recordSearch('a', found('Sol Ring'), true);
+        now = Date.UTC(2026, 6, 1, 20, 30);
+        stats.recordSearch('b', found('Sol Ring'), true);
+        expect(stats.daily(2, Date.UTC(2026, 6, 2, 12))).toEqual([
+            { day: '2026-07-01', searches: 1, clicks: 0 },
+            { day: '2026-07-02', searches: 1, clicks: 0 }
+        ]);
+    });
+
     test('by default, rows are timed by the clock', () => {
         const before = Date.now();
         new StatsStore(db).recordSearch('a', found('Sol Ring'), true);

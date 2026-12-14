@@ -30,7 +30,12 @@ const STATS: Stats = {
         stat('Sol Ring', { searches: 7, clicks: 5, shops: 4, minPrice: 95 }),
         stat('Daze', { searches: 3, traders: true, failed: true })
     ],
-    unstocked: [stat('Daze', { searches: 3, traders: true, failed: true })]
+    unstocked: [stat('Daze', { searches: 3, traders: true, failed: true })],
+    daily: [
+        { day: '2026-12-12', searches: 4, clicks: 1 },
+        { day: '2026-12-13', searches: 7, clicks: 2 },
+        { day: '2026-12-14', searches: 1, clicks: 0 }
+    ]
 };
 
 const table = (view: ReturnType<typeof render>, name: string) =>
@@ -70,6 +75,64 @@ describe('SearchStats', () => {
         expect(
             unstocked.getAllByRole('link').map((a) => a.textContent)
         ).toEqual(['Daze']);
+    });
+
+    test('charts the searches and clicks per day; the arrow keys read out a day, and a table lists them all', async () => {
+        fetches.respond(() => json(STATS));
+        const view = render(<SearchStats onError={() => false} />);
+        const searches = await view.findByRole('img', { name: /^Пошуки:/ });
+        expect(searches.getAttribute('aria-label')).toContain(
+            'найбільше 7 пошуків'
+        );
+        const clicks = view.getByRole('img', {
+            name: /^Переходи до магазинів:/
+        });
+        expect(view.queryByRole('status')).toBeNull();
+
+        // focus starts on today, the last day
+        fireEvent.focus(searches);
+        expect(view.getByRole('status').textContent).toBe('1 пошуксьогодні');
+        fireEvent.keyDown(searches, { key: 'ArrowLeft' });
+        expect(view.getByRole('status').textContent).toMatch(/^7 пошуків13/);
+        fireEvent.keyDown(searches, { key: 'Home' });
+        fireEvent.keyDown(searches, { key: 'ArrowLeft' });
+        expect(view.getByRole('status').textContent).toMatch(/^4 пошуки12/);
+        fireEvent.keyDown(searches, { key: 'End' });
+        fireEvent.keyDown(searches, { key: 'ArrowRight' });
+        fireEvent.keyDown(searches, { key: 'Tab' });
+        expect(view.getByRole('status').textContent).toBe('1 пошуксьогодні');
+        fireEvent.blur(searches);
+        expect(view.queryByRole('status')).toBeNull();
+
+        // the pointer snaps to the nearest day; happy-dom lays nothing out, so give the plot a width
+        clicks.getBoundingClientRect = () =>
+            ({ left: 0, width: 200 }) as DOMRect;
+        fireEvent.pointerMove(clicks, { clientX: 90 });
+        expect(view.getByRole('status').textContent).toMatch(/^2 переходи13/);
+        fireEvent.pointerLeave(clicks);
+        expect(view.queryByRole('status')).toBeNull();
+
+        const days = within(
+            view.getByText('Таблиця за днями').closest('details')!
+        );
+        expect(
+            days
+                .getAllByRole('row')
+                .slice(1)
+                .map((r) =>
+                    [...r.querySelectorAll('td')]
+                        .slice(1)
+                        .map((td) => td.textContent)
+                        .join('/')
+                )
+        ).toEqual(['1/0', '7/2', '4/1']);
+    });
+
+    test('no days, as from a server before the charts, is no chart', async () => {
+        fetches.respond(() => json({ ...STATS, daily: undefined }));
+        const view = render(<SearchStats onError={() => false} />);
+        await view.findByText(/12 пошуків/);
+        expect(view.queryByText('Активність за днями')).toBeNull();
     });
 
     test('a column header sorts the table, and pressing it again flips it', async () => {

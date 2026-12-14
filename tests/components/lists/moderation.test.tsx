@@ -210,7 +210,8 @@ describe('Moderation', () => {
                 cards: 0,
                 clicks: 0,
                 popular: [],
-                unstocked: []
+                unstocked: [],
+                daily: [{ day: '2026-12-14', searches: 0, clicks: 0 }]
             })
         );
         history.replaceState(null, '', '/admin?tab=stats');

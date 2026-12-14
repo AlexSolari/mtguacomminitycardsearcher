@@ -1,11 +1,13 @@
 import type { Database } from 'bun:sqlite';
-import type { CardStat } from '@/shared/stats';
+import type { CardStat, DayStat } from '@/shared/stats';
 import type { OfferClick, SearchResult } from '@/shared/search-result';
 import { isArtSeries, isExactMatch, normalize } from '@/shared/matching';
+import { daysEnding, kyivDay } from '@/server/time/kyiv-time';
 
 // Rows older than this are deleted (ADR 0016)
 export const KEEP_DAYS = 365;
-const DAY_MS = 24 * 60 * 60_000;
+const HOUR_MS = 60 * 60_000;
+const DAY_MS = 24 * HOUR_MS;
 // The day's (visitor, card) pairs already counted. A visitor id lasts a UTC day, so the set starts over with it; this
 // cap only bounds the memory a script could make it take.
 const MAX_SEEN = 200_000;
@@ -127,6 +129,33 @@ export class StatsStore {
             )
             .get(since)!;
         return { ...searches, clicks };
+    }
+
+    // Searches and clicks on each of the `days` Kyiv days ending today, oldest first, zeros included. SQLite has no
+    // time zones, so rows are counted per UTC hour and the hours put in Kyiv days here: Kyiv's offset is whole hours.
+    daily(days: number, at = this.now()): DayStat[] {
+        const today = kyivDay(at);
+        const list = daysEnding(today, days);
+        const byDay = new Map(
+            list.map((day) => [day, { day, searches: 0, clicks: 0 }])
+        );
+        // a day and a half early covers the first day's Kyiv midnight under any offset
+        const since = Date.parse(`${list[0]}T00:00:00Z`) - 36 * HOUR_MS;
+        const count = (table: 'searches' | 'clicks', where: string) => {
+            const rows = this.db
+                .query<{ hour: number; n: number }, [number]>(
+                    `SELECT at / ${HOUR_MS} AS hour, count(*) AS n FROM ${table}
+                     WHERE at >= ? ${where} GROUP BY hour`
+                )
+                .all(since);
+            for (const { hour, n } of rows) {
+                const day = byDay.get(kyivDay(hour * HOUR_MS));
+                if (day) day[table] += n;
+            }
+        };
+        count('searches', 'AND known = 1');
+        count('clicks', '');
+        return [...byDay.values()];
     }
 
     // The most searched cards since `since`, with their latest search's stock and the offers opened for them

@@ -35,6 +35,8 @@ A search counts as "searches" in the tab, but it really is "visitors searching i
 
 Rows older than `KEEP_DAYS` (365) are deleted, at most once a day, when the first row of the day is written. At about 100 searches a day that's a few MB. The tab offers 7, 30, 90 and 365 days, and shows each card's searches and the offers opened for it in the period.
 
+Its daily charts count searches and clicks per Kyiv calendar day (`StatsStore.daily`), for the period's days ending today. SQLite has no time zones, so the query counts rows per UTC hour and the server folds the hours into Kyiv days; Kyiv's offset is always whole hours, so no hour straddles two days. That's at most 8,760 rows a year, rather than reading every row. The period's days are calendar days, so the charts start at the first full day, a few hours after the totals' period does.
+
 ### 5. Saving never breaks a search
 
 A failed insert is a `logger.warn` (`search not recorded`, `click not recorded`); the search streams on and the click still answers 204.

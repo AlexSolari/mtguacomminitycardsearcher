@@ -4,6 +4,7 @@ import { STATS_PERIODS, type CardStat, type StatsPeriod } from '@/shared/stats';
 import { CARDS, CLICKS, SEARCHES, SHOPS_LOCATIVE, plural } from '@/shared/i18n';
 import { Button } from '@/components/ui/button';
 import { Loading, Notice } from '@/components/layout/page-layout';
+import { DailyCharts } from '@/components/stats/daily-chart';
 import { SERVER_ERROR } from '@/lib/api-error';
 import { useLoader } from '@/hooks/use-loader';
 import { fetchStats } from '@/lib/account-api';
@@ -69,6 +70,7 @@ export function SearchStats({
                         {plural(data.clicks, CLICKS)} до магазинів. Пошуки
                         одного відвідувача рахуються раз на день.
                     </p>
+                    <DailyCharts days={data.daily} />
                     <StatsTable
                         title='Найпопулярніші карти'
                         empty='Пошуків ще немає.'

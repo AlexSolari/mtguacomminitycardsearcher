@@ -20,6 +20,13 @@ export type CardStat = {
     minPrice: number | null; // UAH, the cheapest exact fixed price
 };
 
+// One Kyiv calendar day's activity
+export type DayStat = {
+    day: string; // YYYY-MM-DD
+    searches: number;
+    clicks: number;
+};
+
 export type SearchStats = {
     days: StatsPeriod;
     searches: number;
@@ -28,4 +35,6 @@ export type SearchStats = {
     popular: CardStat[];
     // cards no shop had in any search of the period, most searched first
     unstocked: CardStat[];
+    // every day of the period, oldest first, the last one today (so far)
+    daily: DayStat[];
 };

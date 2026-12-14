@@ -60,8 +60,22 @@ describe('statsHandlers', () => {
             unstocked: [{ card: 'Daze', searches: 2 }]
         });
 
+        // a day per Kyiv day of the period, ending today: NOW is 14:00 in Kyiv
+        expect(body.daily).toHaveLength(30);
+        expect(body.daily.at(-1)).toEqual({
+            day: '2026-12-13',
+            searches: 0,
+            clicks: 0
+        });
+        expect(body.daily.at(-2)).toEqual({
+            day: '2026-12-12',
+            searches: 2,
+            clicks: 1
+        });
+
         const year = (await (await get('?days=365')).json()) as SearchStats;
         expect(year.popular.map((c) => c.card)).toEqual(['Daze', 'Opt']);
+        expect(year.daily).toHaveLength(365);
     });
 
     test('a period it does not offer is a 400', async () => {

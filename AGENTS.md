@@ -74,7 +74,7 @@ TypeScript isn't a dependency: don't use `bunx tsc`, which fetches an unrelated 
     - `account.ts`: the account and lists API types (`AuthState`, `MyList`, `ModeratedList`, error codes) and the limits both sides check (`MIN_USD_RATE`, `MAX_USD_RATE`, `MAX_SEARCH_RESULTS`)
     - `matching.ts`: name matching (`normalize`, `isExactMatch`, `isArtSeries`)
     - `watches.ts`: the card watches API types (`Watch`, `MyWatches`, error codes) and their limits (`MAX_WATCHES_PER_USER`, `WATCH_DAYS`, `CHECK_EVERY_HOURS`, `MAX_WATCH_PRICE`)
-    - `stats.ts`: the search statistics API types (`SearchStats`, `CardStat`) and their periods (`STATS_PERIODS`)
+    - `stats.ts`: the search statistics API types (`SearchStats`, `CardStat`, `DayStat`) and their periods (`STATS_PERIODS`)
     - `i18n.ts`: Ukrainian plural forms (the browser's counts, and the moderators' Telegram notifications)
 - **Parsers** are pure: string/JSON in, `CardResult[]` out, no fetching.
   A shop's parser is `src/server/shops/<shop>/<shop>-parser.ts`, whether it reads a JSON API or scrapes HTML.

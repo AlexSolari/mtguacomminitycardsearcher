@@ -31,7 +31,8 @@ export function statsHandlers(
                 days,
                 ...stats.totals(since),
                 popular: stats.popular(since, STATS_ROWS),
-                unstocked: stats.unstocked(since, STATS_ROWS)
+                unstocked: stats.unstocked(since, STATS_ROWS),
+                daily: stats.daily(days, now())
             };
             return Response.json(body, { headers: noStore });
         }, true)
