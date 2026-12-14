@@ -1,8 +1,8 @@
-import { useRef, type KeyboardEvent, type Ref } from 'react';
+import { Fragment, useRef, type KeyboardEvent, type Ref } from 'react';
 import {
     AlertTriangle,
     FileCheck,
-    Link2Off,
+    Link2,
     Loader2,
     PanelLeftClose,
     Search,
@@ -11,8 +11,10 @@ import {
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { formatCardList } from '@/lib/decklist';
+import { formatCardList, parseCardList } from '@/lib/decklist';
 import { useDeckImport, type ImportNote } from '@/hooks/use-deck-import';
+import { useListImport } from '@/hooks/use-list-import';
+import { LIST_SOURCES, SourceName } from '@/components/list-source';
 import { useFileDrop } from '@/hooks/use-file-drop';
 import { MAX_CARDS_PER_REQUEST } from '@/shared/search-request';
 import { CARDS, plural } from '@/shared/i18n';
@@ -20,9 +22,10 @@ import { CARDS, plural } from '@/shared/i18n';
 const DECK_FILE_ACCEPT = '.txt,.dec,.dek,.csv,.mwDeck,text/plain,text/csv';
 
 const PLACEHOLDER =
-    'Lightning Bolt\nCounterspell\n\n…або вставте експорт колоди:\n4 Demonic Tutor\n1 Sol Ring (C21) 263\n\n…або перетягніть сюди файл колоди';
+    'Lightning Bolt\nCounterspell\n\n…або вставте експорт колоди чи посилання на неї:\n4 Demonic Tutor\n1 Sol Ring (C21) 263\nhttps://moxfield.com/decks/…\n\n…або перетягніть сюди файл колоди';
 
-// The card list: typed/pasted names, or deck files picked with the "Файл" button or dropped onto the textarea.
+// The card list: typed/pasted names, deck files picked with the "Файл" button or dropped onto the textarea, or links
+// to lists on MTGGoldfish, Moxfield or ManaBox, which the server reads and their cards replace.
 export function CardListForm({
     text,
     onTextChange,
@@ -36,7 +39,7 @@ export function CardListForm({
     text: string;
     onTextChange: (text: string) => void;
     cardNames: string[];
-    links: string[]; // deck URLs found in the text — they can't be fetched, so we explain what to do instead
+    links: string[]; // URLs found in the text: lists to import; the search leaves them out
     submitting: boolean;
     onSearch: () => void;
     onCollapse?: () => void; // shows the "fold" button (once there are results to make room for)
@@ -46,7 +49,9 @@ export function CardListForm({
     const deckImport = useDeckImport((cards) =>
         onTextChange(formatCardList(cards))
     );
+    const listImport = useListImport(text, onTextChange);
     const drop = useFileDrop(deckImport.importFiles);
+    const note = listImport.note ?? deckImport.note;
     const tooMany = cardNames.length > MAX_CARDS_PER_REQUEST;
 
     function handleKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
@@ -121,18 +126,32 @@ export function CardListForm({
                     onChange={(e) => {
                         onTextChange(e.target.value);
                         deckImport.clearNote();
+                        listImport.clearNote();
+                    }}
+                    // a pasted list link is read at once; its cards replace it once the paste is in the text
+                    onPaste={(e) => {
+                        const pasted = parseCardList(
+                            e.clipboardData.getData('text')
+                        ).links;
+                        if (pasted.length > 0) listImport.importLinks(pasted);
                     }}
                     onKeyDown={handleKeyDown}
                     placeholder={PLACEHOLDER}
                     spellCheck={false}
                     // a paler example (see --placeholder in index.css), so it doesn't read as a list already typed in
-                    className='min-h-[14em] max-h-[55vh] resize-none bg-background/50 font-mono text-sm leading-relaxed placeholder:text-placeholder'
+                    className='min-h-[15.5em] max-h-[55vh] resize-none bg-background/50 font-mono text-sm leading-relaxed placeholder:text-placeholder'
                 />
                 {drop.dragging && <DropOverlay />}
             </div>
 
-            {deckImport.note && <ImportNoteMessage note={deckImport.note} />}
-            {links.length > 0 && <DeckLinksNotice count={links.length} />}
+            {note && <ImportNoteMessage note={note} />}
+            {(links.length > 0 || listImport.importing) && (
+                <ListLinksNotice
+                    count={links.length}
+                    importing={listImport.importing}
+                    onImport={() => listImport.importLinks(links)}
+                />
+            )}
             {tooMany && <TooManyCardsNotice count={cardNames.length} />}
 
             <Button
@@ -183,17 +202,47 @@ function ImportNoteMessage({ note }: { note: ImportNote }) {
     );
 }
 
-function DeckLinksNotice({ count }: { count: number }) {
+function ListLinksNotice({
+    count,
+    importing,
+    onImport
+}: {
+    count: number;
+    importing: boolean;
+    onImport: () => void;
+}) {
     return (
-        <div className='flex gap-2 rounded-lg border border-primary/30 bg-primary/10 px-3 py-2.5 text-xs leading-relaxed text-foreground'>
-            <Link2Off className='mt-0.5 size-4 shrink-0 text-primary' />
-            <p>
-                Посилання на колоди не імпортуються напряму — MTGGoldfish блокує
-                автоматичний доступ. На сторінці колоди скористайтеся кнопкою{' '}
-                <b>Copy</b> / <b>Download</b> (текст, Arena або MTGO) і вставте
-                список сюди.{' '}
-                {count === 1 ? 'Посилання пропущено.' : 'Посилання пропущені.'}
+        <div className='flex items-center gap-2 rounded-lg border border-primary/30 bg-primary/10 px-3 py-2.5 text-xs leading-relaxed text-foreground'>
+            {importing ? (
+                <Loader2 className='size-4 shrink-0 animate-spin text-primary' />
+            ) : (
+                <Link2 className='size-4 shrink-0 text-primary' />
+            )}
+            <p className='flex-1'>
+                {importing ? (
+                    'Читаємо список…'
+                ) : (
+                    <>
+                        {count === 1
+                            ? 'Посилання на список'
+                            : 'Посилання на списки'}{' '}
+                        <SourceList /> можна імпортувати: карти стануть на{' '}
+                        {count === 1 ? 'його' : 'їхнє'} місце. Інші посилання
+                        пошук пропускає.
+                    </>
+                )}
             </p>
+            {!importing && (
+                <Button
+                    type='button'
+                    variant='outline'
+                    size='sm'
+                    className='h-7 px-2 text-xs'
+                    onClick={onImport}
+                >
+                    Імпортувати
+                </Button>
+            )}
         </div>
     );
 }
@@ -216,15 +265,32 @@ function Kbd({ children }: { children: string }) {
     );
 }
 
+// The sources, each with its icon: "MTGGoldfish, Moxfield чи ManaBox".
+function SourceList() {
+    return LIST_SOURCES.map((source, i) => (
+        <Fragment key={source}>
+            {i > 0 && (i === LIST_SOURCES.length - 1 ? ' чи ' : ', ')}
+            <SourceName source={source} />
+        </Fragment>
+    ));
+}
+
+// What the list takes, under the search button: names and exports, files, and list links with their sites' icons.
 function SearchHint() {
     return (
-        <p className='text-center text-xs text-muted-foreground'>
-            Назви або список колоди (MTGGoldfish, Arena, MTGO)
+        <div className='grid gap-1 text-center text-xs text-muted-foreground'>
+            <p>
+                Назви карт по одній у рядку, або файл колоди (.txt, .dec, .dek,
+                .csv).
+            </p>
+            <p>
+                Посилання на список <SourceList /> — карти з нього завантажаться
+                самі.
+            </p>
             {/* no keyboard shortcut on a touch screen */}
-            <span className='pointer-coarse:hidden'>
-                {' '}
-                · <Kbd>Ctrl</Kbd> + <Kbd>Enter</Kbd> — пошук
-            </span>
-        </p>
+            <p className='pointer-coarse:hidden'>
+                <Kbd>Ctrl</Kbd> + <Kbd>Enter</Kbd> — пошук
+            </p>
+        </div>
     );
 }

@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'bun:test';
-import { formatCardList, MAX_COUNT, parseCardList } from '@/lib/decklist';
+import {
+    formatCardList,
+    MAX_COUNT,
+    parseCardList,
+    replaceLink
+} from '@/lib/decklist';
 
 describe('parseCardList', () => {
     test('plain names count once each', () => {
@@ -99,4 +104,15 @@ test('formatCardList round-trips through parseCardList', () => {
     ];
     expect(formatCardList(cards)).toBe('4 Lightning Bolt\n1 Fire // Ice');
     expect(parseCardList(formatCardList(cards)).cards).toEqual(cards);
+});
+
+test('replaceLink puts the cards on the link’s line, leaving the rest', () => {
+    const link = 'https://moxfield.com/decks/abc';
+    expect(
+        replaceLink(`Opt\r\n  ${link}  \nShock`, link, [
+            { name: 'Lightning Bolt', count: 4 },
+            { name: 'Sol Ring', count: 1 }
+        ])
+    ).toBe('Opt\n4 Lightning Bolt\n1 Sol Ring\nShock');
+    expect(replaceLink('Opt', link, [{ name: 'Shock', count: 1 }])).toBe('Opt');
 });

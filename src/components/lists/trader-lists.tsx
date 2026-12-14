@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Loader2, Plus, Search } from 'lucide-react';
 import type { MyList, SkipReason, SubmittedLists } from '@/shared/account';
-import { SOURCE_LABELS, SourceName } from '@/components/lists/list-parts';
+import { SOURCE_LABELS, SourceName } from '@/components/list-source';
 import { MyListItem } from '@/components/lists/my-list-item';
 import { RateField } from '@/components/lists/rate-field';
 import { DeleteAccount } from '@/components/account';

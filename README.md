@@ -26,6 +26,7 @@ A shop redesign can break its parser. If one shop stops returning results, that'
 ## Features
 
 - **Card list input**: plain names (one per line), MTGGoldfish/MTGO text exports, or MTG Arena exports.
+  A pasted link to a list on MTGGoldfish, Moxfield or ManaBox is read by the server and replaced by the list's cards (links to other sites are skipped).
   Quantities are kept for the total; set codes, collector numbers, foil markers and section headers are stripped automatically.
 - **Deck files**: drop or upload `.txt`, `.dec`, `.dek` (MTGO XML) or `.csv` (Moxfield, Deckbox, spreadsheets).
   Files are read in the browser and are never uploaded.
@@ -191,7 +192,8 @@ src/
     lists/                  traders' lists: /api/lists (lists-route.ts) and /api/admin (admin-route.ts), links,
                             parsers (MTGGoldfish, ManaBox, Moxfield), storage (list-store.ts), nightly refresh,
                             Scryfall prices, search (trader-list-searcher.ts), moderators' notifications,
-                            lists from trade chats (chat-list-loader.ts)
+                            lists from trade chats (chat-list-loader.ts), the search's list import
+                            (list-import-route.ts: POST /api/import-list)
     watches/                card watches: /api/watches (watches-route.ts), storage (watch-store.ts), the checker
                             (watch-checker.ts) and the bot's messages (watch-notifier.ts)
     telegram/               the bot both write through (telegram-bot.ts): sending, quiet hours, HTML escaping

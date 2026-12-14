@@ -45,6 +45,7 @@ import { adminHandlers } from '@/server/lists/admin-route';
 import { PriceCache } from '@/server/lists/price-cache';
 import { ListPrices } from '@/server/lists/list-prices';
 import { ListReader } from '@/server/lists/list-reader';
+import { listImportHandler } from '@/server/lists/list-import-route';
 import { ListRefresher } from '@/server/lists/list-refresher';
 import { ChatListLoader } from '@/server/lists/chat-list-loader';
 import { WatchStore } from '@/server/watches/watch-store';
@@ -147,8 +148,10 @@ if (!notifier)
     logger.info('admin notifications are off', {
         reason: 'TELEGRAM_BOT_TOKEN or ADMIN_TELEGRAM_IDS is not set'
     });
-// one reader for the nightly refresh and the watches' imports, so each source has one client and one rate limit
+// one reader for the nightly refresh and the watches' and search's imports, so each source has one client and one
+// rate limit
 const listReader = new ListReader();
+const importList = listImportHandler(listReader);
 // Reads approved lists at night (each at its slot), and at once when a moderator approves or refreshes one.
 const refresher = new ListRefresher(
     listStore,
@@ -252,6 +255,11 @@ const server = serve({
         '/api/click': {
             POST: (req, server) =>
                 click(req, clientId(req, server.requestIP(req)?.address))
+        },
+
+        '/api/import-list': {
+            POST: (req, server) =>
+                importList(req, clientId(req, server.requestIP(req)?.address))
         },
 
         '/api/auth/login': { GET: (req) => auth.login(req) },

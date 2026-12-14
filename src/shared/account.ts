@@ -53,6 +53,17 @@ export type ListRefreshError =
     | 'too-large' // more rows than a list may have (MAX_LIST_ROWS)
     | 'unavailable'; // the source or Scryfall didn't answer; tried again later
 
+// POST /api/import-list {link}: the cards of a list on MTGGoldfish, ManaBox or Moxfield (the sources /lists takes),
+// each once with its copies added up, for the search's card list. Anyone may ask; nothing is stored.
+export type ImportedList = {
+    title: string | null;
+    cards: { name: string; count: number }[];
+};
+
+// Why POST /api/import-list failed: not a list link, too many imports from this client lately
+// (LIST_IMPORT_BUCKETS), or the list couldn't be read.
+export type ListImportError = 'invalid-link' | 'too-many' | ListRefreshError;
+
 // GET /api/lists: the user's lists, newest first, and how many they may have.
 // `usdRate`: the owner's default exchange rate, UAH per USD; null shows their prices in USD.
 export type MyLists = { lists: MyList[]; max: number; usdRate: number | null };

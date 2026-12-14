@@ -2,7 +2,7 @@ import { useDom } from '../dom';
 import { describe, expect, test } from 'bun:test';
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { SearchPage } from '@/pages/search-page';
-import { fakeFetch, streamed } from '../fake-fetch';
+import { fakeFetch, json, streamed } from '../fake-fetch';
 
 useDom();
 const fetches = fakeFetch();
@@ -83,18 +83,62 @@ describe('SearchPage', () => {
         expect(searchBodies()).toEqual([{ cards: ['Opt'] }]);
     });
 
-    test('a pasted deck link is skipped, with how to import the deck instead', () => {
-        searching();
+    test('a pasted list link is read, and its cards take its place', async () => {
+        const link = 'https://moxfield.com/decks/oEWXWHM5eEGMmopExLWRCA';
+        fetches.respond(({ url }) =>
+            url === '/api/import-list'
+                ? json({
+                      title: 'Mono Red',
+                      cards: [
+                          { name: 'Lightning Bolt', count: 4 },
+                          { name: 'Shock', count: 2 }
+                      ]
+                  })
+                : new Response(null, { status: 404 })
+        );
+        const view = render(<SearchPage />);
+        fireEvent.paste(cardList(view), {
+            clipboardData: { getData: () => link }
+        });
+        fireEvent.change(cardList(view), {
+            target: { value: `Opt\n${link}` }
+        });
+
+        await waitFor(() =>
+            expect(cardList(view).value).toBe('Opt\n4 Lightning Bolt\n2 Shock')
+        );
+        expect(fetches.calls.map((c) => [c.url, c.body])).toEqual([
+            ['/api/import-list', { link }]
+        ]);
+        expect(
+            view.getByText('Імпортовано 2 карти зі списку «Mono Red»')
+        ).toBeTruthy();
+        expect(view.queryByRole('button', { name: 'Імпортувати' })).toBeNull();
+    });
+
+    test('a link typed in offers to import it; one that isn’t a list is skipped by the search', async () => {
+        const link = 'https://www.mtggoldfish.com/deck/123';
+        fetches.respond(({ url }) =>
+            url === '/api/import-list'
+                ? json({ error: 'invalid-link' }, 400)
+                : url === '/api/search'
+                  ? streamed().response
+                  : new Response(null, { status: 404 })
+        );
         const view = render(<SearchPage />);
         fireEvent.change(cardList(view), {
-            target: {
-                value: 'https://www.mtggoldfish.com/deck/123\nSol Ring'
-            }
+            target: { value: `${link}\nSol Ring` }
         });
-        expect(
-            view.getByText(/Посилання на колоди не імпортуються напряму/)
-        ).toBeTruthy();
-        expect(view.getByText(/Посилання пропущено\./)).toBeTruthy();
+        // typing it in reads nothing yet
+        expect(fetches.calls).toHaveLength(0);
+        fireEvent.click(view.getByRole('button', { name: 'Імпортувати' }));
+
+        await waitFor(() =>
+            expect(
+                view.getByText(/Посилання не на список MTGGoldfish/)
+            ).toBeTruthy()
+        );
+        expect(cardList(view).value).toBe(`${link}\nSol Ring`);
         fireEvent.click(searchButton(view));
         expect(searchBodies()).toEqual([{ cards: ['Sol Ring'] }]);
     });

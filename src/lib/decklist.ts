@@ -10,8 +10,8 @@ import { normalize } from '@/shared/matching';
 //   1 Fire // Ice (MH3) 290 *F*   ← foil marker stripped, split names kept
 //   SB: 2 Pyroblast               ← MTGO sideboard prefix stripped
 //
-// Links (e.g. an MTGGoldfish deck URL) can't be resolved here — they're returned separately so the UI can
-// explain that the deck text needs to be pasted instead.
+// Links (e.g. an MTGGoldfish deck URL) aren't cards — they're returned separately, for the UI to import
+// (replaceLink) or leave out.
 
 const SECTION_HEADER =
     /^(deck|main ?deck|sideboard|side ?board|commander|companion|maybeboard|considering|about|name\b.*)$/i;
@@ -65,3 +65,12 @@ export function parseCardList(text: string): ParsedList {
 // The reverse, for filling the textarea from imported files: "4 Lightning Bolt", one per line.
 export const formatCardList = (cards: CardEntry[]) =>
     cards.map((c) => `${c.count} ${c.name}`).join('\n');
+
+// The text with `link`'s line replaced by `cards`, one per line: an imported list fills in where its link was.
+export function replaceLink(text: string, link: string, cards: CardEntry[]) {
+    const formatted = formatCardList(cards);
+    return text
+        .split(/\r?\n/)
+        .map((line) => (line.trim() === link ? formatted : line))
+        .join('\n');
+}

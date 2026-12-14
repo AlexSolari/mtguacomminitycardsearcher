@@ -1,6 +1,7 @@
 import { ApiError } from '@/lib/api-error';
 import type {
     AuthState,
+    ImportedList,
     ListStatus,
     ListsRefreshed,
     ModeratedList,
@@ -72,6 +73,10 @@ export const deleteWatch = (id: number) =>
 // A list's cards, read by the server from its link, to pick which to watch. Throws ApiError with a WatchImportError.
 export const importWatchList = (link: string) =>
     api<ImportedCards>('/api/watches/import', { body: { link } });
+// A list's cards with their counts, read by the server from its link, for the search's card list; no session needed.
+// Throws ApiError with a ListImportError `code`.
+export const importList = (link: string) =>
+    api<ImportedList>('/api/import-list', { body: { link } });
 // A message from the bot, to check it can reach the user. Throws ApiError with a TestMessageError `code`.
 export const sendTestMessage = () =>
     api<void>('/api/watches/test', { body: {} });
