@@ -4,6 +4,7 @@ import { fireEvent, render, within } from '@testing-library/react';
 import { SearchStats } from '@/components/stats/search-stats';
 import type { CardStat, SearchStats as Stats } from '@/shared/stats';
 import { fakeFetch, json } from '../../fake-fetch';
+import { unzip } from '../../lib/unzip';
 
 useDom();
 const fetches = fakeFetch();
@@ -69,6 +70,77 @@ describe('SearchStats', () => {
         expect(
             unstocked.getAllByRole('link').map((a) => a.textContent)
         ).toEqual(['Daze']);
+    });
+
+    test('a column header sorts the table, and pressing it again flips it', async () => {
+        fetches.respond(() => json(STATS));
+        const view = render(<SearchStats onError={() => false} />);
+        const popular = within(
+            await view
+                .findByRole('heading', { name: 'Найпопулярніші карти' })
+                .then((h) => h.closest('section')!)
+        );
+        const cards = () =>
+            popular.getAllByRole('link').map((a) => a.textContent);
+        expect(cards()).toEqual(['Sol Ring', 'Daze']);
+
+        fireEvent.click(popular.getByRole('button', { name: 'Карта' }));
+        expect(cards()).toEqual(['Daze', 'Sol Ring']);
+        expect(
+            popular
+                .getByRole('columnheader', { name: 'Карта' })
+                .getAttribute('aria-sort')
+        ).toBe('ascending');
+
+        fireEvent.click(popular.getByRole('button', { name: 'Карта' }));
+        expect(cards()).toEqual(['Sol Ring', 'Daze']);
+        expect(
+            popular
+                .getByRole('columnheader', { name: 'Карта' })
+                .getAttribute('aria-sort')
+        ).toBe('descending');
+    });
+
+    test('Excel downloads the table as sorted', async () => {
+        const blobs: Blob[] = [];
+        const names: string[] = [];
+        const { createObjectURL, revokeObjectURL } = URL;
+        const click = HTMLAnchorElement.prototype.click;
+        URL.createObjectURL = (b: Blob) => (blobs.push(b), 'blob:stats');
+        URL.revokeObjectURL = () => {};
+        HTMLAnchorElement.prototype.click = function () {
+            names.push(this.download);
+        };
+        try {
+            fetches.respond(() => json(STATS));
+            const view = render(<SearchStats onError={() => false} />);
+            const popular = within(
+                await view
+                    .findByRole('heading', { name: 'Найпопулярніші карти' })
+                    .then((h) => h.closest('section')!)
+            );
+            fireEvent.click(popular.getByRole('button', { name: 'Карта' }));
+            fireEvent.click(popular.getByRole('button', { name: 'Excel' }));
+
+            expect(names).toHaveLength(1);
+            expect(names[0]).toMatch(
+                /^stats-popular-30d-\d{4}-\d{2}-\d{2}\.xlsx$/
+            );
+            expect(blobs[0]!.type).toBe(
+                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+            );
+            const sheet = unzip(
+                new Uint8Array(await blobs[0]!.arrayBuffer())
+            ).get('xl/worksheets/sheet1.xml')!;
+            expect(
+                [
+                    ...sheet.matchAll(/<c r="A\d+"[^>]*><is><t[^>]*>([^<]*)/g)
+                ].map((m) => m[1])
+            ).toEqual(['Карта', 'Daze', 'Sol Ring']);
+        } finally {
+            Object.assign(URL, { createObjectURL, revokeObjectURL });
+            HTMLAnchorElement.prototype.click = click;
+        }
     });
 
     test('picking a period loads it', async () => {
