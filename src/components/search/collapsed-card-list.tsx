@@ -3,6 +3,8 @@ import { CARDS, plural } from '@/shared/i18n';
 
 // The card list folded into a one-line bar after a search, so results get the full width.
 // The whole bar is the button that reopens the list; "Змінити" is its right-hand segment, just its most visible part.
+// min-w-0 lets it shrink beside the logo and the account button: the names don't wrap, so without it the bar is
+// as wide as all of them, and a long list pushed the row, and the page, past the screen's edge.
 // It's 44px tall (h-11), as the site's logo beside it (LOGO_CLASS in site-header.tsx); change both together.
 export function CollapsedCardList({
     cardNames,
@@ -18,7 +20,7 @@ export function CollapsedCardList({
             // no aria-controls: while this bar shows, the list's form isn't on the page for it to point at
             aria-expanded={false}
             title='Змінити список карт'
-            className='group flex h-11 w-full cursor-pointer items-stretch rounded-2xl border bg-card text-left shadow-2xl shadow-black/10 dark:shadow-black/30 transition-colors animate-in fade-in duration-300 outline-none hover:border-primary/50 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50'
+            className='group flex h-11 w-full min-w-0 cursor-pointer items-stretch rounded-2xl border bg-card text-left shadow-2xl shadow-black/10 dark:shadow-black/30 transition-colors animate-in fade-in duration-300 outline-none hover:border-primary/50 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50'
         >
             <span className='flex min-w-0 flex-1 items-center gap-3 px-4'>
                 <span className='shrink-0 text-sm font-semibold'>
