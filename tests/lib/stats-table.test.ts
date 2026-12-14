@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { nextSort, sortStats, statsXlsx } from '@/lib/stats-table';
+import { growth, nextSort, sortStats, statsXlsx } from '@/lib/stats-table';
 import type { CardStat } from '@/shared/stats';
 import { unzip } from './unzip';
 
@@ -102,7 +102,39 @@ describe('sortStats', () => {
     });
 });
 
+test('growth is the searches gained, all of them for a new card; sorting by it breaks ties by searches', () => {
+    const rows = [
+        stat('Opt', { searches: 6, previous: 4 }),
+        stat('Daze', { searches: 3, previous: 0 }),
+        stat('Sol Ring', { searches: 5, previous: 1 }),
+        stat('Ponder', { searches: 2 })
+    ];
+    expect(rows.map(growth)).toEqual([2, 3, 4, 2]);
+    expect(names(sortStats(rows, nextSort(null, 'growth')))).toEqual([
+        'Sol Ring',
+        'Daze',
+        'Opt',
+        'Ponder'
+    ]);
+});
+
 describe('statsXlsx', () => {
+    test("trend adds the earlier period's searches after the searches", () => {
+        const sheet = unzip(
+            statsXlsx(
+                'Набирають популярності',
+                [stat('Daze', { searches: 5, previous: 2 }), stat('Opt')],
+                true
+            )
+        ).get('xl/worksheets/sheet1.xml')!;
+        expect(sheet).toContain(
+            '<c r="C1" s="1" t="inlineStr"><is><t xml:space="preserve">Пошуки в попередньому періоді</t></is></c>'
+        );
+        expect(sheet).toContain('<c r="B2"><v>5</v></c><c r="C2"><v>2</v></c>');
+        expect(sheet).toContain('<c r="C3"><v>0</v></c>');
+        expect(sheet).toContain('<autoFilter ref="A1:I3"/>');
+    });
+
     test('a sheet named after the table, a header row, then a row per card in the given order', () => {
         const sheets = unzip(
             statsXlsx('Найпопулярніші карти', [

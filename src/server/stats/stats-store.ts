@@ -11,6 +11,8 @@ const DAY_MS = 24 * HOUR_MS;
 // The day's (visitor, card) pairs already counted. A visitor id lasts a UTC day, so the set starts over with it; this
 // cap only bounds the memory a script could make it take.
 const MAX_SEEN = 200_000;
+// A trending card was searched at least this often in the period, so one or two visitors don't make a trend
+export const MIN_TRENDING_SEARCHES = 2;
 
 // What a finished search found, as a row keeps it.
 export type SearchSummary = {
@@ -48,6 +50,19 @@ const toCardStat = (row: CardStatRow): CardStat => ({
     traders: row.traders > 0,
     failed: row.failed > 0
 });
+
+// Each placed card's searches since $since, numbered newest first, so `latest = 1` is its latest search
+const RANKED = `ranked AS (
+    SELECT *,
+        row_number() OVER (PARTITION BY name_key ORDER BY at DESC, id DESC) AS latest,
+        count(*) OVER (PARTITION BY name_key) AS searches,
+        max(shops) OVER (PARTITION BY name_key) AS most_shops
+    FROM searches WHERE at >= $since AND known = 1
+)`;
+
+// A CardStat's columns from a `ranked` row, with the card's clicks since $since
+const CARD_STAT = `name AS card, searches, at AS lastAt, shops, traders, failed, min_price AS minPrice,
+    (SELECT count(*) FROM clicks WHERE clicks.name_key = ranked.name_key AND clicks.at >= $since) AS clicks`;
 
 // The searches and offer clicks the moderators' statistics are counted from. Rows say what, never who (ADR 0016).
 export class StatsStore {
@@ -168,27 +183,57 @@ export class StatsStore {
         return this.cardStats(since, limit, true);
     }
 
+    // The cards whose searches since `since` grew the most over those in the span before it, from `previousSince`:
+    // ranked by how many more, not by how many times more, which a card going from 1 search to 3 would top. Each
+    // carries its earlier count in `previous`, 0 for a card new in the period.
+    trending(since: number, previousSince: number, limit: number): CardStat[] {
+        return this.db
+            .query<
+                CardStatRow,
+                {
+                    since: number;
+                    previousSince: number;
+                    min: number;
+                    limit: number;
+                }
+            >(
+                `WITH ${RANKED},
+                 earlier AS (
+                     SELECT name_key, count(*) AS previous FROM searches
+                     WHERE at >= $previousSince AND at < $since AND known = 1 GROUP BY name_key
+                 )
+                 SELECT ${CARD_STAT}, coalesce(earlier.previous, 0) AS previous
+                 FROM ranked LEFT JOIN earlier USING (name_key)
+                 WHERE latest = 1 AND searches >= $min AND searches > coalesce(earlier.previous, 0)
+                 ORDER BY searches - coalesce(earlier.previous, 0) DESC, searches DESC, at DESC, id DESC
+                 LIMIT $limit`
+            )
+            .all({ since, previousSince, min: MIN_TRENDING_SEARCHES, limit })
+            .map(toCardStat);
+    }
+
+    // When the oldest saved search was made, or null with none: how far back a comparison can reach
+    firstSearchAt() {
+        return this.db
+            .query<{ at: number | null }, []>(
+                'SELECT min(at) AS at FROM searches WHERE known = 1'
+            )
+            .get()!.at;
+    }
+
     private cardStats(
         since: number,
         limit: number,
         unstocked: boolean
     ): CardStat[] {
         return this.db
-            .query<CardStatRow, [number, number, number]>(
-                `WITH ranked AS (
-                     SELECT *,
-                         row_number() OVER (PARTITION BY name_key ORDER BY at DESC, id DESC) AS latest,
-                         count(*) OVER (PARTITION BY name_key) AS searches,
-                         max(shops) OVER (PARTITION BY name_key) AS most_shops
-                     FROM searches WHERE at >= ? AND known = 1
-                 )
-                 SELECT name AS card, searches, at AS lastAt, shops, traders, failed, min_price AS minPrice,
-                     (SELECT count(*) FROM clicks WHERE clicks.name_key = ranked.name_key AND clicks.at >= ?)
-                         AS clicks
+            .query<CardStatRow, { since: number; limit: number }>(
+                `WITH ${RANKED}
+                 SELECT ${CARD_STAT}
                  FROM ranked WHERE latest = 1 ${unstocked ? 'AND most_shops = 0' : ''}
-                 ORDER BY searches DESC, at DESC, id DESC LIMIT ?`
+                 ORDER BY searches DESC, at DESC, id DESC LIMIT $limit`
             )
-            .all(since, since, limit)
+            .all({ since, limit })
             .map(toCardStat);
     }
 

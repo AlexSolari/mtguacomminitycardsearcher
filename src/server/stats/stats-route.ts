@@ -27,10 +27,24 @@ export function statsHandlers(
             if (!STATS_PERIODS.includes(days))
                 return error('Unknown period', 400);
             const since = now() - days * DAY_MS;
+            // trending compares with the span as long before it, as far as the saved searches go back
+            const previousSince = since - days * DAY_MS;
+            const first = stats.firstSearchAt();
+            const previous =
+                first === null || first >= since
+                    ? null
+                    : {
+                          from: Math.max(first, previousSince),
+                          complete: first <= previousSince
+                      };
             const body: SearchStats = {
                 days,
                 ...stats.totals(since),
                 popular: stats.popular(since, STATS_ROWS),
+                trending: previous
+                    ? stats.trending(since, previousSince, STATS_ROWS)
+                    : [],
+                previous,
                 unstocked: stats.unstocked(since, STATS_ROWS),
                 daily: stats.daily(days, now())
             };

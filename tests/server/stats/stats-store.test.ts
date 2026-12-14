@@ -5,7 +5,12 @@ import type {
     OfferClick,
     SearchResult
 } from '@/shared/search-result';
-import { KEEP_DAYS, StatsStore, summarize } from '@/server/stats/stats-store';
+import {
+    KEEP_DAYS,
+    MIN_TRENDING_SEARCHES,
+    StatsStore,
+    summarize
+} from '@/server/stats/stats-store';
 import { openTestDatabase } from '../test-database';
 
 const DAY = 24 * 60 * 60_000;
@@ -311,6 +316,63 @@ describe('StatsStore', () => {
             { day: '2026-07-01', searches: 1, clicks: 0 },
             { day: '2026-07-02', searches: 1, clicks: 0 }
         ]);
+    });
+
+    test('trending ranks cards by the searches they gained over the span before, at least two now', () => {
+        // `count` searches of `card` by different visitors, `daysAgo` days before NOON
+        const searches = (
+            card: string,
+            daysAgo: number,
+            count: number,
+            known = true
+        ) => {
+            now = NOON - daysAgo * DAY;
+            for (let i = 0; i < count; i++)
+                stats.recordSearch(
+                    `${card}-${daysAgo}-${i}`,
+                    found(card),
+                    known
+                );
+        };
+        // now: the last 7 days; before: the 7 before that
+        searches('Sol Ring', 1, 6);
+        searches('Sol Ring', 10, 2); // +4
+        searches('Daze', 2, 5); // new: +5
+        searches('Opt', 1, 3);
+        searches('Opt', 9, 3); // flat
+        searches('Brainstorm', 1, 2);
+        searches('Brainstorm', 8, 4); // falling
+        searches('Ponder', 1, 1); // new, but once
+        searches('Lightning Bolt', 3, 3);
+        searches('Lightning Bolt', 20, 9); // before the earlier span: new
+        searches('Sol Rnig', 1, 9, false); // not a card
+
+        now = NOON;
+        stats.recordClick({ ...CLICK, card: 'Daze' });
+        const since = NOON - 7 * DAY;
+        const trending = stats.trending(since, since - 7 * DAY, 10);
+        expect(trending.map((c) => [c.card, c.searches, c.previous])).toEqual([
+            ['Daze', 5, 0],
+            ['Sol Ring', 6, 2],
+            ['Lightning Bolt', 3, 0]
+        ]);
+        expect(trending[0]).toMatchObject({ clicks: 1, traders: false });
+        expect(MIN_TRENDING_SEARCHES).toBe(2);
+        expect(stats.trending(since, since - 7 * DAY, 2)).toHaveLength(2);
+        // the popular list stays without `previous`
+        expect(stats.popular(since, 1)[0]).not.toHaveProperty('previous');
+    });
+
+    test('firstSearchAt is the oldest saved search of a card, or null', () => {
+        expect(stats.firstSearchAt()).toBeNull();
+        now = NOON - 3 * DAY;
+        stats.recordSearch('a', found('Sol Rnig'), false);
+        expect(stats.firstSearchAt()).toBeNull();
+        now = NOON - 2 * DAY;
+        stats.recordSearch('a', found('Daze'), true);
+        now = NOON;
+        stats.recordSearch('b', found('Daze'), true);
+        expect(stats.firstSearchAt()).toBe(NOON - 2 * DAY);
     });
 
     test('by default, rows are timed by the clock', () => {

@@ -18,6 +18,7 @@ export type CardStat = {
     traders: boolean; // traders' lists had it
     failed: boolean; // some shops failed, so the count may be short
     minPrice: number | null; // UAH, the cheapest exact fixed price
+    previous?: number; // trending only: its searches in the period before
 };
 
 // One Kyiv calendar day's activity
@@ -33,6 +34,11 @@ export type SearchStats = {
     cards: number; // distinct
     clicks: number;
     popular: CardStat[];
+    // cards searched more than in the period as long before it, the most added searches first (at least 2 now)
+    trending: CardStat[];
+    // what trending compares with: the earlier period from `from` (ms), `complete` when saved searches reach back
+    // to its start; null when none do, and trending is empty
+    previous: { from: number; complete: boolean } | null;
     // cards no shop had in any search of the period, most searched first
     unstocked: CardStat[];
     // every day of the period, oldest first, the last one today (so far)

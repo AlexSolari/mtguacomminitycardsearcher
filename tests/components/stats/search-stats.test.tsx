@@ -30,6 +30,11 @@ const STATS: Stats = {
         stat('Sol Ring', { searches: 7, clicks: 5, shops: 4, minPrice: 95 }),
         stat('Daze', { searches: 3, traders: true, failed: true })
     ],
+    trending: [
+        stat('Daze', { searches: 3, previous: 0 }),
+        stat('Sol Ring', { searches: 7, previous: 2 })
+    ],
+    previous: { from: Date.UTC(2026, 9, 15), complete: true },
     unstocked: [stat('Daze', { searches: 3, traders: true, failed: true })],
     daily: [
         { day: '2026-12-12', searches: 4, clicks: 1 },
@@ -126,6 +131,65 @@ describe('SearchStats', () => {
                         .join('/')
                 )
         ).toEqual(['1/0', '7/2', '4/1']);
+    });
+
+    test('trending cards show what they gained over the period before, and sort by it', async () => {
+        fetches.respond(() => json(STATS));
+        const view = render(<SearchStats onError={() => false} />);
+        await view.findByText(/12 пошуків/);
+        const trending = within(table(view, 'Набирають популярності'));
+        expect(
+            trending.getByText(
+                'Порівняно з попередніми 30 днями; щонайменше 2 пошуки зараз.'
+            )
+        ).toBeTruthy();
+        const cells = () =>
+            trending
+                .getAllByRole('row')
+                .slice(1)
+                .map((r) =>
+                    [...r.querySelectorAll('td')]
+                        .slice(0, 3)
+                        .map((td) => td.textContent)
+                        .join('|')
+                );
+        expect(cells()).toEqual(['Daze|3|нова', 'Sol Ring|7|+5 з 2']);
+        fireEvent.click(trending.getByRole('button', { name: 'Зміна' }));
+        expect(cells()).toEqual(['Sol Ring|7|+5 з 2', 'Daze|3|нова']);
+        // the other tables have no change column
+        expect(
+            within(table(view, 'Найпопулярніші карти')).queryByRole(
+                'columnheader',
+                { name: 'Зміна' }
+            )
+        ).toBeNull();
+    });
+
+    test('trending warns when the period before is only partly saved, and says when there is nothing to compare with', async () => {
+        fetches.respond(() =>
+            json({
+                ...STATS,
+                previous: { from: Date.UTC(2026, 11, 1, 12), complete: false }
+            })
+        );
+        const view = render(<SearchStats onError={() => false} />);
+        await view.findByText(/попередній період неповний/);
+        expect(
+            view.getByText(/Пошуки зберігаються з 1 груд\. 2026/)
+        ).toBeTruthy();
+
+        fetches.respond(() =>
+            json({ ...STATS, days: 7, trending: [], previous: null })
+        );
+        fireEvent.click(view.getByRole('button', { name: '7 днів' }));
+        await view.findByText(
+            'Порівнювати ні з чим: пошуків за попередній тиждень не збережено.'
+        );
+        expect(view.queryByText(/Порівняно з/)).toBeNull();
+
+        fetches.respond(() => json({ ...STATS, trending: [] }));
+        fireEvent.click(view.getByRole('button', { name: '30 днів' }));
+        await view.findByText('Жодна карта не набирає популярності.');
     });
 
     test('no days, as from a server before the charts, is no chart', async () => {

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown, FileSpreadsheet } from 'lucide-react';
 import { STATS_PERIODS, type CardStat, type StatsPeriod } from '@/shared/stats';
 import { CARDS, CLICKS, SEARCHES, SHOPS_LOCATIVE, plural } from '@/shared/i18n';
@@ -12,6 +12,7 @@ import { formatDate, formatPrice } from '@/lib/format';
 import { searchQuery } from '@/lib/search-url';
 import { XLSX_TYPE } from '@/lib/xlsx';
 import {
+    growth,
     nextSort,
     sortStats,
     statsXlsx,
@@ -26,7 +27,16 @@ const PERIOD_LABELS: Record<StatsPeriod, string> = {
     365: 'Рік'
 };
 
-// The moderators' "Статистика" tab (/admin): the most searched cards, and those no shop had, over a period. A
+// what trending compares with, after "з" / "за"
+const PREVIOUS_LABELS: Record<StatsPeriod, [string, string]> = {
+    7: ['попереднім тижнем', 'попередній тиждень'],
+    30: ['попередніми 30 днями', 'попередні 30 днів'],
+    90: ['попередніми 90 днями', 'попередні 90 днів'],
+    365: ['попереднім роком', 'попередній рік']
+};
+
+// The moderators' "Статистика" tab (/admin): the most searched cards, those searched more than in the period before
+// (trending), and those no shop had, over a period. A
 // visitor's searches for a card count once a day, and only names placed as cards count (ADR 0016). `onError` gets a
 // failed load (a 401 reloads the page).
 export function SearchStats({
@@ -78,6 +88,18 @@ export function SearchStats({
                         file={`popular-${data.days}d`}
                     />
                     <StatsTable
+                        title='Набирають популярності'
+                        note={trendNote(data.days, data.previous)}
+                        empty={
+                            data.previous
+                                ? 'Жодна карта не набирає популярності.'
+                                : `Порівнювати ні з чим: пошуків за ${PREVIOUS_LABELS[data.days][1]} не збережено.`
+                        }
+                        rows={data.trending ?? []}
+                        file={`trending-${data.days}d`}
+                        trend
+                    />
+                    <StatsTable
                         title='Карти, яких немає в жодному магазині'
                         empty='Таких карт немає.'
                         rows={data.unstocked}
@@ -89,28 +111,52 @@ export function SearchStats({
     );
 }
 
-const COLUMNS: { column: StatsSortKey; label: string; numeric?: boolean }[] = [
+type Column = { column: StatsSortKey; label: string; numeric?: boolean };
+const COLUMNS: Column[] = [
     { column: 'card', label: 'Карта' },
     { column: 'searches', label: 'Пошуки', numeric: true },
     { column: 'clicks', label: 'Переходи', numeric: true },
     { column: 'lastAt', label: 'Востаннє' },
     { column: 'stock', label: 'Наявність' }
 ];
+// trending's columns: the change after the searches
+const TREND_COLUMNS: Column[] = [
+    ...COLUMNS.slice(0, 2),
+    { column: 'growth', label: 'Зміна', numeric: true },
+    ...COLUMNS.slice(2)
+];
+
+// What the trending table compares with, and a warning when the saved searches don't reach back to its start
+function trendNote(
+    days: StatsPeriod,
+    previous: { from: number; complete: boolean } | null
+) {
+    if (!previous) return undefined;
+    const base = `Порівняно з ${PREVIOUS_LABELS[days][0]}; щонайменше 2 пошуки зараз.`;
+    return previous.complete
+        ? base
+        : `${base} Пошуки зберігаються з ${formatDate(previous.from)}, тож попередній період неповний і зростання може бути завищене.`;
+}
 
 // A table sorts by any column (in the browser: it holds every row the server sent), and downloads as shown, as .xlsx
 function StatsTable({
     title,
+    note,
     empty,
     rows,
-    file
+    file,
+    trend = false
 }: {
     title: string;
+    note?: ReactNode;
     empty: string;
     rows: CardStat[];
     file: string;
+    trend?: boolean; // with the change since the period before
 }) {
     const [sort, setSort] = useState<StatsSort | null>(null);
     const sorted = useMemo(() => sortStats(rows, sort), [rows, sort]);
+    const columns = trend ? TREND_COLUMNS : COLUMNS;
 
     return (
         <section className='grid gap-2'>
@@ -120,13 +166,14 @@ function StatsTable({
                     <Button
                         variant='outline'
                         size='sm'
-                        onClick={() => download(sorted, title, file)}
+                        onClick={() => download(sorted, title, file, trend)}
                     >
                         <FileSpreadsheet aria-hidden />
                         Excel
                     </Button>
                 )}
             </div>
+            {note && <p className='text-sm text-muted-foreground'>{note}</p>}
             {rows.length === 0 ? (
                 <p className='text-muted-foreground'>{empty}</p>
             ) : (
@@ -134,7 +181,7 @@ function StatsTable({
                     <table className='w-full text-sm'>
                         <thead className='text-left text-muted-foreground'>
                             <tr className='border-b'>
-                                {COLUMNS.map((col) => (
+                                {columns.map((col) => (
                                     <SortHeader
                                         key={col.column}
                                         {...col}
@@ -163,6 +210,11 @@ function StatsTable({
                                     <td className='px-3 py-2 text-right tabular-nums'>
                                         {row.searches}
                                     </td>
+                                    {trend && (
+                                        <td className='px-3 py-2 text-right whitespace-nowrap tabular-nums'>
+                                            {change(row)}
+                                        </td>
+                                    )}
                                     <td className='px-3 py-2 text-right tabular-nums'>
                                         {row.clicks}
                                     </td>
@@ -220,8 +272,13 @@ function SortHeader({
 }
 
 // Saves the rows as `<file>-<date>.xlsx`, a sheet named after the table
-function download(rows: CardStat[], title: string, file: string) {
-    const blob = new Blob([statsXlsx(title, rows) as BlobPart], {
+function download(
+    rows: CardStat[],
+    title: string,
+    file: string,
+    trend: boolean
+) {
+    const blob = new Blob([statsXlsx(title, rows, trend) as BlobPart], {
         type: XLSX_TYPE
     });
     const url = URL.createObjectURL(blob);
@@ -230,6 +287,22 @@ function download(rows: CardStat[], title: string, file: string) {
     a.download = `stats-${file}-${new Date().toISOString().slice(0, 10)}.xlsx`;
     a.click();
     URL.revokeObjectURL(url);
+}
+
+// "+5 з 2", or "нова" for a card not searched in the period before
+function change(row: CardStat) {
+    if (!row.previous)
+        return (
+            <span className='text-emerald-700 dark:text-emerald-400'>нова</span>
+        );
+    return (
+        <>
+            <span className='text-emerald-700 dark:text-emerald-400'>
+                +{growth(row)}
+            </span>{' '}
+            <span className='text-muted-foreground'>з {row.previous}</span>
+        </>
+    );
 }
 
 // what the card's latest search found

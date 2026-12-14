@@ -78,6 +78,35 @@ describe('statsHandlers', () => {
         expect(year.daily).toHaveLength(365);
     });
 
+    test('trending compares with the period as long before, as far back as searches were saved', async () => {
+        const search = (daysAgo: number, visitor: string, card = 'Daze') => {
+            at = NOW - daysAgo * DAY;
+            stats.recordSearch(visitor, result(card), true);
+        };
+        // nothing before the last 7 days: nothing to compare with
+        search(1, 'a');
+        search(2, 'b');
+        let week = (await (await get('?days=7')).json()) as SearchStats;
+        expect(week.previous).toBeNull();
+        expect(week.trending).toEqual([]);
+
+        // a search 10 days ago: the earlier week is covered from then on
+        search(10, 'c', 'Opt');
+        week = (await (await get('?days=7')).json()) as SearchStats;
+        expect(week.previous).toEqual({
+            from: NOW - 10 * DAY,
+            complete: false
+        });
+        expect(
+            week.trending.map((c) => [c.card, c.searches, c.previous])
+        ).toEqual([['Daze', 2, 0]]);
+
+        // one 14 days ago or more reaches its start
+        search(15, 'd', 'Opt');
+        week = (await (await get('?days=7')).json()) as SearchStats;
+        expect(week.previous).toEqual({ from: NOW - 14 * DAY, complete: true });
+    });
+
     test('a period it does not offer is a 400', async () => {
         expect((await get('?days=3')).status).toBe(400);
         expect((await get('?days=abc')).status).toBe(400);
