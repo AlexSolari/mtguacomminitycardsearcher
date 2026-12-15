@@ -57,6 +57,24 @@ describe('parseCardList', () => {
         ]);
     });
 
+    test("MTGGoldfish's treatments, set codes and finishes are stripped", () => {
+        expect(
+            parseCardList(
+                [
+                    '1 Realm of Koh [TLA]',
+                    '1 Brilliant Restoration [NEO] (F)',
+                    "1 Gaea's Will <retro> [MH2] (FE)",
+                    '3 Cauldron Familiar <Store Championship> [PRM-MSC]'
+                ].join('\n')
+            ).cards
+        ).toEqual([
+            { name: 'Realm of Koh', count: 1 },
+            { name: 'Brilliant Restoration', count: 1 },
+            { name: "Gaea's Will", count: 1 },
+            { name: 'Cauldron Familiar', count: 3 }
+        ]);
+    });
+
     test('skips section headers, comments and blank lines; strips "SB:"', () => {
         const text = [
             'Deck',

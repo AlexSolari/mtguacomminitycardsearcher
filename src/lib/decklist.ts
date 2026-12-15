@@ -8,6 +8,7 @@ import { normalize } from '@/shared/matching';
 //                                   to MAX_COUNT at most
 //   1 Sol Ring (C21) 263          ← Arena set code + collector number stripped
 //   1 Fire // Ice (MH3) 290 *F*   ← foil marker stripped, split names kept
+//   1 Sacred Foundry <retro> [RVR] (F)   ← MTGGoldfish's treatment, set and finish stripped
 //   SB: 2 Pyroblast               ← MTGO sideboard prefix stripped
 //
 // Links (e.g. an MTGGoldfish deck URL) aren't cards — they're returned separately, for the UI to import
@@ -45,6 +46,8 @@ export function parseCardList(text: string): ParsedList {
         const quantity = rest.match(/^(\d+)\s*x?\s+/i);
         const name = rest
             .slice(quantity?.[0].length ?? 0)
+            // left on, the name fits no card in the server's index and costs a Scryfall lookup
+            .replace(/(\s+<[^<>]+>)?\s+\[[^[\]]+\](\s+\([A-Z]{1,3}\))?$/i, '')
             .replace(/\s+\*[A-Z]+\*$/i, '')
             .replace(/\s+\([A-Z0-9]{2,6}\)(\s+[\w★-]+)?$/i, '')
             .trim();
