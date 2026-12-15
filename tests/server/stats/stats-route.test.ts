@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
-import type { SearchStats } from '@/shared/stats';
+import { STATS_ROWS, type SearchStats, type StatsRows } from '@/shared/stats';
 import { UserStore, type User } from '@/server/auth/user-store';
 import { StatsStore } from '@/server/stats/stats-store';
 import { statsHandlers } from '@/server/stats/stats-route';
@@ -57,7 +57,8 @@ describe('statsHandlers', () => {
             cards: 1,
             clicks: 1,
             popular: [{ card: 'Daze', searches: 2 }],
-            unstocked: [{ card: 'Daze', searches: 2 }]
+            unstocked: [{ card: 'Daze', searches: 2 }],
+            counts: { popular: 1, trending: 1, unstocked: 1 }
         });
 
         // a day per Kyiv day of the period, ending today: NOW is 14:00 in Kyiv
@@ -105,6 +106,55 @@ describe('statsHandlers', () => {
         search(15, 'd', 'Opt');
         week = (await (await get('?days=7')).json()) as SearchStats;
         expect(week.previous).toEqual({ from: NOW - 14 * DAY, complete: true });
+    });
+
+    test('a table holds the top STATS_ROWS cards, with its full count; /:table gives them all', async () => {
+        at = NOW - DAY;
+        for (let i = 0; i <= STATS_ROWS; i++)
+            stats.recordSearch('a', result(`Card ${i}`), true);
+        const body = (await (await get()).json()) as SearchStats;
+        expect(body.popular).toHaveLength(STATS_ROWS);
+        expect(body.unstocked).toHaveLength(STATS_ROWS);
+        expect(body.counts).toEqual({
+            popular: STATS_ROWS + 1,
+            trending: 0,
+            unstocked: STATS_ROWS + 1
+        });
+
+        const rows = async (
+            table: string,
+            query = '',
+            user: User | null = mod
+        ) =>
+            routes.rows(
+                request(`/api/admin/stats/${table}${query}`, user),
+                table
+            );
+        for (const table of ['popular', 'unstocked']) {
+            const res = await rows(table, '?days=7');
+            expect(res.status).toBe(200);
+            expect(res.headers.get('cache-control')).toBe('no-store');
+            expect(((await res.json()) as StatsRows).rows).toHaveLength(
+                STATS_ROWS + 1
+            );
+        }
+        // nothing saved before the period: nothing trends
+        expect(
+            ((await (await rows('trending')).json()) as StatsRows).rows
+        ).toEqual([]);
+        stats.recordSearch('b', result('Card 0'), true);
+        at = NOW - 40 * DAY;
+        stats.recordSearch('c', result('Opt'), true);
+        expect(
+            ((await (await rows('trending')).json()) as StatsRows).rows.map(
+                (c) => c.card
+            )
+        ).toEqual(['Card 0']);
+
+        expect((await rows('other')).status).toBe(404);
+        expect((await rows('popular', '?days=3')).status).toBe(400);
+        expect((await rows('popular', '', null)).status).toBe(401);
+        expect((await rows('popular', '', alice)).status).toBe(403);
     });
 
     test('a period it does not offer is a 400', async () => {

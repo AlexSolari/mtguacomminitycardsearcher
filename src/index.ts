@@ -292,6 +292,9 @@ const server = serve({
         '/api/admin/refresh': { POST: (req) => admin.refresh(req) },
         '/api/admin/sellers': { GET: (req) => admin.sellers(req) },
         '/api/admin/stats': { GET: (req) => statsRoutes.stats(req) },
+        '/api/admin/stats/:table': {
+            GET: (req) => statsRoutes.rows(req, req.params.table)
+        },
         '/api/admin/users/:id': {
             POST: (req) => admin.ban(req, req.params.id),
             DELETE: (req) => admin.removeUser(req, req.params.id)

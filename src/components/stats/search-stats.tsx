@@ -1,13 +1,18 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown, FileSpreadsheet } from 'lucide-react';
-import { STATS_PERIODS, type CardStat, type StatsPeriod } from '@/shared/stats';
+import {
+    STATS_PERIODS,
+    type CardStat,
+    type StatsPeriod,
+    type StatsTable as TableId
+} from '@/shared/stats';
 import { CARDS, CLICKS, SEARCHES, SHOPS_LOCATIVE, plural } from '@/shared/i18n';
 import { Button } from '@/components/ui/button';
 import { Loading, Notice } from '@/components/layout/page-layout';
 import { DailyCharts } from '@/components/stats/daily-chart';
 import { SERVER_ERROR } from '@/lib/api-error';
 import { useLoader } from '@/hooks/use-loader';
-import { fetchStats } from '@/lib/account-api';
+import { fetchStats, fetchStatsRows } from '@/lib/account-api';
 import { formatDate, formatPrice } from '@/lib/format';
 import { searchQuery } from '@/lib/search-url';
 import { XLSX_TYPE } from '@/lib/xlsx';
@@ -46,6 +51,13 @@ export function SearchStats({
 }) {
     const [days, setDays] = useState<StatsPeriod>(STATS_PERIODS[0]);
     const data = useLoader(() => fetchStats(days), [days], onError);
+    // where a table's full rows come from, for its download
+    const source = (table: TableId) => ({
+        table,
+        days: data!.days,
+        total: data!.counts?.[table],
+        onError
+    });
 
     return (
         <>
@@ -85,7 +97,7 @@ export function SearchStats({
                         title='Найпопулярніші карти'
                         empty='Пошуків ще немає.'
                         rows={data.popular}
-                        file={`popular-${data.days}d`}
+                        {...source('popular')}
                     />
                     <StatsTable
                         title='Набирають популярності'
@@ -96,14 +108,14 @@ export function SearchStats({
                                 : `Порівнювати ні з чим: пошуків за ${PREVIOUS_LABELS[data.days][1]} не збережено.`
                         }
                         rows={data.trending ?? []}
-                        file={`trending-${data.days}d`}
+                        {...source('trending')}
                         trend
                     />
                     <StatsTable
                         title='Карти, яких немає в жодному магазині'
                         empty='Таких карт немає.'
                         rows={data.unstocked}
-                        file={`unstocked-${data.days}d`}
+                        {...source('unstocked')}
                     />
                 </>
             )}
@@ -138,42 +150,85 @@ function trendNote(
         : `${base} Пошуки зберігаються з ${formatDate(previous.from)}, тож попередній період неповний і зростання може бути завищене.`;
 }
 
-// A table sorts by any column (in the browser: it holds every row the server sent), and downloads as shown, as .xlsx
+// A table shows the top STATS_ROWS rows the server sent and sorts them by any column. Its .xlsx has every row of the
+// table (fetched when the server cut it), in the same sort.
 function StatsTable({
     title,
     note,
     empty,
     rows,
-    file,
+    table,
+    days,
+    total = rows.length,
+    onError,
     trend = false
 }: {
     title: string;
     note?: ReactNode;
     empty: string;
     rows: CardStat[];
-    file: string;
+    table: TableId;
+    days: StatsPeriod;
+    total?: number; // rows in full; undefined from a server before counts
+    onError: (err: unknown) => boolean;
     trend?: boolean; // with the change since the period before
 }) {
     const [sort, setSort] = useState<StatsSort | null>(null);
+    const [saving, setSaving] = useState(false);
+    const [failed, setFailed] = useState(false);
     const sorted = useMemo(() => sortStats(rows, sort), [rows, sort]);
     const columns = trend ? TREND_COLUMNS : COLUMNS;
+    const cut = total > rows.length;
+
+    const save = async () => {
+        setFailed(false);
+        if (!cut) return download(sorted, title, `${table}-${days}d`, trend);
+        setSaving(true);
+        try {
+            const all = await fetchStatsRows(table, days);
+            download(
+                sortStats(all.rows, sort),
+                title,
+                `${table}-${days}d`,
+                trend
+            );
+        } catch (err) {
+            setFailed(true);
+            onError(err);
+        } finally {
+            setSaving(false);
+        }
+    };
 
     return (
         <section className='grid gap-2'>
             <div className='flex flex-wrap items-center justify-between gap-2'>
-                <h2 className='text-lg font-semibold'>{title}</h2>
+                <div className='flex flex-wrap items-baseline gap-x-3'>
+                    <h2 className='text-lg font-semibold'>{title}</h2>
+                    {cut && (
+                        <span className='text-sm text-muted-foreground'>
+                            Топ {rows.length} з {total}
+                        </span>
+                    )}
+                </div>
                 {rows.length > 0 && (
                     <Button
                         variant='outline'
                         size='sm'
-                        onClick={() => download(sorted, title, file, trend)}
+                        disabled={saving}
+                        onClick={save}
                     >
                         <FileSpreadsheet aria-hidden />
-                        Excel
+                        {cut ? `Excel, усі ${total}` : 'Excel'}
                     </Button>
                 )}
             </div>
             {note && <p className='text-sm text-muted-foreground'>{note}</p>}
+            {failed && (
+                <p role='alert' className='text-sm text-destructive'>
+                    {SERVER_ERROR}
+                </p>
+            )}
             {rows.length === 0 ? (
                 <p className='text-muted-foreground'>{empty}</p>
             ) : (

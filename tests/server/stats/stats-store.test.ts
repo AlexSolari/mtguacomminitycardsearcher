@@ -206,6 +206,8 @@ describe('StatsStore', () => {
             }
         ]);
         expect(stats.popular(0, 1).map((c) => c.card)).toEqual(['Sol Ring']);
+        // without a limit, every card
+        expect(stats.popular(0)).toHaveLength(3);
         // only searches since the given time count
         expect(stats.popular(NOON - DAY, 10)).toMatchObject([
             { card: 'Sol Ring', searches: 2 },
@@ -359,6 +361,15 @@ describe('StatsStore', () => {
         expect(trending[0]).toMatchObject({ clicks: 1, traders: false });
         expect(MIN_TRENDING_SEARCHES).toBe(2);
         expect(stats.trending(since, since - 7 * DAY, 2)).toHaveLength(2);
+        expect(stats.trending(since, since - 7 * DAY)).toHaveLength(3);
+        // counts are of the whole tables, whatever the limit; no comparison, no trending
+        expect(stats.counts(since, since - 7 * DAY)).toEqual({
+            popular: 6,
+            trending: 3,
+            unstocked: 6
+        });
+        expect(stats.counts(since, null).trending).toBe(0);
+        expect(stats.unstocked(since)).toHaveLength(6);
         // the popular list stays without `previous`
         expect(stats.popular(since, 1)[0]).not.toHaveProperty('previous');
     });

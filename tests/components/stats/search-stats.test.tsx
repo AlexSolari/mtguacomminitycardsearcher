@@ -1,6 +1,6 @@
 import { useDom } from '../../dom';
 import { describe, expect, test } from 'bun:test';
-import { fireEvent, render, within } from '@testing-library/react';
+import { fireEvent, render, waitFor, within } from '@testing-library/react';
 import { SearchStats } from '@/components/stats/search-stats';
 import type { CardStat, SearchStats as Stats } from '@/shared/stats';
 import { fakeFetch, json } from '../../fake-fetch';
@@ -40,11 +40,43 @@ const STATS: Stats = {
         { day: '2026-12-12', searches: 4, clicks: 1 },
         { day: '2026-12-13', searches: 7, clicks: 2 },
         { day: '2026-12-14', searches: 1, clicks: 0 }
-    ]
+    ],
+    counts: { popular: 2, trending: 2, unstocked: 1 }
 };
 
 const table = (view: ReturnType<typeof render>, name: string) =>
     view.getByRole('heading', { name }).closest('section')!;
+
+// Catches the downloads the page starts, until `restore`
+function captureDownloads() {
+    const blobs: Blob[] = [];
+    const names: string[] = [];
+    const { createObjectURL, revokeObjectURL } = URL;
+    const click = HTMLAnchorElement.prototype.click;
+    URL.createObjectURL = (b: Blob) => (blobs.push(b), 'blob:stats');
+    URL.revokeObjectURL = () => {};
+    HTMLAnchorElement.prototype.click = function () {
+        names.push(this.download);
+    };
+    return {
+        blobs,
+        names,
+        restore() {
+            Object.assign(URL, { createObjectURL, revokeObjectURL });
+            HTMLAnchorElement.prototype.click = click;
+        }
+    };
+}
+
+// The card column of a downloaded sheet, its header first
+async function sheetCards(blob: Blob) {
+    const sheet = unzip(new Uint8Array(await blob.arrayBuffer())).get(
+        'xl/worksheets/sheet1.xml'
+    )!;
+    return [...sheet.matchAll(/<c r="A\d+"[^>]*><is><t[^>]*>([^<]*)/g)].map(
+        (m) => m[1]
+    );
+}
 
 describe('SearchStats', () => {
     test('shows the totals, the most searched cards and the ones no shop had', async () => {
@@ -229,15 +261,7 @@ describe('SearchStats', () => {
     });
 
     test('Excel downloads the table as sorted', async () => {
-        const blobs: Blob[] = [];
-        const names: string[] = [];
-        const { createObjectURL, revokeObjectURL } = URL;
-        const click = HTMLAnchorElement.prototype.click;
-        URL.createObjectURL = (b: Blob) => (blobs.push(b), 'blob:stats');
-        URL.revokeObjectURL = () => {};
-        HTMLAnchorElement.prototype.click = function () {
-            names.push(this.download);
-        };
+        const downloads = captureDownloads();
         try {
             fetches.respond(() => json(STATS));
             const view = render(<SearchStats onError={() => false} />);
@@ -246,27 +270,90 @@ describe('SearchStats', () => {
                     .findByRole('heading', { name: 'Найпопулярніші карти' })
                     .then((h) => h.closest('section')!)
             );
+            // the table holds every card: no top, and no request for the rest
+            expect(popular.queryByText(/^Топ/)).toBeNull();
             fireEvent.click(popular.getByRole('button', { name: 'Карта' }));
             fireEvent.click(popular.getByRole('button', { name: 'Excel' }));
 
-            expect(names).toHaveLength(1);
-            expect(names[0]).toMatch(
+            expect(downloads.names).toHaveLength(1);
+            expect(downloads.names[0]).toMatch(
                 /^stats-popular-30d-\d{4}-\d{2}-\d{2}\.xlsx$/
             );
-            expect(blobs[0]!.type).toBe(
+            expect(downloads.blobs[0]!.type).toBe(
                 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
             );
-            const sheet = unzip(
-                new Uint8Array(await blobs[0]!.arrayBuffer())
-            ).get('xl/worksheets/sheet1.xml')!;
-            expect(
-                [
-                    ...sheet.matchAll(/<c r="A\d+"[^>]*><is><t[^>]*>([^<]*)/g)
-                ].map((m) => m[1])
-            ).toEqual(['Карта', 'Daze', 'Sol Ring']);
+            expect(await sheetCards(downloads.blobs[0]!)).toEqual([
+                'Карта',
+                'Daze',
+                'Sol Ring'
+            ]);
+            expect(fetches.calls).toHaveLength(1);
         } finally {
-            Object.assign(URL, { createObjectURL, revokeObjectURL });
-            HTMLAnchorElement.prototype.click = click;
+            downloads.restore();
+        }
+    });
+
+    test('a cut table says it is the top; its Excel loads every row and sorts them as shown', async () => {
+        const downloads = captureDownloads();
+        try {
+            const all = [
+                ...STATS.popular,
+                stat('Opt', { searches: 1 }),
+                stat('Brainstorm', { searches: 1 })
+            ];
+            let full = true;
+            fetches.respond(({ url }) =>
+                url.startsWith('/api/admin/stats/')
+                    ? full
+                        ? json({ rows: all })
+                        : new Response(null, { status: 500 })
+                    : json({
+                          ...STATS,
+                          counts: { popular: 4, trending: 2, unstocked: 1 }
+                      })
+            );
+            const errors: unknown[] = [];
+            const view = render(
+                <SearchStats onError={(err) => errors.push(err) > 0} />
+            );
+            await view.findByText(/12 пошуків/);
+            const popular = within(table(view, 'Найпопулярніші карти'));
+            expect(popular.getByText('Топ 2 з 4')).toBeTruthy();
+            // the tables shown in full say nothing
+            expect(
+                within(table(view, 'Набирають популярності')).queryByText(
+                    /^Топ/
+                )
+            ).toBeNull();
+
+            fireEvent.click(popular.getByRole('button', { name: 'Карта' }));
+            fireEvent.click(
+                popular.getByRole('button', { name: 'Excel, усі 4' })
+            );
+            await waitFor(() => expect(downloads.blobs).toHaveLength(1));
+            expect(fetches.calls.at(-1)!.url).toBe(
+                '/api/admin/stats/popular?days=30'
+            );
+            expect(await sheetCards(downloads.blobs[0]!)).toEqual([
+                'Карта',
+                'Brainstorm',
+                'Daze',
+                'Opt',
+                'Sol Ring'
+            ]);
+
+            // a failed load downloads nothing, says so and tells onError
+            full = false;
+            fireEvent.click(
+                popular.getByRole('button', { name: 'Excel, усі 4' })
+            );
+            expect((await popular.findByRole('alert')).textContent).toContain(
+                'Не вдалося зв’язатися із сервером'
+            );
+            expect(downloads.blobs).toHaveLength(1);
+            expect(errors).toHaveLength(1);
+        } finally {
+            downloads.restore();
         }
     });
 

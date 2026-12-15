@@ -64,6 +64,27 @@ const RANKED = `ranked AS (
 const CARD_STAT = `name AS card, searches, at AS lastAt, shops, traders, failed, min_price AS minPrice,
     (SELECT count(*) FROM clicks WHERE clicks.name_key = ranked.name_key AND clicks.at >= $since) AS clicks`;
 
+type Params = Record<string, number>;
+// SQLite's LIMIT for no limit
+const ALL = -1;
+
+// The cards searched since $since, most searched first; with `unstocked`, only those no search found in a shop
+const cardStatsSql = (unstocked: boolean) => `WITH ${RANKED}
+    SELECT ${CARD_STAT}
+    FROM ranked WHERE latest = 1 ${unstocked ? 'AND most_shops = 0' : ''}
+    ORDER BY searches DESC, at DESC, id DESC`;
+
+// Cards searched at least $min times since $since, and more than from $previousSince to $since; the most gained first
+const TRENDING_SQL = `WITH ${RANKED},
+    earlier AS (
+        SELECT name_key, count(*) AS previous FROM searches
+        WHERE at >= $previousSince AND at < $since AND known = 1 GROUP BY name_key
+    )
+    SELECT ${CARD_STAT}, coalesce(earlier.previous, 0) AS previous
+    FROM ranked LEFT JOIN earlier USING (name_key)
+    WHERE latest = 1 AND searches >= $min AND searches > coalesce(earlier.previous, 0)
+    ORDER BY searches - coalesce(earlier.previous, 0) DESC, searches DESC, at DESC, id DESC`;
+
 // The searches and offer clicks the moderators' statistics are counted from. Rows say what, never who (ADR 0016).
 export class StatsStore {
     private seenDay = '';
@@ -173,43 +194,48 @@ export class StatsStore {
         return [...byDay.values()];
     }
 
-    // The most searched cards since `since`, with their latest search's stock and the offers opened for them
-    popular(since: number, limit: number): CardStat[] {
-        return this.cardStats(since, limit, false);
+    // The most searched cards since `since`, with their latest search's stock and the offers opened for them; all
+    // of them without a `limit`
+    popular(since: number, limit = ALL): CardStat[] {
+        return this.rows(cardStatsSql(false), { since }, limit);
     }
 
     // The most searched cards no shop had in any search since `since`
-    unstocked(since: number, limit: number): CardStat[] {
-        return this.cardStats(since, limit, true);
+    unstocked(since: number, limit = ALL): CardStat[] {
+        return this.rows(cardStatsSql(true), { since }, limit);
     }
 
     // The cards whose searches since `since` grew the most over those in the span before it, from `previousSince`:
     // ranked by how many more, not by how many times more, which a card going from 1 search to 3 would top. Each
     // carries its earlier count in `previous`, 0 for a card new in the period.
-    trending(since: number, previousSince: number, limit: number): CardStat[] {
-        return this.db
-            .query<
-                CardStatRow,
-                {
-                    since: number;
-                    previousSince: number;
-                    min: number;
-                    limit: number;
-                }
-            >(
-                `WITH ${RANKED},
-                 earlier AS (
-                     SELECT name_key, count(*) AS previous FROM searches
-                     WHERE at >= $previousSince AND at < $since AND known = 1 GROUP BY name_key
-                 )
-                 SELECT ${CARD_STAT}, coalesce(earlier.previous, 0) AS previous
-                 FROM ranked LEFT JOIN earlier USING (name_key)
-                 WHERE latest = 1 AND searches >= $min AND searches > coalesce(earlier.previous, 0)
-                 ORDER BY searches - coalesce(earlier.previous, 0) DESC, searches DESC, at DESC, id DESC
-                 LIMIT $limit`
-            )
-            .all({ since, previousSince, min: MIN_TRENDING_SEARCHES, limit })
-            .map(toCardStat);
+    trending(since: number, previousSince: number, limit = ALL): CardStat[] {
+        return this.rows(
+            TRENDING_SQL,
+            { since, previousSince, min: MIN_TRENDING_SEARCHES },
+            limit
+        );
+    }
+
+    // How many rows each table has in full, so the tab can say it shows only the top ones
+    counts(since: number, previousSince: number | null) {
+        const count = (sql: string, params: Params) =>
+            this.db
+                .query<{ n: number }, Params>(
+                    `SELECT count(*) AS n FROM (${sql})`
+                )
+                .get(params)!.n;
+        return {
+            popular: count(cardStatsSql(false), { since }),
+            trending:
+                previousSince === null
+                    ? 0
+                    : count(TRENDING_SQL, {
+                          since,
+                          previousSince,
+                          min: MIN_TRENDING_SEARCHES
+                      }),
+            unstocked: count(cardStatsSql(true), { since })
+        };
     }
 
     // When the oldest saved search was made, or null with none: how far back a comparison can reach
@@ -221,19 +247,10 @@ export class StatsStore {
             .get()!.at;
     }
 
-    private cardStats(
-        since: number,
-        limit: number,
-        unstocked: boolean
-    ): CardStat[] {
+    private rows(sql: string, params: Params, limit: number): CardStat[] {
         return this.db
-            .query<CardStatRow, { since: number; limit: number }>(
-                `WITH ${RANKED}
-                 SELECT ${CARD_STAT}
-                 FROM ranked WHERE latest = 1 ${unstocked ? 'AND most_shops = 0' : ''}
-                 ORDER BY searches DESC, at DESC, id DESC LIMIT $limit`
-            )
-            .all({ since, limit })
+            .query<CardStatRow, Params>(`${sql} LIMIT $limit`)
+            .all({ ...params, limit })
             .map(toCardStat);
     }
 

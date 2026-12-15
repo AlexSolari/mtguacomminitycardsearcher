@@ -4,8 +4,12 @@
 // The periods a moderator can pick, in days; the first is the default
 export const STATS_PERIODS = [30, 7, 90, 365] as const;
 export type StatsPeriod = (typeof STATS_PERIODS)[number];
-// rows in each table
+// rows in each table on the tab; its Excel download has them all (GET /api/admin/stats/:table)
 export const STATS_ROWS = 50;
+
+// The tab's card tables
+export const STATS_TABLES = ['popular', 'trending', 'unstocked'] as const;
+export type StatsTable = (typeof STATS_TABLES)[number];
 
 // A card searched in the period. A visitor's searches for one card count once a day (ADR 0016). The stock figures
 // are from its latest search.
@@ -43,4 +47,9 @@ export type SearchStats = {
     unstocked: CardStat[];
     // every day of the period, oldest first, the last one today (so far)
     daily: DayStat[];
+    // how many rows each table has in full; the tables above hold the first STATS_ROWS
+    counts: Record<StatsTable, number>;
 };
+
+// GET /api/admin/stats/:table?days=…: all of a table's rows, in the tab's order
+export type StatsRows = { rows: CardStat[] };
