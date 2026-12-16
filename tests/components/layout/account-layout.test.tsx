@@ -32,7 +32,8 @@ describe('AccountLayout', () => {
         ]);
         expect(links).toEqual([
             ['Стежити за картами', null],
-            ['Мої списки', 'page']
+            ['Мої списки', 'page'],
+            ['Статистика', null]
         ]);
         view.getByRole('button', { name: 'Акаунт Trader Joe' });
         // the tabs take the title's place

@@ -17,7 +17,7 @@ import { KYIV_TZ } from '@/server/time/kyiv-time';
 //   🚫 Немає в жодному магазині
 //   1. Mox Diamond — 4 пошуки
 //   …
-//   [Відкрити статистику] → <site>/admin?tab=stats
+//   [Відкрити статистику] → <site>/stats
 
 // Mondays at 09:00, Kyiv time (Bun.cron in KYIV_TZ)
 export const DIGEST_CRON = '0 9 * * 1';
@@ -39,7 +39,7 @@ type Schedule = (
 
 export type DigestConfig = {
     adminChatIds: number[]; // the moderators' Telegram ids, which are also their chats with the bot
-    statsUrl: string; // /admin?tab=stats
+    statsUrl: string; // /stats
 };
 
 const rows = (stats: CardStat[], line: (s: CardStat) => string): string[] =>

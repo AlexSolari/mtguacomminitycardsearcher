@@ -13,7 +13,11 @@ import { useCardSearch } from '@/hooks/use-card-search';
 import { usePreventFileDropNavigation } from '@/hooks/use-file-drop';
 import { useLoginFailure } from '@/hooks/use-login-failure';
 import { LoginFailureNotice } from '@/components/account';
-import { cardListFromQuery, searchQuery } from '@/lib/search-url';
+import {
+    cardListFromQuery,
+    openedFromStats,
+    searchQuery
+} from '@/lib/search-url';
 import { parseCardList, type CardEntry } from '@/lib/decklist';
 
 export function SearchPage() {
@@ -41,8 +45,8 @@ export function SearchPage() {
 
     // Starting a search scrolls back to the top of the results (the full header gives way to the logo then).
     const mainRef = useRef<HTMLElement>(null);
-    const startSearch = (toSearch: CardEntry[] = cards) => {
-        if (!search(toSearch)) return;
+    const startSearch = (toSearch: CardEntry[] = cards, fromStats = false) => {
+        if (!search(toSearch, fromStats)) return;
         // the search goes into the address bar, so copying it shares the search; the hash (#plan) stays
         history.replaceState(
             history.state,
@@ -62,7 +66,9 @@ export function SearchPage() {
     // Deferred a tick and cancelled on cleanup, so StrictMode's remount doesn't abort it (ADR 0012).
     useEffect(() => {
         if (cards.length === 0) return;
-        const timer = setTimeout(() => startSearch(cards));
+        const timer = setTimeout(() =>
+            startSearch(cards, openedFromStats(location.search))
+        );
         return () => clearTimeout(timer);
     }, []);
 

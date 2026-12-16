@@ -202,26 +202,6 @@ describe('Moderation', () => {
         expect(posts()).toEqual([['/api/admin/users/7', { banned: true }]]);
     });
 
-    test('the statistics tab loads its own, and has no search box', async () => {
-        fetches.respond(() =>
-            json({
-                days: 30,
-                searches: 0,
-                cards: 0,
-                clicks: 0,
-                popular: [],
-                unstocked: [],
-                daily: [{ day: '2026-12-14', searches: 0, clicks: 0 }]
-            })
-        );
-        history.replaceState(null, '', '/admin?tab=stats');
-        const view = render(<Moderation />);
-        expect(pressed(view)).toContain('Статистика');
-        await view.findByText('Пошуків ще немає.');
-        expect(view.queryByRole('searchbox')).toBeNull();
-        expect(gets()).toEqual(['/api/admin/stats?days=30']);
-    });
-
     test('a failed load says the server could not be reached', async () => {
         fetches.respond(() => new Response(null, { status: 500 }));
         const view = render(<Moderation />);

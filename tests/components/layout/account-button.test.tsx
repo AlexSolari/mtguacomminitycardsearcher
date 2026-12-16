@@ -64,7 +64,8 @@ describe('AccountButton', () => {
             .map((a) => [a.textContent, a.getAttribute('href')]);
         expect(links).toEqual([
             ['Стежити за картами', '/watches'],
-            ['Мої списки', '/lists']
+            ['Мої списки', '/lists'],
+            ['Статистика', '/stats']
         ]);
         view.getByText('@trader');
         view.getByRole('button', { name: 'Вийти' });

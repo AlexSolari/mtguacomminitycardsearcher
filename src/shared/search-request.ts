@@ -3,6 +3,8 @@ export type SearchRequest = {
     cards: string[];
     // a search's first request: batched shops send its cards without waiting for their batch window
     urgent?: boolean;
+    // opened from the statistics page (/stats): not counted in them (ADR 0018)
+    fromStats?: boolean;
 };
 
 // A search's first cards go in a request of their own, sent before the rest, marked `urgent` (unless the list is

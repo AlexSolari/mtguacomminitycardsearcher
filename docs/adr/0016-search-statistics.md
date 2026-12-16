@@ -1,6 +1,6 @@
 # 0016. Search statistics: what was searched and opened, never who
 
-Status: Accepted, 2026-12-13.
+Status: Accepted, 2026-12-13. Amended by ADR 0018: the statistics are their own page (`/stats`) for every signed-in user, and the trending table is replaced by the top cards' searches day by day.
 
 ## Context
 

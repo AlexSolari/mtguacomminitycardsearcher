@@ -65,7 +65,8 @@ export const MAX_PENDING_CARDS = 3 * MAX_CARDS_PER_REQUEST;
 
 export type ClientLimits = { rate: RateLimiter; maxPendingCards: number };
 
-// Told of each card search that finished (not aborted, not failed), for the moderators' statistics (StatsStore).
+// Told of each card search that finished (not aborted, not failed, not opened from the statistics), for the
+// statistics (StatsStore).
 // `known`: the name was placed as a card.
 export type SearchRecorder = (
     visitor: string,
@@ -73,7 +74,7 @@ export type SearchRecorder = (
     known: boolean
 ) => void;
 
-// POST /api/search {cards: string[], urgent?: true} (SearchRequest) → NDJSON, one SearchUpdate per line. Each card
+// POST /api/search {cards: string[], urgent?: true, fromStats?: true} (SearchRequest) → NDJSON, one SearchUpdate per line. Each card
 // gets a line every time one of its shops finishes, so a slow shop (Kartoteka) doesn't hold back the others; the
 // card's last line has no `pending`.
 // Lines come in whatever order the shops finish, so each carries the card's index in `cards`.
@@ -83,7 +84,7 @@ export type SearchRecorder = (
 // the card's real name; the result's `card` is then that name, and `typed` keeps what was sent.
 // A name that can't be a card (see isSearchableName) isn't searched; it gets an empty result at once.
 // A client over its limits (see ClientLimits) gets a 429 with Retry-After, and nothing is searched.
-// Each finished card search goes to `record`.
+// Each finished card search goes to `record`, unless the request is marked `fromStats`.
 export function searchHandler(
     cardSearch: CardSearch,
     limits: ShopLimits,
@@ -122,7 +123,8 @@ export function searchHandler(
             card: string,
             resolved: Promise<ResolvedName>,
             onUpdate: (partial: SearchResult) => void,
-            urgent: boolean
+            urgent: boolean,
+            counted: boolean
         ): Promise<SearchResult> => {
             const { name, fullName, foundBy } = await resolved;
             const withTyped = (result: SearchResult) =>
@@ -153,7 +155,7 @@ export function searchHandler(
                 )
             );
             // an aborted search's shops may not all have answered
-            if (!req.signal.aborted) {
+            if (counted && !req.signal.aborted) {
                 try {
                     record(visitor, result, foundBy !== undefined);
                 } catch (error) {
@@ -170,7 +172,11 @@ export function searchHandler(
                 { status: 413 }
             );
         }
-        let body: { cards?: unknown[]; urgent?: unknown } | null = null;
+        let body: {
+            cards?: unknown[];
+            urgent?: unknown;
+            fromStats?: unknown;
+        } | null = null;
         try {
             body = JSON.parse(text);
         } catch {
@@ -185,6 +191,8 @@ export function searchHandler(
         const cards = searched.map((c) => c.card);
         // only a request marked urgent, and only its first few cards (see FIRST_REQUEST_CARDS)
         const urgentCards = body?.urgent === true ? FIRST_REQUEST_CARDS : 0;
+        // opened from the statistics: not counted, or browsing them would push their cards up (ADR 0018)
+        const counted = body?.fromStats !== true;
         logger.info('search', {
             cards: cards.slice(0, LOGGED_NAMES),
             count: cards.length,
@@ -254,7 +262,8 @@ export function searchHandler(
                             card,
                             resolved[i]!,
                             (partial) => send({ index, result: partial }),
-                            i < urgentCards
+                            i < urgentCards,
+                            counted
                         );
                         send({ index, result });
                     } catch (err) {

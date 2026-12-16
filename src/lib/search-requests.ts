@@ -12,8 +12,10 @@ export const SMALL_LIST_CARDS = 4;
 // FIRST_REQUEST_CARDS cards go first, marked urgent, so they reach the name lookup and the batched shops ahead of the
 // rest and the top of the list fills in sooner; the rest go MAX_CARDS_PER_REQUEST at a time: the server paces each
 // shop itself (see ShopLimits in search-route.ts), so a list is sent whole, and batched shops look it all up at once. A small list is one request.
+// `fromStats` marks every request of a search the statistics page opened, so it isn't counted in them.
 export function searchRequests(
-    names: string[]
+    names: string[],
+    fromStats = false
 ): { start: number; request: SearchRequest }[] {
     const small = names.length <= SMALL_LIST_CARDS;
     const requests: { start: number; request: SearchRequest }[] = [];
@@ -24,10 +26,11 @@ export function searchRequests(
             start + (first ? FIRST_REQUEST_CARDS : MAX_CARDS_PER_REQUEST)
         );
         const cards = names.slice(start, end);
-        requests.push({
-            start,
-            request: first ? { cards, urgent: true } : { cards }
-        });
+        const request: SearchRequest = first
+            ? { cards, urgent: true }
+            : { cards };
+        if (fromStats) request.fromStats = true;
+        requests.push({ start, request });
         start = end;
     }
     return requests;

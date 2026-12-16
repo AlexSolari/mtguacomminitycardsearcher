@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { growth, nextSort, sortStats, statsXlsx } from '@/lib/stats-table';
+import { nextSort, sortStats, statsXlsx, trendXlsx } from '@/lib/stats-table';
 import type { CardStat } from '@/shared/stats';
 import { unzip } from './unzip';
 
@@ -102,39 +102,7 @@ describe('sortStats', () => {
     });
 });
 
-test('growth is the searches gained, all of them for a new card; sorting by it breaks ties by searches', () => {
-    const rows = [
-        stat('Opt', { searches: 6, previous: 4 }),
-        stat('Daze', { searches: 3, previous: 0 }),
-        stat('Sol Ring', { searches: 5, previous: 1 }),
-        stat('Ponder', { searches: 2 })
-    ];
-    expect(rows.map(growth)).toEqual([2, 3, 4, 2]);
-    expect(names(sortStats(rows, nextSort(null, 'growth')))).toEqual([
-        'Sol Ring',
-        'Daze',
-        'Opt',
-        'Ponder'
-    ]);
-});
-
 describe('statsXlsx', () => {
-    test("trend adds the earlier period's searches after the searches", () => {
-        const sheet = unzip(
-            statsXlsx(
-                'Набирають популярності',
-                [stat('Daze', { searches: 5, previous: 2 }), stat('Opt')],
-                true
-            )
-        ).get('xl/worksheets/sheet1.xml')!;
-        expect(sheet).toContain(
-            '<c r="C1" s="1" t="inlineStr"><is><t xml:space="preserve">Пошуки в попередньому періоді</t></is></c>'
-        );
-        expect(sheet).toContain('<c r="B2"><v>5</v></c><c r="C2"><v>2</v></c>');
-        expect(sheet).toContain('<c r="C3"><v>0</v></c>');
-        expect(sheet).toContain('<autoFilter ref="A1:I3"/>');
-    });
-
     test('a sheet named after the table, a header row, then a row per card in the given order', () => {
         const sheets = unzip(
             statsXlsx('Найпопулярніші карти', [
@@ -162,4 +130,59 @@ describe('statsXlsx', () => {
         );
         expect(sheet).toContain('<autoFilter ref="A1:H3"/>');
     });
+});
+
+test("trendXlsx: a row per day, oldest first, and a column per card of the chart's measure", () => {
+    const sheet = unzip(
+        trendXlsx(
+            'Топ-10 карт за днями',
+            [
+                { day: '2026-12-12', searches: 3, clicks: 0 },
+                { day: '2026-12-13', searches: 4, clicks: 1 }
+            ],
+            [
+                { card: 'Sol Ring', searches: [2, 3], clicks: [0, 5] },
+                {
+                    card: 'A very long card name, longer than thirty',
+                    searches: [1],
+                    clicks: []
+                }
+            ],
+            'searches'
+        )
+    ).get('xl/worksheets/sheet1.xml')!;
+    expect(sheet).toContain(
+        '<c r="A1" s="1" t="inlineStr"><is><t xml:space="preserve">День</t></is></c>'
+    );
+    expect(sheet).toContain(
+        '<c r="B1" s="1" t="inlineStr"><is><t xml:space="preserve">Sol Ring</t></is></c>'
+    );
+    expect(sheet).toContain(
+        '<c r="A2" t="inlineStr"><is><t xml:space="preserve">2026-12-12</t></is></c><c r="B2"><v>2</v></c><c r="C2"><v>1</v></c>'
+    );
+    // a day a card has no figure for is 0
+    expect(sheet).toContain('<c r="B3"><v>3</v></c><c r="C3"><v>0</v></c>');
+    // widths fit the names, within 10 to 30 characters
+    expect(sheet).toContain(
+        '<col min="2" max="2" width="10" customWidth="1"/>'
+    );
+    expect(sheet).toContain(
+        '<col min="3" max="3" width="30" customWidth="1"/>'
+    );
+});
+
+test('trendXlsx with clicks has the clicks', () => {
+    const sheet = unzip(
+        trendXlsx(
+            'Топ-10 карт за днями',
+            [
+                { day: '2026-12-12', searches: 3, clicks: 0 },
+                { day: '2026-12-13', searches: 4, clicks: 1 }
+            ],
+            [{ card: 'Sol Ring', searches: [2, 3], clicks: [0, 5] }],
+            'clicks'
+        )
+    ).get('xl/worksheets/sheet1.xml')!;
+    expect(sheet).toContain('<c r="B2"><v>0</v></c>');
+    expect(sheet).toContain('<c r="B3"><v>5</v></c>');
 });

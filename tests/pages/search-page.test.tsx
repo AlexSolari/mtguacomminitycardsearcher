@@ -42,6 +42,23 @@ describe('SearchPage', () => {
         );
     });
 
+    test('a link from the statistics searches marked, so it is not counted; the address drops the mark, and searching again counts', async () => {
+        searching();
+        history.replaceState(null, '', '/?q=Sol+Ring&from=stats');
+        const view = render(<SearchPage />);
+
+        await waitFor(() => expect(searchBodies()).toHaveLength(1));
+        expect(searchBodies()[0]).toEqual({
+            cards: ['Sol Ring'],
+            fromStats: true
+        });
+        expect(location.search).toBe('?q=Sol+Ring');
+
+        fireEvent.click(listBar(view));
+        fireEvent.click(searchButton(view));
+        expect(searchBodies()[1]).toEqual({ cards: ['Sol Ring'] });
+    });
+
     test('the landing page has the card list ready for typing, and searches nothing', async () => {
         const view = render(<SearchPage />);
         expect(document.activeElement).toBe(cardList(view));
@@ -71,6 +88,20 @@ describe('SearchPage', () => {
         expect(searchButton(view).textContent).toBe('Шукати заново');
         fireEvent.click(view.getByRole('button', { name: 'Згорнути список' }));
         expect(view.queryByLabelText('Список карт')).toBeNull();
+    });
+
+    test('the landing page invites to the statistics and to adding a list', () => {
+        const view = render(<SearchPage />);
+        expect(
+            view
+                .getByRole('link', { name: /Статистика пошуків/ })
+                .getAttribute('href')
+        ).toBe('/stats');
+        expect(
+            view
+                .getByRole('link', { name: /Додати список/ })
+                .getAttribute('href')
+        ).toBe('/lists');
     });
 
     test('Ctrl+Enter in the list searches', () => {

@@ -7,7 +7,6 @@ import { useAccount } from '@/hooks/use-account';
 // /admin: moderators (ADMIN_TELEGRAM_IDS) approve or reject submitted lists, and ban traders. Approving reads the
 // list at once; approved lists can be read again on demand, all of them or the ones ticked. The search finds lists in
 // any state, by seller, title or link, and shows them in place of the tab; on the "Користувачі" tab it finds users.
-// The "Статистика" tab shows the most searched cards and those no shop had.
 export function AdminPage() {
     const auth = useAccount();
     return (

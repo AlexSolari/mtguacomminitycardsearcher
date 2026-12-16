@@ -7,7 +7,6 @@ import {
 } from '@/components/lists/moderated-list-item';
 import { SellerItem } from '@/components/lists/seller-item';
 import { ModeratedWatches } from '@/components/watches/moderated-watches';
-import { SearchStats } from '@/components/stats/search-stats';
 import { Loading, Notice } from '@/components/layout/page-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -25,14 +24,13 @@ import { reloadIfSignedOut, SERVER_ERROR } from '@/lib/api-error';
 
 const SEARCH_DELAY_MS = 250;
 
-type Tab = ListStatus | 'sellers' | 'watches' | 'stats';
+type Tab = ListStatus | 'sellers' | 'watches';
 const TABS: { tab: Tab; label: string }[] = [
     { tab: 'pending', label: 'На перевірці' },
     { tab: 'approved', label: 'Схвалені' },
     { tab: 'rejected', label: 'Відхилені' },
     { tab: 'sellers', label: 'Користувачі' },
-    { tab: 'watches', label: 'Стеження' },
-    { tab: 'stats', label: 'Статистика' }
+    { tab: 'watches', label: 'Стеження' }
 ];
 
 // The tab is kept in the address (/admin?tab=watches), so reloading the page stays on it; the first tab has none
@@ -53,9 +51,9 @@ function putTabInUrl(tab: Tab) {
     );
 }
 
-// The tabs of lists; the others (users, watches, statistics) load their own
+// The tabs of lists; the others (users, watches) load their own
 const isListTab = (t: Tab): t is ListStatus =>
-    t !== 'sellers' && t !== 'watches' && t !== 'stats';
+    t !== 'sellers' && t !== 'watches';
 const SEARCH_PLACEHOLDERS: Partial<Record<Tab, [string, string]>> = {
     sellers: ['Пошук користувача: @username або ім’я', 'Пошук користувачів'],
     watches: ['Пошук: @користувач, ім’я або карта', 'Пошук стежень']
@@ -139,20 +137,17 @@ export function Moderation() {
 
     return (
         <>
-            {/* the statistics have nothing to search */}
-            {tab !== 'stats' && (
-                <div className='relative'>
-                    <Search className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground' />
-                    <Input
-                        type='search'
-                        value={text}
-                        onChange={(e) => setText(e.target.value)}
-                        placeholder={placeholder}
-                        aria-label={searchLabel}
-                        className='h-10 pl-9'
-                    />
-                </div>
-            )}
+            <div className='relative'>
+                <Search className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground' />
+                <Input
+                    type='search'
+                    value={text}
+                    onChange={(e) => setText(e.target.value)}
+                    placeholder={placeholder}
+                    aria-label={searchLabel}
+                    className='h-10 pl-9'
+                />
+            </div>
 
             {/* filters over one list rather than tabs with panels of their own, so pressed buttons, not a tablist */}
             <div
@@ -176,9 +171,7 @@ export function Moderation() {
             {error && <Notice tone='error'>{error}</Notice>}
             {done && <Notice tone='ok'>{done}</Notice>}
 
-            {tab === 'stats' ? (
-                <SearchStats onError={reloadIfSignedOut} />
-            ) : tab === 'watches' ? (
+            {tab === 'watches' ? (
                 <ModeratedWatches
                     query={query}
                     reloads={reloads}

@@ -24,3 +24,15 @@ export function cardListFromQuery(search: string): string {
     }
     return lines.join('\n');
 }
+
+// The statistics page links its cards to a search marked `from=stats`, which the search page sends as `fromStats`, so
+// browsing the statistics doesn't count in them (ADR 0018). The search then writes its own query, without the mark, so
+// a search changed or shared from there counts.
+const FROM_PARAM = 'from';
+const FROM_STATS = 'stats';
+
+export const statsSearchUrl = (card: string) =>
+    `/${searchQuery([{ name: card, count: 1 }])}&${FROM_PARAM}=${FROM_STATS}`;
+
+export const openedFromStats = (search: string) =>
+    new URLSearchParams(search).get(FROM_PARAM) === FROM_STATS;

@@ -1,26 +1,39 @@
-import { useMemo, useState, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, ArrowUpDown, FileSpreadsheet } from 'lucide-react';
+import { useId, useMemo, useState, type ReactNode } from 'react';
+import {
+    ArrowDown,
+    ArrowUp,
+    ArrowUpDown,
+    ChevronDown,
+    FileSpreadsheet
+} from 'lucide-react';
 import {
     STATS_PERIODS,
+    TREND_CARDS,
     type CardStat,
+    type CardTrend,
+    type DayStat,
     type StatsPeriod,
-    type StatsTable as TableId
+    type StatsTable as TableId,
+    type TrendMeasure
 } from '@/shared/stats';
 import { CARDS, CLICKS, SEARCHES, SHOPS_LOCATIVE, plural } from '@/shared/i18n';
 import { Button } from '@/components/ui/button';
 import { Loading, Notice } from '@/components/layout/page-layout';
 import { DailyCharts } from '@/components/stats/daily-chart';
+import { TrendChart } from '@/components/stats/trend-chart';
 import { SERVER_ERROR } from '@/lib/api-error';
 import { useLoader } from '@/hooks/use-loader';
+import { toggled } from '@/lib/sets';
+import { cn } from '@/lib/utils';
 import { fetchStats, fetchStatsRows } from '@/lib/account-api';
 import { formatDate, formatPrice } from '@/lib/format';
-import { searchQuery } from '@/lib/search-url';
+import { statsSearchUrl } from '@/lib/search-url';
 import { XLSX_TYPE } from '@/lib/xlsx';
 import {
-    growth,
     nextSort,
     sortStats,
     statsXlsx,
+    trendXlsx,
     type StatsSort,
     type StatsSortKey
 } from '@/lib/stats-table';
@@ -32,31 +45,34 @@ const PERIOD_LABELS: Record<StatsPeriod, string> = {
     365: 'Рік'
 };
 
-// what trending compares with, after "з" / "за"
-const PREVIOUS_LABELS: Record<StatsPeriod, [string, string]> = {
-    7: ['попереднім тижнем', 'попередній тиждень'],
-    30: ['попередніми 30 днями', 'попередні 30 днів'],
-    90: ['попередніми 90 днями', 'попередні 90 днів'],
-    365: ['попереднім роком', 'попередній рік']
-};
+const TREND_TITLE = `Топ-${TREND_CARDS} карт за днями`;
 
-// The moderators' "Статистика" tab (/admin): the most searched cards, those searched more than in the period before
-// (trending), and those no shop had, over a period. A
-// visitor's searches for a card count once a day, and only names placed as cards count (ADR 0016). `onError` gets a
-// failed load (a 401 reloads the page).
+// The page's foldable sections
+type Section = TableId | 'trend';
+
+// The statistics (/stats, StatsPage): the most searched cards, the top ones' searches day by day, and those no shop
+// had, over a period. A visitor's searches for a card count once a day, and only names placed as cards count
+// (ADR 0016). `onError` gets a failed load (a 401 reloads the page).
 export function SearchStats({
     onError
 }: {
     onError: (err: unknown) => boolean;
 }) {
     const [days, setDays] = useState<StatsPeriod>(STATS_PERIODS[0]);
+    // the sections folded to their title; kept here, so loading another period doesn't open them again
+    const [folded, setFolded] = useState<ReadonlySet<Section>>(new Set());
     const data = useLoader(() => fetchStats(days), [days], onError);
+    const fold = (section: Section) => ({
+        open: !folded.has(section),
+        onToggle: () => setFolded((f) => toggled(f, section))
+    });
     // where a table's full rows come from, for its download
     const source = (table: TableId) => ({
         table,
         days: data!.days,
         total: data!.counts?.[table],
-        onError
+        onError,
+        ...fold(table)
     });
 
     return (
@@ -93,23 +109,17 @@ export function SearchStats({
                         одного відвідувача рахуються раз на день.
                     </p>
                     <DailyCharts days={data.daily} />
+                    <Trend
+                        days={data.daily ?? []}
+                        trend={data.trend ?? []}
+                        period={data.days}
+                        {...fold('trend')}
+                    />
                     <StatsTable
                         title='Найпопулярніші карти'
                         empty='Пошуків ще немає.'
                         rows={data.popular}
                         {...source('popular')}
-                    />
-                    <StatsTable
-                        title='Набирають популярності'
-                        note={trendNote(data.days, data.previous)}
-                        empty={
-                            data.previous
-                                ? 'Жодна карта не набирає популярності.'
-                                : `Порівнювати ні з чим: пошуків за ${PREVIOUS_LABELS[data.days][1]} не збережено.`
-                        }
-                        rows={data.trending ?? []}
-                        {...source('trending')}
-                        trend
                     />
                     <StatsTable
                         title='Карти, яких немає в жодному магазині'
@@ -123,6 +133,138 @@ export function SearchStats({
     );
 }
 
+// A section whose title folds it to the title and what's beside it (`aside`, `actions`)
+function FoldableSection({
+    title,
+    aside,
+    actions,
+    open,
+    onToggle,
+    children
+}: {
+    title: string;
+    aside?: ReactNode;
+    actions?: ReactNode;
+    open: boolean;
+    onToggle: () => void;
+    children: ReactNode;
+}) {
+    const bodyId = useId();
+    return (
+        <section className='grid gap-2'>
+            <div className='flex flex-wrap items-center justify-between gap-2'>
+                <div className='flex flex-wrap items-baseline gap-x-3'>
+                    <h2 className='text-lg font-semibold'>
+                        <button
+                            type='button'
+                            aria-expanded={open}
+                            aria-controls={bodyId}
+                            onClick={onToggle}
+                            className='inline-flex items-center gap-1.5 rounded-md outline-none hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50'
+                        >
+                            <ChevronDown
+                                aria-hidden
+                                className={cn(
+                                    'size-5 shrink-0 transition-transform',
+                                    !open && '-rotate-90'
+                                )}
+                            />
+                            {title}
+                        </button>
+                    </h2>
+                    {aside}
+                </div>
+                {actions}
+            </div>
+            <div
+                id={bodyId}
+                hidden={!open}
+                className={cn('grid gap-2', !open && 'hidden')}
+            >
+                {children}
+            </div>
+        </section>
+    );
+}
+
+const MEASURES: [TrendMeasure, string][] = [
+    ['searches', 'Пошуки'],
+    ['clicks', 'Переходи']
+];
+
+// The period's TREND_CARDS most searched cards, a line each of their searches or clicks per day, with an .xlsx of
+// what it shows
+function Trend({
+    days,
+    trend,
+    period,
+    open,
+    onToggle
+}: {
+    days: DayStat[];
+    trend: CardTrend[]; // empty from a server before the chart
+    period: StatsPeriod;
+    open: boolean;
+    onToggle: () => void;
+}) {
+    const [measure, setMeasure] = useState<TrendMeasure>('searches');
+    const save = () =>
+        saveXlsx(
+            trendXlsx(TREND_TITLE, days, trend, measure),
+            `trend-${measure}-${period}d`
+        );
+    return (
+        <FoldableSection
+            title={TREND_TITLE}
+            open={open}
+            onToggle={onToggle}
+            actions={
+                trend.length > 0 && (
+                    <Button variant='outline' size='sm' onClick={save}>
+                        <FileSpreadsheet aria-hidden />
+                        Excel
+                    </Button>
+                )
+            }
+        >
+            {trend.length === 0 || days.length === 0 ? (
+                <p className='text-muted-foreground'>
+                    Немає пошуків за цей період.
+                </p>
+            ) : (
+                <>
+                    <div className='flex flex-wrap items-center justify-between gap-2'>
+                        <p className='text-sm text-muted-foreground'>
+                            Найпопулярніші карти періоду щодня. Оберіть карту,
+                            щоб виділити її лінію.
+                        </p>
+                        <div
+                            role='group'
+                            aria-label='Що показати'
+                            className='flex gap-1'
+                        >
+                            {MEASURES.map(([m, label]) => (
+                                <Button
+                                    key={m}
+                                    aria-pressed={measure === m}
+                                    variant={
+                                        measure === m ? 'secondary' : 'ghost'
+                                    }
+                                    size='sm'
+                                    onClick={() => setMeasure(m)}
+                                >
+                                    {label}
+                                </Button>
+                            ))}
+                        </div>
+                    </div>
+                    <TrendChart days={days} trend={trend} measure={measure} />
+                </>
+            )}
+        </FoldableSection>
+    );
+}
+
 type Column = { column: StatsSortKey; label: string; numeric?: boolean };
 const COLUMNS: Column[] = [
     { column: 'card', label: 'Карта' },
@@ -131,67 +273,45 @@ const COLUMNS: Column[] = [
     { column: 'lastAt', label: 'Востаннє' },
     { column: 'stock', label: 'Наявність' }
 ];
-// trending's columns: the change after the searches
-const TREND_COLUMNS: Column[] = [
-    ...COLUMNS.slice(0, 2),
-    { column: 'growth', label: 'Зміна', numeric: true },
-    ...COLUMNS.slice(2)
-];
-
-// What the trending table compares with, and a warning when the saved searches don't reach back to its start
-function trendNote(
-    days: StatsPeriod,
-    previous: { from: number; complete: boolean } | null
-) {
-    if (!previous) return undefined;
-    const base = `Порівняно з ${PREVIOUS_LABELS[days][0]}; щонайменше 2 пошуки зараз.`;
-    return previous.complete
-        ? base
-        : `${base} Пошуки зберігаються з ${formatDate(previous.from)}, тож попередній період неповний і зростання може бути завищене.`;
-}
 
 // A table shows the top STATS_ROWS rows the server sent and sorts them by any column. Its .xlsx has every row of the
-// table (fetched when the server cut it), in the same sort.
+// table (fetched when the server cut it), in the same sort. Its title folds it, leaving the title, the count and
+// the download.
 function StatsTable({
     title,
-    note,
     empty,
     rows,
     table,
     days,
     total = rows.length,
     onError,
-    trend = false
+    open,
+    onToggle
 }: {
     title: string;
-    note?: ReactNode;
     empty: string;
     rows: CardStat[];
     table: TableId;
     days: StatsPeriod;
     total?: number; // rows in full; undefined from a server before counts
     onError: (err: unknown) => boolean;
-    trend?: boolean; // with the change since the period before
+    open: boolean;
+    onToggle: () => void;
 }) {
     const [sort, setSort] = useState<StatsSort | null>(null);
     const [saving, setSaving] = useState(false);
     const [failed, setFailed] = useState(false);
     const sorted = useMemo(() => sortStats(rows, sort), [rows, sort]);
-    const columns = trend ? TREND_COLUMNS : COLUMNS;
     const cut = total > rows.length;
+    const file = `${table}-${days}d`;
 
     const save = async () => {
         setFailed(false);
-        if (!cut) return download(sorted, title, `${table}-${days}d`, trend);
+        if (!cut) return saveXlsx(statsXlsx(title, sorted), file);
         setSaving(true);
         try {
             const all = await fetchStatsRows(table, days);
-            download(
-                sortStats(all.rows, sort),
-                title,
-                `${table}-${days}d`,
-                trend
-            );
+            saveXlsx(statsXlsx(title, sortStats(all.rows, sort)), file);
         } catch (err) {
             setFailed(true);
             onError(err);
@@ -201,17 +321,19 @@ function StatsTable({
     };
 
     return (
-        <section className='grid gap-2'>
-            <div className='flex flex-wrap items-center justify-between gap-2'>
-                <div className='flex flex-wrap items-baseline gap-x-3'>
-                    <h2 className='text-lg font-semibold'>{title}</h2>
-                    {cut && (
-                        <span className='text-sm text-muted-foreground'>
-                            Топ {rows.length} з {total}
-                        </span>
-                    )}
-                </div>
-                {rows.length > 0 && (
+        <FoldableSection
+            title={title}
+            open={open}
+            onToggle={onToggle}
+            aside={
+                cut && (
+                    <span className='text-sm text-muted-foreground'>
+                        Топ {rows.length} з {total}
+                    </span>
+                )
+            }
+            actions={
+                rows.length > 0 && (
                     <Button
                         variant='outline'
                         size='sm'
@@ -221,9 +343,9 @@ function StatsTable({
                         <FileSpreadsheet aria-hidden />
                         {cut ? `Excel, усі ${total}` : 'Excel'}
                     </Button>
-                )}
-            </div>
-            {note && <p className='text-sm text-muted-foreground'>{note}</p>}
+                )
+            }
+        >
             {failed && (
                 <p role='alert' className='text-sm text-destructive'>
                     {SERVER_ERROR}
@@ -236,7 +358,7 @@ function StatsTable({
                     <table className='w-full text-sm'>
                         <thead className='text-left text-muted-foreground'>
                             <tr className='border-b'>
-                                {columns.map((col) => (
+                                {COLUMNS.map((col) => (
                                     <SortHeader
                                         key={col.column}
                                         {...col}
@@ -256,7 +378,7 @@ function StatsTable({
                                 >
                                     <td className='px-3 py-2'>
                                         <a
-                                            href={`/${searchQuery([{ name: row.card, count: 1 }])}`}
+                                            href={statsSearchUrl(row.card)}
                                             className='text-primary hover:underline'
                                         >
                                             {row.card}
@@ -265,11 +387,6 @@ function StatsTable({
                                     <td className='px-3 py-2 text-right tabular-nums'>
                                         {row.searches}
                                     </td>
-                                    {trend && (
-                                        <td className='px-3 py-2 text-right whitespace-nowrap tabular-nums'>
-                                            {change(row)}
-                                        </td>
-                                    )}
                                     <td className='px-3 py-2 text-right tabular-nums'>
                                         {row.clicks}
                                     </td>
@@ -285,7 +402,7 @@ function StatsTable({
                     </table>
                 </div>
             )}
-        </section>
+        </FoldableSection>
     );
 }
 
@@ -326,38 +443,15 @@ function SortHeader({
     );
 }
 
-// Saves the rows as `<file>-<date>.xlsx`, a sheet named after the table
-function download(
-    rows: CardStat[],
-    title: string,
-    file: string,
-    trend: boolean
-) {
-    const blob = new Blob([statsXlsx(title, rows, trend) as BlobPart], {
-        type: XLSX_TYPE
-    });
+// Saves an .xlsx as `stats-<file>-<date>.xlsx`
+function saveXlsx(bytes: Uint8Array, file: string) {
+    const blob = new Blob([bytes as BlobPart], { type: XLSX_TYPE });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = `stats-${file}-${new Date().toISOString().slice(0, 10)}.xlsx`;
     a.click();
     URL.revokeObjectURL(url);
-}
-
-// "+5 з 2", or "нова" for a card not searched in the period before
-function change(row: CardStat) {
-    if (!row.previous)
-        return (
-            <span className='text-emerald-700 dark:text-emerald-400'>нова</span>
-        );
-    return (
-        <>
-            <span className='text-emerald-700 dark:text-emerald-400'>
-                +{growth(row)}
-            </span>{' '}
-            <span className='text-muted-foreground'>з {row.previous}</span>
-        </>
-    );
 }
 
 // what the card's latest search found

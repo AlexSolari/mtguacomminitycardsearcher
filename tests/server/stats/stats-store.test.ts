@@ -5,12 +5,8 @@ import type {
     OfferClick,
     SearchResult
 } from '@/shared/search-result';
-import {
-    KEEP_DAYS,
-    MIN_TRENDING_SEARCHES,
-    StatsStore,
-    summarize
-} from '@/server/stats/stats-store';
+import { KEEP_DAYS, StatsStore, summarize } from '@/server/stats/stats-store';
+import { TREND_CARDS } from '@/shared/stats';
 import { openTestDatabase } from '../test-database';
 
 const DAY = 24 * 60 * 60_000;
@@ -320,70 +316,49 @@ describe('StatsStore', () => {
         ]);
     });
 
-    test('trending ranks cards by the searches they gained over the span before, at least two now', () => {
-        // `count` searches of `card` by different visitors, `daysAgo` days before NOON
-        const searches = (
-            card: string,
-            daysAgo: number,
-            count: number,
-            known = true
-        ) => {
-            now = NOON - daysAgo * DAY;
-            for (let i = 0; i < count; i++)
-                stats.recordSearch(
-                    `${card}-${daysAgo}-${i}`,
-                    found(card),
-                    known
-                );
+    test("trend is the period's most searched cards, each with its searches and clicks on each Kyiv day", () => {
+        const search = (at: number, visitor: string, card: string) => {
+            now = at;
+            stats.recordSearch(visitor, found(card), card !== 'Sol Rnig');
         };
-        // now: the last 7 days; before: the 7 before that
-        searches('Sol Ring', 1, 6);
-        searches('Sol Ring', 10, 2); // +4
-        searches('Daze', 2, 5); // new: +5
-        searches('Opt', 1, 3);
-        searches('Opt', 9, 3); // flat
-        searches('Brainstorm', 1, 2);
-        searches('Brainstorm', 8, 4); // falling
-        searches('Ponder', 1, 1); // new, but once
-        searches('Lightning Bolt', 3, 3);
-        searches('Lightning Bolt', 20, 9); // before the earlier span: new
-        searches('Sol Rnig', 1, 9, false); // not a card
+        const today = Date.UTC(2026, 11, 14, 8);
+        const since = today - 3 * DAY;
+        expect(stats.trend(since, 3, 10, today)).toEqual([]);
 
-        now = NOON;
-        stats.recordClick({ ...CLICK, card: 'Daze' });
-        const since = NOON - 7 * DAY;
-        const trending = stats.trending(since, since - 7 * DAY, 10);
-        expect(trending.map((c) => [c.card, c.searches, c.previous])).toEqual([
-            ['Daze', 5, 0],
-            ['Sol Ring', 6, 2],
-            ['Lightning Bolt', 3, 0]
+        search(Date.UTC(2026, 11, 13, 10), 'a', 'Sol Ring');
+        search(Date.UTC(2026, 11, 13, 10), 'b', 'Sol Ring');
+        // the 14th in Kyiv
+        search(Date.UTC(2026, 11, 13, 22, 30), 'c', 'Sol Ring');
+        search(Date.UTC(2026, 11, 14, 7), 'd', 'Sol Ring');
+        search(Date.UTC(2026, 11, 12, 10), 'a', 'Daze');
+        search(Date.UTC(2026, 11, 14, 7), 'b', 'Daze');
+        // in the period, so it counts toward the ranking, but before its first Kyiv day
+        search(Date.UTC(2026, 11, 11, 12), 'z', 'Daze');
+        // before the period
+        search(Date.UTC(2026, 11, 10, 12), 'a', 'Opt');
+        search(Date.UTC(2026, 11, 13, 10), 'a', 'Sol Rnig'); // not a card
+        const click = (at: number, card: string) => {
+            now = at;
+            stats.recordClick({ ...CLICK, card });
+        };
+        click(Date.UTC(2026, 11, 14, 7), 'Sol Ring');
+        click(Date.UTC(2026, 11, 14, 7), 'SOL RING'); // the same card
+        click(Date.UTC(2026, 11, 12, 10), 'Daze');
+        click(Date.UTC(2026, 11, 11, 12), 'Daze'); // before the first day
+        click(Date.UTC(2026, 11, 13, 10), 'Opt'); // not among the cards
+
+        expect(stats.trend(since, 3, 10, today)).toEqual([
+            { card: 'Sol Ring', searches: [0, 2, 2], clicks: [0, 0, 2] },
+            { card: 'Daze', searches: [1, 0, 1], clicks: [1, 0, 0] }
         ]);
-        expect(trending[0]).toMatchObject({ clicks: 1, traders: false });
-        expect(MIN_TRENDING_SEARCHES).toBe(2);
-        expect(stats.trending(since, since - 7 * DAY, 2)).toHaveLength(2);
-        expect(stats.trending(since, since - 7 * DAY)).toHaveLength(3);
-        // counts are of the whole tables, whatever the limit; no comparison, no trending
-        expect(stats.counts(since, since - 7 * DAY)).toEqual({
-            popular: 6,
-            trending: 3,
-            unstocked: 6
-        });
-        expect(stats.counts(since, null).trending).toBe(0);
-        expect(stats.unstocked(since)).toHaveLength(6);
-        // the popular list stays without `previous`
-        expect(stats.popular(since, 1)[0]).not.toHaveProperty('previous');
-    });
-
-    test('firstSearchAt is the oldest saved search of a card, or null', () => {
-        expect(stats.firstSearchAt()).toBeNull();
-        now = NOON - 3 * DAY;
-        stats.recordSearch('a', found('Sol Rnig'), false);
-        expect(stats.firstSearchAt()).toBeNull();
-        now = NOON - 2 * DAY;
-        stats.recordSearch('a', found('Daze'), true);
-        now = NOON;
-        stats.recordSearch('b', found('Daze'), true);
-        expect(stats.firstSearchAt()).toBe(NOON - 2 * DAY);
+        expect(stats.trend(since, 3, 1, today)).toEqual([
+            { card: 'Sol Ring', searches: [0, 2, 2], clicks: [0, 0, 2] }
+        ]);
+        // by default, TREND_CARDS cards to the store's clock
+        now = today;
+        expect(stats.trend(since, 3)).toHaveLength(2);
+        expect(TREND_CARDS).toBe(10);
+        expect(stats.counts(since)).toEqual({ popular: 2, unstocked: 2 });
     });
 
     test('by default, rows are timed by the clock', () => {

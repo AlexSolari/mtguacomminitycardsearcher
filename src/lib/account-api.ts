@@ -103,10 +103,10 @@ export const removeAnyWatch = (id: number) =>
     api<void>(`/api/admin/watches/${id}`, { method: 'DELETE' });
 // lists in any state, by seller, title or link
 export const fetchStats = (days: StatsPeriod) =>
-    api<SearchStats>(`/api/admin/stats?days=${days}`);
+    api<SearchStats>(`/api/stats?days=${days}`);
 // all of a statistics table's rows, for its Excel download
 export const fetchStatsRows = (table: StatsTable, days: StatsPeriod) =>
-    api<StatsRows>(`/api/admin/stats/${table}?days=${days}`);
+    api<StatsRows>(`/api/stats/${table}?days=${days}`);
 
 export const searchLists = (query: string) =>
     api<ModeratedList[]>(

@@ -40,6 +40,19 @@ describe('searchRequests', () => {
         expect(requests.flatMap((r) => r.request.cards)).toEqual(names(250));
     });
 
+    test('a search from the statistics marks every request', () => {
+        const requests = searchRequests(names(150), true);
+        expect(requests.map((r) => r.request.fromStats)).toEqual([
+            true,
+            true,
+            true
+        ]);
+        expect(requests[0]!.request.urgent).toBe(true);
+        expect(searchRequests(names(150))[1]!.request).not.toHaveProperty(
+            'fromStats'
+        );
+    });
+
     test('an empty list sends nothing', () => {
         expect(searchRequests([])).toEqual([]);
     });

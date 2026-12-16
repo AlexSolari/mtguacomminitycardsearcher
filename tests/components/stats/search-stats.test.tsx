@@ -30,18 +30,18 @@ const STATS: Stats = {
         stat('Sol Ring', { searches: 7, clicks: 5, shops: 4, minPrice: 95 }),
         stat('Daze', { searches: 3, traders: true, failed: true })
     ],
-    trending: [
-        stat('Daze', { searches: 3, previous: 0 }),
-        stat('Sol Ring', { searches: 7, previous: 2 })
+    // a figure per day of `daily`
+    trend: [
+        { card: 'Sol Ring', searches: [2, 4, 1], clicks: [1, 0, 0] },
+        { card: 'Daze', searches: [1, 2, 0], clicks: [0, 1, 3] }
     ],
-    previous: { from: Date.UTC(2026, 9, 15), complete: true },
     unstocked: [stat('Daze', { searches: 3, traders: true, failed: true })],
     daily: [
         { day: '2026-12-12', searches: 4, clicks: 1 },
         { day: '2026-12-13', searches: 7, clicks: 2 },
         { day: '2026-12-14', searches: 1, clicks: 0 }
     ],
-    counts: { popular: 2, trending: 2, unstocked: 1 }
+    counts: { popular: 2, unstocked: 1 }
 };
 
 const table = (view: ReturnType<typeof render>, name: string) =>
@@ -83,13 +83,12 @@ describe('SearchStats', () => {
         fetches.respond(() => json(STATS));
         const view = render(<SearchStats onError={() => false} />);
         await view.findByText(/12 пошуків, 5 карт, 3 переходи/);
-        expect(fetches.calls.map((c) => c.url)).toEqual([
-            '/api/admin/stats?days=30'
-        ]);
+        expect(fetches.calls.map((c) => c.url)).toEqual(['/api/stats?days=30']);
 
         const popular = within(table(view, 'Найпопулярніші карти'));
         const link = popular.getByRole('link', { name: 'Sol Ring' });
-        expect(link.getAttribute('href')).toBe('/?q=Sol+Ring');
+        // marked, so opening it isn't counted as a search
+        expect(link.getAttribute('href')).toBe('/?q=Sol+Ring&from=stats');
         expect(popular.getByText('в 4 магазинах, від 95 ₴')).toBeTruthy();
         const row = link.closest('tr')!;
         expect(
@@ -165,63 +164,144 @@ describe('SearchStats', () => {
         ).toEqual(['1/0', '7/2', '4/1']);
     });
 
-    test('trending cards show what they gained over the period before, and sort by it', async () => {
+    test("the top cards' searches per day: a line each, one picked in the legend, a crosshair over every card", async () => {
         fetches.respond(() => json(STATS));
         const view = render(<SearchStats onError={() => false} />);
         await view.findByText(/12 пошуків/);
-        const trending = within(table(view, 'Набирають популярності'));
-        expect(
-            trending.getByText(
-                'Порівняно з попередніми 30 днями; щонайменше 2 пошуки зараз.'
-            )
-        ).toBeTruthy();
-        const cells = () =>
-            trending
-                .getAllByRole('row')
-                .slice(1)
-                .map((r) =>
-                    [...r.querySelectorAll('td')]
-                        .slice(0, 3)
-                        .map((td) => td.textContent)
-                        .join('|')
-                );
-        expect(cells()).toEqual(['Daze|3|нова', 'Sol Ring|7|+5 з 2']);
-        fireEvent.click(trending.getByRole('button', { name: 'Зміна' }));
-        expect(cells()).toEqual(['Sol Ring|7|+5 з 2', 'Daze|3|нова']);
-        // the other tables have no change column
-        expect(
-            within(table(view, 'Найпопулярніші карти')).queryByRole(
-                'columnheader',
-                { name: 'Зміна' }
-            )
-        ).toBeNull();
+        const trend = within(table(view, 'Топ-10 карт за днями'));
+        const plot = trend.getByRole('img');
+        const legend = (card: RegExp) =>
+            trend.getByRole('button', { name: card });
+
+        // the most searched card is picked at first
+        expect(plot.getAttribute('aria-label')).toContain(
+            'Виділено Sol Ring: 7 пошуків'
+        );
+        expect(legend(/^Sol Ring/).getAttribute('aria-pressed')).toBe('true');
+        fireEvent.click(legend(/^Daze/));
+        expect(legend(/^Daze/).getAttribute('aria-pressed')).toBe('true');
+        expect(plot.getAttribute('aria-label')).toContain(
+            'Виділено Daze: 3 пошуки'
+        );
+        // pointing at a card shows it until the pointer leaves the legend
+        fireEvent.pointerEnter(legend(/^Sol Ring/));
+        expect(plot.getAttribute('aria-label')).toContain('Виділено Sol Ring');
+        fireEvent.pointerLeave(
+            trend.getByRole('group', { name: 'Виділити карту' })
+        );
+        expect(plot.getAttribute('aria-label')).toContain('Виділено Daze');
+        fireEvent.focus(legend(/^Sol Ring/));
+        expect(plot.getAttribute('aria-label')).toContain('Виділено Sol Ring');
+        fireEvent.blur(legend(/^Sol Ring/));
+
+        // the crosshair lists every card that day, most searched first; ↑/↓ pick another card
+        fireEvent.focus(plot);
+        expect(view.getByRole('status').textContent).toBe(
+            'сьогодні1Sol Ring0Daze'
+        );
+        fireEvent.keyDown(plot, { key: 'ArrowLeft' });
+        expect(view.getByRole('status').textContent).toMatch(
+            /^13.*4Sol Ring2Daze$/
+        );
+        fireEvent.keyDown(plot, { key: 'Home' });
+        expect(view.getByRole('status').textContent).toMatch(
+            /^12.*2Sol Ring1Daze$/
+        );
+        fireEvent.keyDown(plot, { key: 'ArrowDown' });
+        expect(legend(/^Sol Ring/).getAttribute('aria-pressed')).toBe('true');
+        fireEvent.keyDown(plot, { key: 'ArrowUp' });
+        expect(legend(/^Daze/).getAttribute('aria-pressed')).toBe('true');
+        fireEvent.keyDown(plot, { key: 'End' });
+        fireEvent.keyDown(plot, { key: 'Tab' });
+        expect(view.getByRole('status').textContent).toMatch(/^сьогодні/);
+        fireEvent.blur(plot);
+        expect(view.queryByRole('status')).toBeNull();
+
+        // the pointer snaps to the nearest day; happy-dom lays nothing out, so give the plot a width
+        plot.getBoundingClientRect = () => ({ left: 0, width: 200 }) as DOMRect;
+        fireEvent.pointerMove(plot, { clientX: 90 });
+        expect(view.getByRole('status').textContent).toMatch(/^13/);
+        fireEvent.pointerLeave(plot);
+        expect(view.queryByRole('status')).toBeNull();
+
+        // no table: the Excel has the figures
+        expect(trend.queryByRole('table')).toBeNull();
     });
 
-    test('trending warns when the period before is only partly saved, and says when there is nothing to compare with', async () => {
-        fetches.respond(() =>
-            json({
-                ...STATS,
-                previous: { from: Date.UTC(2026, 11, 1, 12), complete: false }
-            })
-        );
+    test('the top cards switch between searches and clicks; the Excel follows', async () => {
+        const downloads = captureDownloads();
+        try {
+            fetches.respond(() => json(STATS));
+            const view = render(<SearchStats onError={() => false} />);
+            await view.findByText(/12 пошуків/);
+            const trend = within(table(view, 'Топ-10 карт за днями'));
+            const plot = trend.getByRole('img');
+            const measure = (name: string) =>
+                within(
+                    trend.getByRole('group', { name: 'Що показати' })
+                ).getByRole('button', { name });
+            expect(measure('Пошуки').getAttribute('aria-pressed')).toBe('true');
+            expect(plot.getAttribute('aria-label')).toMatch(
+                /^2 найпопулярніших карт за днями, пошуки,/
+            );
+
+            fireEvent.click(measure('Переходи'));
+            expect(measure('Переходи').getAttribute('aria-pressed')).toBe(
+                'true'
+            );
+            // the same cards, in the same order, with their clicks
+            expect(plot.getAttribute('aria-label')).toMatch(
+                /^2 найпопулярніших карт за днями, переходи до магазинів,.*Виділено Sol Ring: 1 перехід\.$/
+            );
+            expect(
+                trend.getByRole('group', { name: 'Виділити карту' }).textContent
+            ).toBe('Sol Ring1Daze4');
+            fireEvent.focus(plot);
+            expect(view.getByRole('status').textContent).toBe(
+                'сьогодні3Daze0Sol Ring'
+            );
+            fireEvent.blur(plot);
+
+            fireEvent.click(trend.getByRole('button', { name: 'Excel' }));
+            expect(downloads.names[0]).toMatch(/^stats-trend-clicks-30d-/);
+        } finally {
+            downloads.restore();
+        }
+    });
+
+    test("the top cards' Excel has a row per day; with no searches there is no chart and nothing to download", async () => {
+        const downloads = captureDownloads();
+        try {
+            fetches.respond(() => json(STATS));
+            const view = render(<SearchStats onError={() => false} />);
+            await view.findByText(/12 пошуків/);
+            const trend = within(table(view, 'Топ-10 карт за днями'));
+            fireEvent.click(trend.getByRole('button', { name: 'Excel' }));
+            expect(downloads.names[0]).toMatch(
+                /^stats-trend-searches-30d-\d{4}-\d{2}-\d{2}\.xlsx$/
+            );
+            expect(await sheetCards(downloads.blobs[0]!)).toEqual([
+                'День',
+                '2026-12-12',
+                '2026-12-13',
+                '2026-12-14'
+            ]);
+            expect(fetches.calls).toHaveLength(1);
+        } finally {
+            downloads.restore();
+        }
+
+        fetches.respond(() => json({ ...STATS, trend: [] }));
         const view = render(<SearchStats onError={() => false} />);
-        await view.findByText(/попередній період неповний/);
-        expect(
-            view.getByText(/Пошуки зберігаються з 1 груд\. 2026/)
-        ).toBeTruthy();
-
-        fetches.respond(() =>
-            json({ ...STATS, days: 7, trending: [], previous: null })
+        await view.findByText('Немає пошуків за цей період.');
+        const trend = within(
+            view
+                .getAllByRole('heading', { name: 'Топ-10 карт за днями' })
+                .at(-1)!
+                .closest('section')!
         );
-        fireEvent.click(view.getByRole('button', { name: '7 днів' }));
-        await view.findByText(
-            'Порівнювати ні з чим: пошуків за попередній тиждень не збережено.'
-        );
-        expect(view.queryByText(/Порівняно з/)).toBeNull();
-
-        fetches.respond(() => json({ ...STATS, trending: [] }));
-        fireEvent.click(view.getByRole('button', { name: '30 днів' }));
-        await view.findByText('Жодна карта не набирає популярності.');
+        expect(trend.queryByRole('button', { name: 'Excel' })).toBeNull();
+        expect(trend.queryByRole('img')).toBeNull();
     });
 
     test('no days, as from a server before the charts, is no chart', async () => {
@@ -303,13 +383,13 @@ describe('SearchStats', () => {
             ];
             let full = true;
             fetches.respond(({ url }) =>
-                url.startsWith('/api/admin/stats/')
+                url.startsWith('/api/stats/')
                     ? full
                         ? json({ rows: all })
                         : new Response(null, { status: 500 })
                     : json({
                           ...STATS,
-                          counts: { popular: 4, trending: 2, unstocked: 1 }
+                          counts: { popular: 4, unstocked: 1 }
                       })
             );
             const errors: unknown[] = [];
@@ -321,9 +401,9 @@ describe('SearchStats', () => {
             expect(popular.getByText('Топ 2 з 4')).toBeTruthy();
             // the tables shown in full say nothing
             expect(
-                within(table(view, 'Набирають популярності')).queryByText(
-                    /^Топ/
-                )
+                within(
+                    table(view, 'Карти, яких немає в жодному магазині')
+                ).queryByText(/^Топ/)
             ).toBeNull();
 
             fireEvent.click(popular.getByRole('button', { name: 'Карта' }));
@@ -332,7 +412,7 @@ describe('SearchStats', () => {
             );
             await waitFor(() => expect(downloads.blobs).toHaveLength(1));
             expect(fetches.calls.at(-1)!.url).toBe(
-                '/api/admin/stats/popular?days=30'
+                '/api/stats/popular?days=30'
             );
             expect(await sheetCards(downloads.blobs[0]!)).toEqual([
                 'Карта',
@@ -357,6 +437,39 @@ describe('SearchStats', () => {
         }
     });
 
+    test("a table's title folds it to the title, the count and the download, and it stays folded for another period", async () => {
+        fetches.respond(() => json(STATS));
+        const view = render(<SearchStats onError={() => false} />);
+        await view.findByText(/12 пошуків/);
+        const toggle = () =>
+            view.getByRole('button', { name: 'Найпопулярніші карти' });
+        const popular = () => table(view, 'Найпопулярніші карти');
+        expect(toggle().getAttribute('aria-expanded')).toBe('true');
+        expect(within(popular()).getByRole('table')).toBeTruthy();
+
+        fireEvent.click(toggle());
+        expect(toggle().getAttribute('aria-expanded')).toBe('false');
+        expect(within(popular()).queryByRole('table')).toBeNull();
+        expect(
+            within(popular()).getByRole('button', { name: 'Excel' })
+        ).toBeTruthy();
+        // the others stay open
+        expect(
+            within(
+                table(view, 'Карти, яких немає в жодному магазині')
+            ).getByRole('table')
+        ).toBeTruthy();
+
+        fireEvent.click(view.getByRole('button', { name: '7 днів' }));
+        await view.findByRole('button', { name: '7 днів', pressed: true });
+        await waitFor(() => expect(fetches.calls).toHaveLength(2));
+        await view.findByText(/12 пошуків/);
+        expect(toggle().getAttribute('aria-expanded')).toBe('false');
+
+        fireEvent.click(toggle());
+        expect(within(popular()).getByRole('table')).toBeTruthy();
+    });
+
     test('picking a period loads it', async () => {
         fetches.respond(() => json({ ...STATS, popular: [], unstocked: [] }));
         const view = render(<SearchStats onError={() => false} />);
@@ -368,8 +481,8 @@ describe('SearchStats', () => {
         ).toBeTruthy();
         await view.findByText('Пошуків ще немає.');
         expect(fetches.calls.map((c) => c.url)).toEqual([
-            '/api/admin/stats?days=30',
-            '/api/admin/stats?days=7'
+            '/api/stats?days=30',
+            '/api/stats?days=7'
         ]);
     });
 

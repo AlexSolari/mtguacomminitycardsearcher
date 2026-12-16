@@ -144,12 +144,13 @@ src/
     matching.ts             card name matching
     i18n.ts                 Ukrainian plural forms
   pages/                    search-page.tsx, lists-page.tsx (traders' lists), admin-page.tsx (moderation),
-                            watches-page.tsx (card watches)
+                            watches-page.tsx (card watches), stats-page.tsx (search statistics)
   components/               UI; ui/ holds the shadcn primitives
     search/                 the search page: card-section.tsx renders a card's results, search-summary.tsx the
                             totals, order-planner.tsx the cheapest order; offer-*.tsx the pieces of one offer
     lists/                  the traders' and moderators' pages: their lists, moderation
     watches/                the card watches page: the bot, the form, the watched cards
+    stats/                  the statistics page: the tables and the daily charts
     layout/                 header, footer, page frame, theme toggle
     account.tsx, icons.tsx, shop-badge.tsx  used across pages
   hooks/                    search, deck import, drag-and-drop, filters, theme, account
@@ -196,6 +197,8 @@ src/
                             (list-import-route.ts: POST /api/import-list)
     watches/                card watches: /api/watches (watches-route.ts), storage (watch-store.ts), the checker
                             (watch-checker.ts) and the bot's messages (watch-notifier.ts)
+    stats/                  search statistics: storage (stats-store.ts), /api/stats (stats-route.ts) and the
+                            moderators' weekly digest (weekly-digest.ts)
     telegram/               the bot both write through (telegram-bot.ts): sending, quiet hours, HTML escaping
     time/                   Kyiv's clock (kyiv-time.ts), for the night's list reads and the bot's quiet hours
 ```

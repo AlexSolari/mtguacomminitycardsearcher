@@ -6,6 +6,7 @@ import {
     type PointerEvent as ReactPointerEvent
 } from 'react';
 import {
+    BarChart3,
     Bell,
     ChevronDown,
     ListChecks,
@@ -23,7 +24,7 @@ import { useAccount } from '@/hooks/use-account';
 import { followInApp } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
 
-export type AccountPage = '/watches' | '/lists' | '/admin';
+export type AccountPage = '/watches' | '/lists' | '/stats' | '/admin';
 
 // The signed-in user's pages: the account pages' tabs (AccountLayout) and the account menu's links.
 export const ACCOUNT_PAGES: {
@@ -34,6 +35,7 @@ export const ACCOUNT_PAGES: {
 }[] = [
     { page: '/watches', label: 'Стежити за картами', icon: Bell },
     { page: '/lists', label: 'Мої списки', icon: ListChecks },
+    { page: '/stats', label: 'Статистика', icon: BarChart3 },
     { page: '/admin', label: 'Модерація', icon: ShieldCheck, admin: true }
 ];
 

@@ -960,6 +960,29 @@ describe('searchHandler records', () => {
         ]);
     });
 
+    test('a search opened from the statistics is not recorded, so browsing them does not count; it is still searched', async () => {
+        const { recorded, record } = recorder();
+        const handle = searchHandler(
+            fakeSearch(),
+            limits(),
+            undefined,
+            undefined,
+            undefined,
+            record
+        );
+        const res = await handle(
+            post({ cards: ['Sol Ring'], fromStats: true }),
+            'a'
+        );
+        expect(await finalResults(res)).toEqual([result('Sol Ring')]);
+        expect(recorded).toEqual([]);
+        // anything but true counts
+        await (
+            await handle(post({ cards: ['Opt'], fromStats: 'yes' }), 'a')
+        ).text();
+        expect(recorded.map((r) => r.card)).toEqual(['Opt']);
+    });
+
     test('an aborted search is not recorded: its shops may not all have answered', async () => {
         const { recorded, record } = recorder();
         const controller = new AbortController();

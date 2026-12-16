@@ -7,6 +7,7 @@ import {
     dayTime,
     nearestIndex,
     niceTicks,
+    tooltipPosition,
     tickLabel
 } from '@/lib/stats-chart';
 
@@ -216,11 +217,4 @@ function DailyChart({
             </div>
         </figure>
     );
-}
-
-// The tooltip beside the crosshair, kept inside the plot near its edges
-function tooltipPosition(left: number) {
-    if (left < 20) return { left: `calc(${left}% + 8px)` };
-    if (left > 80) return { right: `calc(${100 - left}% + 8px)` };
-    return { left: `${left}%`, transform: 'translateX(-50%)' };
 }

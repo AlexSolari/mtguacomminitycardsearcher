@@ -1,5 +1,10 @@
 import type { Database } from 'bun:sqlite';
-import type { CardStat, DayStat } from '@/shared/stats';
+import {
+    TREND_CARDS,
+    type CardStat,
+    type CardTrend,
+    type DayStat
+} from '@/shared/stats';
 import type { OfferClick, SearchResult } from '@/shared/search-result';
 import { isArtSeries, isExactMatch, normalize } from '@/shared/matching';
 import { daysEnding, kyivDay } from '@/server/time/kyiv-time';
@@ -11,8 +16,6 @@ const DAY_MS = 24 * HOUR_MS;
 // The day's (visitor, card) pairs already counted. A visitor id lasts a UTC day, so the set starts over with it; this
 // cap only bounds the memory a script could make it take.
 const MAX_SEEN = 200_000;
-// A trending card was searched at least this often in the period, so one or two visitors don't make a trend
-export const MIN_TRENDING_SEARCHES = 2;
 
 // What a finished search found, as a row keeps it.
 export type SearchSummary = {
@@ -74,18 +77,7 @@ const cardStatsSql = (unstocked: boolean) => `WITH ${RANKED}
     FROM ranked WHERE latest = 1 ${unstocked ? 'AND most_shops = 0' : ''}
     ORDER BY searches DESC, at DESC, id DESC`;
 
-// Cards searched at least $min times since $since, and more than from $previousSince to $since; the most gained first
-const TRENDING_SQL = `WITH ${RANKED},
-    earlier AS (
-        SELECT name_key, count(*) AS previous FROM searches
-        WHERE at >= $previousSince AND at < $since AND known = 1 GROUP BY name_key
-    )
-    SELECT ${CARD_STAT}, coalesce(earlier.previous, 0) AS previous
-    FROM ranked LEFT JOIN earlier USING (name_key)
-    WHERE latest = 1 AND searches >= $min AND searches > coalesce(earlier.previous, 0)
-    ORDER BY searches - coalesce(earlier.previous, 0) DESC, searches DESC, at DESC, id DESC`;
-
-// The searches and offer clicks the moderators' statistics are counted from. Rows say what, never who (ADR 0016).
+// The searches and offer clicks the statistics (/stats) are counted from. Rows say what, never who (ADR 0016).
 export class StatsStore {
     private seenDay = '';
     private seen = new Set<string>();
@@ -170,28 +162,79 @@ export class StatsStore {
     // Searches and clicks on each of the `days` Kyiv days ending today, oldest first, zeros included. SQLite has no
     // time zones, so rows are counted per UTC hour and the hours put in Kyiv days here: Kyiv's offset is whole hours.
     daily(days: number, at = this.now()): DayStat[] {
-        const today = kyivDay(at);
-        const list = daysEnding(today, days);
+        const list = daysEnding(kyivDay(at), days);
         const byDay = new Map(
             list.map((day) => [day, { day, searches: 0, clicks: 0 }])
         );
-        // a day and a half early covers the first day's Kyiv midnight under any offset
-        const since = Date.parse(`${list[0]}T00:00:00Z`) - 36 * HOUR_MS;
         const count = (table: 'searches' | 'clicks', where: string) => {
-            const rows = this.db
-                .query<{ hour: number; n: number }, [number]>(
-                    `SELECT at / ${HOUR_MS} AS hour, count(*) AS n FROM ${table}
-                     WHERE at >= ? ${where} GROUP BY hour`
-                )
-                .all(since);
-            for (const { hour, n } of rows) {
-                const day = byDay.get(kyivDay(hour * HOUR_MS));
-                if (day) day[table] += n;
-            }
+            for (const { hour, n } of this.hourly(table, list[0]!, where))
+                byDay.get(kyivDay(hour * HOUR_MS))![table] += n;
         };
         count('searches', 'AND known = 1');
         count('clicks', '');
         return [...byDay.values()];
+    }
+
+    // The `limit` most searched cards since `since` (popular's order), each with its searches and the offers opened
+    // for it on each of the `days` Kyiv days ending today, as `daily` counts them
+    trend(
+        since: number,
+        days: number,
+        limit = TREND_CARDS,
+        at = this.now()
+    ): CardTrend[] {
+        const list = daysEnding(kyivDay(at), days);
+        const index = new Map(list.map((day, i) => [day, i]));
+        const cards = new Map(
+            this.popular(since, limit).map((c) => [
+                normalize(c.card),
+                {
+                    card: c.card,
+                    searches: list.map(() => 0),
+                    clicks: list.map(() => 0)
+                }
+            ])
+        );
+        if (cards.size === 0) return [];
+        const keys = JSON.stringify([...cards.keys()]);
+        const IN_KEYS = 'AND name_key IN (SELECT value FROM json_each($keys))';
+        const count = (table: 'searches' | 'clicks', where: string) => {
+            for (const { key, hour, n } of this.hourly(
+                table,
+                list[0]!,
+                where,
+                { keys },
+                'name_key'
+            ))
+                cards.get(key)![table][index.get(kyivDay(hour * HOUR_MS))!]! +=
+                    n;
+        };
+        count('searches', `AND known = 1 ${IN_KEYS}`);
+        count('clicks', IN_KEYS);
+        return [...cards.values()];
+    }
+
+    // Rows counted per UTC hour from `firstDay`'s Kyiv midnight on, for folding into Kyiv days: SQLite has no time
+    // zones, and Kyiv's offset is whole hours. A day and a half early covers that midnight under any offset; the
+    // hours before it fall outside the days and are left out. With `by`, a count per hour and that column.
+    private hourly(
+        table: 'searches' | 'clicks',
+        firstDay: string,
+        where: string,
+        params: Record<string, string> = {},
+        by?: string
+    ) {
+        const from = Date.parse(`${firstDay}T00:00:00Z`) - 36 * HOUR_MS;
+        return this.db
+            .query<
+                { hour: number; n: number; key: string },
+                Record<string, string | number>
+            >(
+                `SELECT at / ${HOUR_MS} AS hour, count(*) AS n${by ? `, ${by} AS key` : ''} FROM ${table}
+                 WHERE at >= $from ${where} GROUP BY hour${by ? ', key' : ''}`
+            )
+            .all({ ...params, from })
+            .filter((r) => kyivDay(r.hour * HOUR_MS) >= firstDay);
     }
 
     // The most searched cards since `since`, with their latest search's stock and the offers opened for them; all
@@ -205,46 +248,18 @@ export class StatsStore {
         return this.rows(cardStatsSql(true), { since }, limit);
     }
 
-    // The cards whose searches since `since` grew the most over those in the span before it, from `previousSince`:
-    // ranked by how many more, not by how many times more, which a card going from 1 search to 3 would top. Each
-    // carries its earlier count in `previous`, 0 for a card new in the period.
-    trending(since: number, previousSince: number, limit = ALL): CardStat[] {
-        return this.rows(
-            TRENDING_SQL,
-            { since, previousSince, min: MIN_TRENDING_SEARCHES },
-            limit
-        );
-    }
-
-    // How many rows each table has in full, so the tab can say it shows only the top ones
-    counts(since: number, previousSince: number | null) {
-        const count = (sql: string, params: Params) =>
+    // How many rows each table has in full, so the page can say it shows only the top ones
+    counts(since: number) {
+        const count = (sql: string) =>
             this.db
                 .query<{ n: number }, Params>(
                     `SELECT count(*) AS n FROM (${sql})`
                 )
-                .get(params)!.n;
+                .get({ since })!.n;
         return {
-            popular: count(cardStatsSql(false), { since }),
-            trending:
-                previousSince === null
-                    ? 0
-                    : count(TRENDING_SQL, {
-                          since,
-                          previousSince,
-                          min: MIN_TRENDING_SEARCHES
-                      }),
-            unstocked: count(cardStatsSql(true), { since })
+            popular: count(cardStatsSql(false)),
+            unstocked: count(cardStatsSql(true))
         };
-    }
-
-    // When the oldest saved search was made, or null with none: how far back a comparison can reach
-    firstSearchAt() {
-        return this.db
-            .query<{ at: number | null }, []>(
-                'SELECT min(at) AS at FROM searches WHERE known = 1'
-            )
-            .get()!.at;
     }
 
     private rows(sql: string, params: Params, limit: number): CardStat[] {

@@ -33,7 +33,7 @@ export const LISTS_PAGE = '/lists';
 const SEARCH_PAGE = '/';
 // The pages a sign-in may return to instead (`next`): buyers sign in on /watches, anyone from the search's
 // results. Only these, so a link to our sign-in can't send anyone on to another site.
-const RETURN_PAGES = new Set([LISTS_PAGE, '/watches', SEARCH_PAGE]);
+const RETURN_PAGES = new Set([LISTS_PAGE, '/watches', '/stats', SEARCH_PAGE]);
 const SITE = 'https://site.invalid'; // a base for parsing paths; never requested
 
 // `next` as one of RETURN_PAGES with its query, else null.

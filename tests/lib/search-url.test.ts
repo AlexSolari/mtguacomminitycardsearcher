@@ -1,6 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import { parseCardList } from '@/lib/decklist';
-import { cardListFromQuery, searchQuery } from '@/lib/search-url';
+import {
+    cardListFromQuery,
+    openedFromStats,
+    searchQuery,
+    statsSearchUrl
+} from '@/lib/search-url';
 
 describe('searchQuery', () => {
     test('puts one q per card, with the count only above 1', () => {
@@ -40,5 +45,18 @@ describe('cardListFromQuery', () => {
         expect(
             parseCardList(cardListFromQuery(searchQuery(cards))).cards
         ).toEqual(cards);
+    });
+});
+
+describe('statsSearchUrl', () => {
+    test('a search for the card, marked as opened from the statistics', () => {
+        const url = statsSearchUrl('Fire // Ice');
+        expect(url).toBe('/?q=Fire+%2F%2F+Ice&from=stats');
+        const search = url.slice(1);
+        expect(openedFromStats(search)).toBe(true);
+        // the mark is no card
+        expect(cardListFromQuery(search)).toBe('Fire // Ice');
+        expect(openedFromStats('?q=Opt')).toBe(false);
+        expect(openedFromStats('?q=Opt&from=tg')).toBe(false);
     });
 });

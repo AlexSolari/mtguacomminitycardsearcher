@@ -92,8 +92,9 @@ export function useCardSearch() {
     // Leaving the page cancels the search, which also frees its place in the server's shop queues.
     useEffect(() => () => searchRef.current?.abort(), []);
 
-    // Returns whether a search was started. A search started while another is running replaces it.
-    function search(cards: CardEntry[]) {
+    // Returns whether a search was started. A search started while another is running replaces it. `fromStats`: the
+    // statistics page opened it, so it isn't counted in them.
+    function search(cards: CardEntry[], fromStats = false) {
         // one request's worth, which also bounds what a shared link starts on opening (ADR 0004)
         if (cards.length === 0 || cards.length > MAX_CARDS_PER_REQUEST)
             return false;
@@ -109,7 +110,10 @@ export function useCardSearch() {
                 result: null
             }))
         );
-        const requests = searchRequests(cards.map((c) => c.name));
+        const requests = searchRequests(
+            cards.map((c) => c.name),
+            fromStats
+        );
         // sent in list order, one right after another: the first request's names reach the name lookup's queue first
         const send = (k: number) => {
             const next = requests[k];

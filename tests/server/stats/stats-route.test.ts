@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
-import { STATS_ROWS, type SearchStats, type StatsRows } from '@/shared/stats';
+import {
+    STATS_ROWS,
+    TREND_CARDS,
+    type SearchStats,
+    type StatsRows
+} from '@/shared/stats';
 import { UserStore, type User } from '@/server/auth/user-store';
 import { StatsStore } from '@/server/stats/stats-store';
 import { statsHandlers } from '@/server/stats/stats-route';
@@ -30,7 +35,7 @@ describe('statsHandlers', () => {
     });
 
     const get = (query = '', user: User | null = mod) =>
-        routes.stats(request(`/api/admin/stats${query}`, user));
+        routes.stats(request(`/api/stats${query}`, user));
     const result = (card: string) => ({ card, links: [], errors: [] });
 
     test('the last 30 days by default: totals, the most searched cards and the ones no shop had', async () => {
@@ -58,7 +63,7 @@ describe('statsHandlers', () => {
             clicks: 1,
             popular: [{ card: 'Daze', searches: 2 }],
             unstocked: [{ card: 'Daze', searches: 2 }],
-            counts: { popular: 1, trending: 1, unstocked: 1 }
+            counts: { popular: 1, unstocked: 1 }
         });
 
         // a day per Kyiv day of the period, ending today: NOW is 14:00 in Kyiv
@@ -79,33 +84,44 @@ describe('statsHandlers', () => {
         expect(year.daily).toHaveLength(365);
     });
 
-    test('trending compares with the period as long before, as far back as searches were saved', async () => {
-        const search = (daysAgo: number, visitor: string, card = 'Daze') => {
-            at = NOW - daysAgo * DAY;
-            stats.recordSearch(visitor, result(card), true);
-        };
-        // nothing before the last 7 days: nothing to compare with
-        search(1, 'a');
-        search(2, 'b');
-        let week = (await (await get('?days=7')).json()) as SearchStats;
-        expect(week.previous).toBeNull();
-        expect(week.trending).toEqual([]);
+    test("the trend is the period's TREND_CARDS most searched cards, by day like the daily counts", async () => {
+        const week = async () =>
+            (await (await get('?days=7')).json()) as SearchStats;
+        expect((await week()).trend).toEqual([]);
 
-        // a search 10 days ago: the earlier week is covered from then on
-        search(10, 'c', 'Opt');
-        week = (await (await get('?days=7')).json()) as SearchStats;
-        expect(week.previous).toEqual({
-            from: NOW - 10 * DAY,
-            complete: false
-        });
-        expect(
-            week.trending.map((c) => [c.card, c.searches, c.previous])
-        ).toEqual([['Daze', 2, 0]]);
+        at = NOW - DAY;
+        stats.recordSearch('a', result('Daze'), true);
+        stats.recordSearch('b', result('Daze'), true);
+        at = NOW;
+        stats.recordSearch('a', result('Opt'), true);
+        let body = await week();
+        expect(body.daily.map((d) => d.day)).toEqual([
+            '2026-12-07',
+            '2026-12-08',
+            '2026-12-09',
+            '2026-12-10',
+            '2026-12-11',
+            '2026-12-12',
+            '2026-12-13'
+        ]);
+        expect(body.trend).toEqual([
+            {
+                card: 'Daze',
+                searches: [0, 0, 0, 0, 0, 2, 0],
+                clicks: [0, 0, 0, 0, 0, 0, 0]
+            },
+            {
+                card: 'Opt',
+                searches: [0, 0, 0, 0, 0, 0, 1],
+                clicks: [0, 0, 0, 0, 0, 0, 0]
+            }
+        ]);
 
-        // one 14 days ago or more reaches its start
-        search(15, 'd', 'Opt');
-        week = (await (await get('?days=7')).json()) as SearchStats;
-        expect(week.previous).toEqual({ from: NOW - 14 * DAY, complete: true });
+        for (let i = 0; i < TREND_CARDS; i++)
+            stats.recordSearch('a', result(`Card ${i}`), true);
+        body = await week();
+        expect(body.trend).toHaveLength(TREND_CARDS);
+        expect(body.trend[0]!.card).toBe('Daze');
     });
 
     test('a table holds the top STATS_ROWS cards, with its full count; /:table gives them all', async () => {
@@ -117,7 +133,6 @@ describe('statsHandlers', () => {
         expect(body.unstocked).toHaveLength(STATS_ROWS);
         expect(body.counts).toEqual({
             popular: STATS_ROWS + 1,
-            trending: 0,
             unstocked: STATS_ROWS + 1
         });
 
@@ -125,11 +140,7 @@ describe('statsHandlers', () => {
             table: string,
             query = '',
             user: User | null = mod
-        ) =>
-            routes.rows(
-                request(`/api/admin/stats/${table}${query}`, user),
-                table
-            );
+        ) => routes.rows(request(`/api/stats/${table}${query}`, user), table);
         for (const table of ['popular', 'unstocked']) {
             const res = await rows(table, '?days=7');
             expect(res.status).toBe(200);
@@ -138,23 +149,12 @@ describe('statsHandlers', () => {
                 STATS_ROWS + 1
             );
         }
-        // nothing saved before the period: nothing trends
-        expect(
-            ((await (await rows('trending')).json()) as StatsRows).rows
-        ).toEqual([]);
-        stats.recordSearch('b', result('Card 0'), true);
-        at = NOW - 40 * DAY;
-        stats.recordSearch('c', result('Opt'), true);
-        expect(
-            ((await (await rows('trending')).json()) as StatsRows).rows.map(
-                (c) => c.card
-            )
-        ).toEqual(['Card 0']);
-
+        // the trend has no table of its own
+        expect((await rows('trending')).status).toBe(404);
         expect((await rows('other')).status).toBe(404);
         expect((await rows('popular', '?days=3')).status).toBe(400);
         expect((await rows('popular', '', null)).status).toBe(401);
-        expect((await rows('popular', '', alice)).status).toBe(403);
+        expect((await rows('popular', '', alice)).status).toBe(200);
     });
 
     test('a period it does not offer is a 400', async () => {
@@ -173,8 +173,8 @@ describe('statsHandlers', () => {
         expect(body.searches).toBe(1);
     });
 
-    test('only moderators', async () => {
+    test('any signed-in user, not only moderators', async () => {
         expect((await get('', null)).status).toBe(401);
-        expect((await get('', alice)).status).toBe(403);
+        expect((await get('', alice)).status).toBe(200);
     });
 });

@@ -1,22 +1,23 @@
 import type { ComponentType, ReactNode } from 'react';
-import { ArrowRight, Bell, Store } from 'lucide-react';
+import { ArrowRight, BarChart3, Store } from 'lucide-react';
 import { TelegramIcon } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 
 // On the landing page, under the card list: the site's two other features, side by side on wide screens.
-// Card watches (/watches) for buyers whose card no shop has, and traders' lists (/lists) for people who sell in
-// Telegram groups, whose cards then show in search under "Гравці". Sellers who already have an account sign in
-// straight away: the sign-in comes back to /lists.
+// The search statistics (/stats, for anyone signed in), and traders' lists (/lists) for people who sell in Telegram
+// groups, whose cards then show in search under "Гравці". Sellers who already have an account sign in straight away:
+// the sign-in comes back to /lists. Card watches are offered where they're needed instead: on a search's results,
+// for the cards no shop has.
 export function LandingInvites() {
     return (
         <div className='grid w-full max-w-2xl gap-3 sm:grid-cols-2'>
             <Invite
-                icon={Bell}
-                title='Немає потрібної карти?'
-                action={{ href: '/watches', label: 'Стежити за картами' }}
+                icon={BarChart3}
+                title='Що шукають інші?'
+                action={{ href: '/stats', label: 'Статистика пошуків' }}
             >
-                Додайте її до стеження — ми напишемо в Telegram, щойно вона
-                з’явиться в будь-якому з магазинів.
+                Найпопулярніші карти, їхні пошуки за днями та карти, яких немає
+                в жодному магазині. Відкрито всім, хто увійшов через Telegram.
             </Invite>
             <Invite
                 icon={Store}

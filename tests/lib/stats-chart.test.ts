@@ -4,7 +4,9 @@ import {
     dayTime,
     nearestIndex,
     niceTicks,
-    tickLabel
+    rankOnDay,
+    tickLabel,
+    tooltipPosition
 } from '@/lib/stats-chart';
 
 describe('niceTicks', () => {
@@ -52,4 +54,30 @@ test('dayTime is noon UTC on the day', () => {
     expect(new Date(dayTime('2026-12-14')).toISOString()).toBe(
         '2026-12-14T12:00:00.000Z'
     );
+});
+
+test('tooltipPosition keeps the tooltip inside the plot near its edges', () => {
+    expect(tooltipPosition(10)).toEqual({ left: 'calc(10% + 8px)' });
+    expect(tooltipPosition(50)).toEqual({
+        left: '50%',
+        transform: 'translateX(-50%)'
+    });
+    expect(tooltipPosition(90)).toEqual({ right: 'calc(10% + 8px)' });
+});
+
+test("rankOnDay orders the cards by that day's searches or clicks; ties keep the cards' order", () => {
+    const trend = [
+        { card: 'Sol Ring', searches: [1, 2], clicks: [0, 1] },
+        { card: 'Daze', searches: [3, 2], clicks: [0, 0] },
+        { card: 'Opt', searches: [0], clicks: [2] }
+    ];
+    expect(rankOnDay(trend, 0, 'searches')).toEqual([
+        { card: 1, value: 3 },
+        { card: 0, value: 1 },
+        { card: 2, value: 0 }
+    ]);
+    expect(rankOnDay(trend, 1, 'searches').map((r) => r.card)).toEqual([
+        0, 1, 2
+    ]);
+    expect(rankOnDay(trend, 0, 'clicks').map((r) => r.card)).toEqual([2, 0, 1]);
 });

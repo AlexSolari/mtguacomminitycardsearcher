@@ -1,10 +1,14 @@
-// Sorting and the .xlsx export for the moderators' statistics tables (/admin). Browser-only, pure.
+// Sorting and the .xlsx exports for the statistics page (/stats). Browser-only, pure.
 
-import type { CardStat } from '@/shared/stats';
+import type {
+    CardStat,
+    CardTrend,
+    DayStat,
+    TrendMeasure
+} from '@/shared/stats';
 import { xlsx, type XlsxColumn } from '@/lib/xlsx';
 
-export type StatsSortKey =
-    'card' | 'searches' | 'growth' | 'clicks' | 'lastAt' | 'stock';
+export type StatsSortKey = 'card' | 'searches' | 'clicks' | 'lastAt' | 'stock';
 export type StatsSort = { key: StatsSortKey; desc: boolean };
 
 // A column's first click: names A→Я, figures largest first
@@ -18,17 +22,12 @@ export const nextSort = (sort: StatsSort | null, key: StatsSortKey) =>
 
 const NAMES = new Intl.Collator('uk', { sensitivity: 'base' });
 
-// A trending card's searches added since the period before (all of them for a card new in the period)
-export const growth = (row: CardStat) => row.searches - (row.previous ?? 0);
-
 // Stock sorts by how many shops had the card, then cheapest first (a card with a price before one without), then
 // traders' lists.
 function compare(a: CardStat, b: CardStat, key: StatsSortKey) {
     switch (key) {
         case 'card':
             return NAMES.compare(a.card, b.card);
-        case 'growth':
-            return growth(a) - growth(b) || a.searches - b.searches;
         case 'stock':
             return (
                 a.shops - b.shops ||
@@ -60,24 +59,15 @@ const COLUMNS: XlsxColumn[] = [
     { header: 'У гравців', width: 10 },
     { header: 'Відповіли всі магазини', width: 12 }
 ];
-const PREVIOUS_COLUMN: XlsxColumn = {
-    header: 'Пошуки в попередньому періоді',
-    width: 14
-};
-
 // The rows as a one-sheet .xlsx, in the order given. Figures stay numbers and the date a date, so a spreadsheet
-// can sort and sum them. `trend` adds the earlier period's searches, for the trending table.
-export function statsXlsx(sheet: string, rows: CardStat[], trend = false) {
-    const columns = trend
-        ? [COLUMNS[0]!, COLUMNS[1]!, PREVIOUS_COLUMN, ...COLUMNS.slice(2)]
-        : COLUMNS;
+// can sort and sum them.
+export function statsXlsx(sheet: string, rows: CardStat[]) {
     return xlsx(
         sheet,
-        columns,
+        COLUMNS,
         rows.map((r) => [
             r.card,
             r.searches,
-            ...(trend ? [r.previous ?? 0] : []),
             r.clicks,
             { date: r.lastAt },
             r.shops,
@@ -85,5 +75,26 @@ export function statsXlsx(sheet: string, rows: CardStat[], trend = false) {
             r.traders,
             !r.failed
         ])
+    );
+}
+
+// The trend chart's figures as a one-sheet .xlsx: a row per day, oldest first (YYYY-MM-DD, which sorts), and a
+// column per card, the most searched first, of the `measure` the chart shows
+export function trendXlsx(
+    sheet: string,
+    days: DayStat[],
+    trend: CardTrend[],
+    measure: TrendMeasure
+) {
+    return xlsx(
+        sheet,
+        [
+            { header: 'День', width: 12 },
+            ...trend.map((t) => ({
+                header: t.card,
+                width: Math.min(30, Math.max(10, t.card.length + 2))
+            }))
+        ],
+        days.map((d, i) => [d.day, ...trend.map((t) => t[measure][i] ?? 0)])
     );
 }

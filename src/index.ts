@@ -188,7 +188,7 @@ const statsRoutes = statsHandlers(stats, auth);
 if (bot && admins.size > 0)
     new WeeklyDigest(stats, bot, {
         adminChatIds: [...admins],
-        statsUrl: new URL('/admin?tab=stats', publicOrigin()).href
+        statsUrl: new URL('/stats', publicOrigin()).href
     }).start();
 else
     logger.info('weekly digest is off', {
@@ -291,15 +291,15 @@ const server = serve({
         },
         '/api/admin/refresh': { POST: (req) => admin.refresh(req) },
         '/api/admin/sellers': { GET: (req) => admin.sellers(req) },
-        '/api/admin/stats': { GET: (req) => statsRoutes.stats(req) },
-        '/api/admin/stats/:table': {
-            GET: (req) => statsRoutes.rows(req, req.params.table)
-        },
         '/api/admin/users/:id': {
             POST: (req) => admin.ban(req, req.params.id),
             DELETE: (req) => admin.removeUser(req, req.params.id)
         },
 
+        '/api/stats': { GET: (req) => statsRoutes.stats(req) },
+        '/api/stats/:table': {
+            GET: (req) => statsRoutes.rows(req, req.params.table)
+        },
         '/api/watches': {
             GET: (req) => watches.mine(req),
             POST: (req) => watches.save(req)

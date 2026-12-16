@@ -1,4 +1,6 @@
-// The geometry of the statistics tab's daily charts (/admin): the y-axis ticks and the SVG paths. Browser-only, pure.
+import type { CardTrend, TrendMeasure } from '@/shared/stats';
+
+// The geometry of the statistics page's daily charts (/stats): the y-axis ticks and the SVG paths. Browser-only, pure.
 
 // Up to `target` + 1 ticks from 0 at a round step (1, 2 or 5 × 10ⁿ, whole numbers), the last at or above `max`.
 // An empty series still gets an axis, 0 to 1.
@@ -38,3 +40,20 @@ export const nearestIndex = (fraction: number, count: number) =>
 
 // A YYYY-MM-DD day as a timestamp at its noon UTC, which is the same calendar day in Ukraine, for the date formats
 export const dayTime = (day: string) => Date.parse(`${day}T12:00:00Z`);
+
+// Where a tooltip sits beside a crosshair at `left`% of the plot: kept inside the plot near its edges
+export function tooltipPosition(left: number) {
+    if (left < 20) return { left: `calc(${left}% + 8px)` };
+    if (left > 80) return { right: `calc(${100 - left}% + 8px)` };
+    return { left: `${left}%`, transform: 'translateX(-50%)' };
+}
+
+// The cards' `measure` on day `day`, most first; ties keep the cards' order (the most searched in the period first)
+export const rankOnDay = (
+    trend: CardTrend[],
+    day: number,
+    measure: TrendMeasure
+) =>
+    trend
+        .map((t, card) => ({ card, value: t[measure][day] ?? 0 }))
+        .sort((a, b) => b.value - a.value || a.card - b.card);

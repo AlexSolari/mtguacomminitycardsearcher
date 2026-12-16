@@ -23,6 +23,7 @@ A comment that relies on one ends with `(ADR NNNN)`.
 | [0015](0015-lists-from-chat-posts.md)             | Lists from public Telegram chats: the poster as a user, the bot's feed, expiry, opt-outs           |
 | [0016](0016-search-statistics.md)                 | Search statistics: rows without who, once a day per visitor, what counts, a year's data            |
 | [0017](0017-profile-photos.md)                    | Profile photos: stored at sign-in, shown only to the user, loaded from Telegram, a letter fallback |
+| [0018](0018-public-statistics.md)                 | Statistics for every signed-in user: /stats, searches opened from it not counted, top cards daily  |
 
 ## Adding one
 
