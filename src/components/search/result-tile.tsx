@@ -2,6 +2,7 @@ import { memo } from 'react';
 import { Crown, ExternalLink, Gavel, Package, SearchX } from 'lucide-react';
 import { clickReporters } from '@/lib/report-click';
 import { cn } from '@/lib/utils';
+import { scryfallImage } from '@/lib/scryfall';
 import type { CardResult, OfferGroup } from '@/shared/search-result';
 import type { ShopId } from '@/shared/shops';
 import { AuctionMeta, SellerDetails } from '@/components/search/offer-details';
@@ -122,12 +123,8 @@ export const ResultTile = memo(function ResultTile({
     );
 });
 
-// Redirects to the card's image; the shop's own image is unknown since its search failed.
-const scryfallImage = (card: string) =>
-    `https://api.scryfall.com/cards/named?${new URLSearchParams({ exact: card, format: 'image', version: 'normal' })}`;
-
-// Stands in for a shop whose search was blocked (see manualSearchUrl): greyed out, no price, links to the
-// shop's search page. Not a CardResult, so it never counts as an offer or toward prices.
+// Stands in for a shop whose search was blocked (see manualSearchUrl): greyed out, Scryfall's image as the shop's is
+// unknown, no price, links to the shop's search page. Not a CardResult, so it never counts as an offer or toward prices.
 export function ManualCheckTile({
     shop,
     card,
@@ -159,7 +156,7 @@ export function ManualCheckTile({
             <div className='relative aspect-488/680 p-2 pb-0'>
                 <div className='size-full overflow-hidden rounded-[4.75%/3.5%] bg-muted'>
                     <CardImage
-                        src={scryfallImage(card)}
+                        src={scryfallImage(card, 'normal')}
                         alt={card}
                         className='opacity-50 grayscale group-hover:opacity-70'
                     />

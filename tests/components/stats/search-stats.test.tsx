@@ -47,6 +47,13 @@ const STATS: Stats = {
 const table = (view: ReturnType<typeof render>, name: string) =>
     view.getByRole('heading', { name }).closest('section')!;
 
+// The cards a table lists, by their links to a search (each also has one to Scryfall)
+const cardNames = (scope: { getAllByRole: (role: 'link') => HTMLElement[] }) =>
+    scope
+        .getAllByRole('link')
+        .filter((a) => a.getAttribute('href')!.startsWith('/'))
+        .map((a) => a.textContent);
+
 // Catches the downloads the page starts, until `restore`
 function captureDownloads() {
     const blobs: Blob[] = [];
@@ -89,6 +96,11 @@ describe('SearchStats', () => {
         const link = popular.getByRole('link', { name: 'Sol Ring' });
         // marked, so opening it isn't counted as a search
         expect(link.getAttribute('href')).toBe('/?q=Sol+Ring&from=stats');
+        expect(
+            popular
+                .getByRole('link', { name: 'Sol Ring на Scryfall' })
+                .getAttribute('href')
+        ).toBe('https://scryfall.com/search?q=%21%22Sol+Ring%22');
         expect(popular.getByText('в 4 магазинах, від 95 ₴')).toBeTruthy();
         const row = link.closest('tr')!;
         expect(
@@ -108,9 +120,7 @@ describe('SearchStats', () => {
         const unstocked = within(
             table(view, 'Карти, яких немає в жодному магазині')
         );
-        expect(
-            unstocked.getAllByRole('link').map((a) => a.textContent)
-        ).toEqual(['Daze']);
+        expect(cardNames(unstocked)).toEqual(['Daze']);
     });
 
     test('charts the searches and clicks per day; the arrow keys read out a day, and a table lists them all', async () => {
@@ -319,8 +329,7 @@ describe('SearchStats', () => {
                 .findByRole('heading', { name: 'Найпопулярніші карти' })
                 .then((h) => h.closest('section')!)
         );
-        const cards = () =>
-            popular.getAllByRole('link').map((a) => a.textContent);
+        const cards = () => cardNames(popular);
         expect(cards()).toEqual(['Sol Ring', 'Daze']);
 
         fireEvent.click(popular.getByRole('button', { name: 'Карта' }));

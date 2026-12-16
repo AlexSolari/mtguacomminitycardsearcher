@@ -18,6 +18,7 @@ import {
 } from '@/shared/stats';
 import { CARDS, CLICKS, SEARCHES, SHOPS_LOCATIVE, plural } from '@/shared/i18n';
 import { Button } from '@/components/ui/button';
+import { CardPreview } from '@/components/card-preview';
 import { Loading, Notice } from '@/components/layout/page-layout';
 import { DailyCharts } from '@/components/stats/daily-chart';
 import { TrendChart } from '@/components/stats/trend-chart';
@@ -377,12 +378,14 @@ function StatsTable({
                                     className='border-b last:border-0'
                                 >
                                     <td className='px-3 py-2'>
-                                        <a
-                                            href={statsSearchUrl(row.card)}
-                                            className='text-primary hover:underline'
-                                        >
-                                            {row.card}
-                                        </a>
+                                        <CardPreview card={row.card}>
+                                            <a
+                                                href={statsSearchUrl(row.card)}
+                                                className='text-primary hover:underline'
+                                            >
+                                                {row.card}
+                                            </a>
+                                        </CardPreview>
                                     </td>
                                     <td className='px-3 py-2 text-right tabular-nums'>
                                         {row.searches}

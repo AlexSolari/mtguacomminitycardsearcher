@@ -5,6 +5,7 @@ import { DAYS, OFFERS, plural } from '@/shared/i18n';
 import { formatDate, formatPrice } from '@/lib/format';
 import { searchQuery } from '@/lib/search-url';
 import { typedPrice } from '@/lib/watch-price';
+import { scryfallImage } from '@/lib/scryfall';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,7 +19,6 @@ const RENEW_BEFORE_MS = 7 * 24 * 60 * 60_000;
 export function Thumbnail({ card }: { card: string }) {
     const [ref, near] = useNearViewport<HTMLDivElement>();
     const [failed, setFailed] = useState(false);
-    const src = `https://api.scryfall.com/cards/named?${new URLSearchParams({ exact: card, format: 'image', version: 'small' })}`;
     return (
         <div
             ref={ref}
@@ -26,7 +26,7 @@ export function Thumbnail({ card }: { card: string }) {
         >
             {near && !failed && (
                 <img
-                    src={src}
+                    src={scryfallImage(card, 'small')}
                     alt=''
                     onError={() => setFailed(true)}
                     className='size-full object-cover'
