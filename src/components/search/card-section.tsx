@@ -39,7 +39,7 @@ export const CardSection = memo(function CardSection({
     count: number; // copies wanted
     hidden?: number; // offers the filters hide
 }) {
-    const { exact, auctions, traders, art, other, min, best } =
+    const { exact, auctions, traders, channels, art, other, min, best } =
         splitMatches(result);
     const links = result.links;
     const isBest = (link: CardResult) => best.has(link);
@@ -75,6 +75,13 @@ export const CardSection = memo(function CardSection({
             label: 'Гравці',
             note: 'Карти зі списків гравців. Ціни TCGplayer у доларах (у гривнях — за курсом продавця), для орієнтиру: про ціну й угоду домовляйтеся з продавцем у Telegram. Сайт не є стороною угоди.',
             links: traders,
+            secondary: false
+        },
+        {
+            key: 'channels',
+            label: 'Канали',
+            note: 'Оголошення з публічних Telegram-каналів. Ціну вказує автор допису; сайт її не перевіряє, а допис може бути застарілим: про наявність і угоду домовляйтеся з продавцем. Сайт не є стороною угоди.',
+            links: channels,
             secondary: false
         },
         {

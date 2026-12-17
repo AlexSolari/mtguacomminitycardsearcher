@@ -183,6 +183,47 @@ export const MIGRATIONS = [
         at INTEGER NOT NULL
     ) STRICT;
     CREATE INDEX api_calls_at ON api_calls (service, at);
+    `,
+    // Single-card offers from public Telegram sale channels (ADR 0020). A channel waits for a moderator the first time
+    // it appears; its offers and unclear posts are replaced by each good load of the chats' bot's feed.
+    `
+    CREATE TABLE channels (
+        username TEXT PRIMARY KEY,      -- lower-case, without the @
+        title TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'rejected')),
+        first_seen_at INTEGER NOT NULL,
+        reviewed_at INTEGER
+    ) STRICT;
+
+    CREATE TABLE channel_offers (
+        id INTEGER PRIMARY KEY,
+        channel TEXT NOT NULL REFERENCES channels (username) ON DELETE CASCADE,
+        post_url TEXT NOT NULL,
+        name TEXT NOT NULL,             -- the card as the post wrote it
+        card TEXT NOT NULL,             -- Scryfall's name for it (front face)
+        name_key TEXT NOT NULL,         -- normalize(card)
+        full_key TEXT NOT NULL,         -- normalize(Scryfall's name for the whole card)
+        quantity INTEGER NOT NULL,
+        price_uah INTEGER NOT NULL,     -- per copy
+        foil INTEGER NOT NULL,
+        language TEXT,                  -- two-letter code
+        note TEXT,
+        posted_at INTEGER NOT NULL,
+        edited_at INTEGER
+    ) STRICT;
+    CREATE INDEX channel_offers_name ON channel_offers (name_key);
+    CREATE INDEX channel_offers_full ON channel_offers (full_key);
+    CREATE INDEX channel_offers_channel ON channel_offers (channel);
+
+    CREATE TABLE channel_unclear (
+        id INTEGER PRIMARY KEY,
+        channel TEXT NOT NULL REFERENCES channels (username) ON DELETE CASCADE,
+        post_url TEXT NOT NULL,
+        caption TEXT NOT NULL,
+        reason TEXT NOT NULL,
+        posted_at INTEGER NOT NULL
+    ) STRICT;
+    CREATE INDEX channel_unclear_channel ON channel_unclear (channel, posted_at);
     `
 ];
 

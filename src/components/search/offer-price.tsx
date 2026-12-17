@@ -11,6 +11,7 @@ export function PriceBlock({
     link: CardResult;
     best: boolean;
 }) {
+    if (link.seller?.fromChannel) return <ChannelPrice link={link} />;
     if (link.seller) return <TraderPrice link={link} />;
     return (
         <span className='flex flex-col items-end leading-tight'>
@@ -77,6 +78,22 @@ function TraderPrice({ link }: { link: CardResult }) {
                 TCGplayer {formatUsd(link.usdPrice)} ×{' '}
                 {link.usdRate!.toLocaleString('uk-UA')}
             </span>
+        </span>
+    );
+}
+
+// A sale channel's offer: the price its post asks. The post's author's word, not checked and perhaps out of date, so
+// it says so on hover and isn't marked best.
+function ChannelPrice({ link }: { link: CardResult }) {
+    return (
+        <span
+            className='flex flex-col items-end leading-tight'
+            title='Ціна з допису в каналі: її вказав автор, сайт її не перевіряє. Допис може бути застарілим.'
+        >
+            <span className='whitespace-nowrap text-sm font-semibold tabular-nums text-foreground'>
+                {formatPrice(link.askingUah!)}
+            </span>
+            <span className='text-xs text-muted-foreground'>з допису</span>
         </span>
     );
 }

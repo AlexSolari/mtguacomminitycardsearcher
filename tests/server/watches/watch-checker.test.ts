@@ -180,6 +180,38 @@ describe('WatchChecker', () => {
         ]);
     });
 
+    test('a sale channel’s offer is never news: its post may be sold already', async () => {
+        watch(alice, solRing); // no price limit, so traders' offers count
+        const trader = offer({
+            shop: 'traders',
+            price: null,
+            url: 'https://t.me/x'
+        });
+        const channel = offer({
+            shop: 'traders',
+            price: null,
+            askingUah: 20,
+            url: 'https://t.me/mtg_tradepost/1',
+            seller: {
+                name: 'MTG Tradepost',
+                username: 'mtg_tradepost',
+                list: 'https://t.me/mtg_tradepost/1',
+                listTitle: null,
+                updatedAt: 1,
+                printing: null,
+                fromChannel: {
+                    channel: 'MTG Tradepost',
+                    post: 'https://t.me/mtg_tradepost/1'
+                }
+            }
+        });
+        stock['Sol Ring'] = { links: [channel, trader] };
+        await checker.run();
+        expect(messages[0]!.found).toEqual([
+            { card: 'Sol Ring', offers: [trader] }
+        ]);
+    });
+
     test('an offer is announced once; one that comes back after selling out is announced again', async () => {
         watch(alice, solRing);
         const ring = offer({});

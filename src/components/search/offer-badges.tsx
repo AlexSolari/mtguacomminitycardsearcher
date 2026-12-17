@@ -42,7 +42,11 @@ export function SellerBadge({
             title={link.seller!.name}
         >
             <TelegramIcon className='size-3.5 shrink-0 text-sky-600 dark:text-sky-400' />
-            <span className='truncate'>@{link.seller!.username}</span>
+            <span className='truncate'>
+                {link.seller!.fromChannel
+                    ? link.seller!.name
+                    : `@${link.seller!.username}`}
+            </span>
         </span>
     );
 }

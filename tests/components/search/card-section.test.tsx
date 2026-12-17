@@ -73,6 +73,51 @@ describe('CardSection', () => {
         ]);
     });
 
+    test("a sale channel's offer is in a group of its own, with the price its post asks and a link to the post", () => {
+        const channel = offer({
+            shop: 'traders',
+            price: null,
+            askingUah: 15,
+            stock: 4,
+            url: 'https://t.me/mtg_tradepost/3423',
+            seller: {
+                name: 'MTG Tradepost',
+                username: 'mtg_tradepost',
+                list: 'https://t.me/mtg_tradepost/3423',
+                listTitle: null,
+                updatedAt: Date.parse('2026-12-17T12:00:00Z'),
+                printing: 'Fresh unban',
+                fromChannel: {
+                    channel: 'MTG Tradepost',
+                    post: 'https://t.me/mtg_tradepost/3423'
+                }
+            }
+        });
+        const view = render(
+            <CardSection
+                result={result({ links: [trader, channel, offer()] })}
+                count={1}
+            />
+        );
+        expect(dividers(view.container)).toEqual(['Гравці', 'Канали']);
+        // both views are rendered: the price twice, never best-price, and under the channel's name, not @username
+        expect(
+            view.getAllByText('15 ₴', { exact: false }).length
+        ).toBeGreaterThan(0);
+        expect(view.getAllByText('MTG Tradepost').length).toBeGreaterThan(0);
+        expect(view.queryByText('@mtg_tradepost')).toBeNull();
+        expect(view.getAllByText(/Fresh unban/).length).toBeGreaterThan(0);
+        expect(
+            view
+                .getAllByRole('link')
+                .some(
+                    (a) =>
+                        a.getAttribute('href') ===
+                        'https://t.me/mtg_tradepost/3423'
+                )
+        ).toBe(true);
+    });
+
     test('with exact matches, other matches and Art Series start collapsed, and open on a click', () => {
         const view = render(
             <CardSection

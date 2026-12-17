@@ -62,12 +62,14 @@ export const offerKey = (l: CardResult) =>
 const keyShop = (key: string) => key.slice(0, key.indexOf('|')) as ShopId;
 
 // An offer of the card itself, for sale at a fixed price: no auctions, art cards or other cards' fuzzy matches.
-// Traders' offers have no UAH price, so they count only for a watch without one.
+// Traders' offers have no UAH price, so they count only for a watch without one. A sale channel's are left out: its
+// post may be sold already (ADR 0020).
 function inStock(result: SearchResult, card: string): CardResult[] {
     return result.links.filter(
         (l) =>
             isExactMatch(l.name, card) &&
             !l.auction &&
+            !l.seller?.fromChannel &&
             !isArtSeries(l) &&
             (l.price !== null || l.shop === 'traders')
     );

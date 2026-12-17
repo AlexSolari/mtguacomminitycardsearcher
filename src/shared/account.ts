@@ -133,3 +133,27 @@ export type ModeratedList = MyList & {
 
 // A list from a chat (ADR 0015) shows in search this many days after its latest post, unless its poster has signed in since.
 export const CHAT_LIST_DAYS = 30;
+
+// A public Telegram channel whose posts the chats' bot reads for single-card offers (ADR 0020). Moderators approve a
+// channel as a whole; its offers show in search only while it's approved.
+export type ChannelStatus = 'pending' | 'approved' | 'rejected';
+
+// A post of the channel the bot couldn't split into offers: shown to moderators, look-only.
+export type UnclearPost = {
+    post: string; // https://t.me/<channel>/<id>
+    caption: string;
+    reason: string; // the bot's: mixed-lot, no-name-line, several-prices; ours: name-not-found
+    postedAt: number;
+};
+
+// GET /api/admin/channels
+export type ModeratedChannel = {
+    username: string;
+    title: string;
+    status: ChannelStatus;
+    firstSeenAt: number;
+    reviewedAt: number | null;
+    offers: number; // cards offered now
+    unclear: UnclearPost[]; // the newest few
+    unclearCount: number;
+};

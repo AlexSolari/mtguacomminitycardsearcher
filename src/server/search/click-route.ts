@@ -25,6 +25,7 @@ const GROUPS = new Set<OfferGroup>([
     'exact',
     'auctions',
     'traders',
+    'channels',
     'other',
     'art',
     'manual'

@@ -3,6 +3,12 @@ import type {
     ChatListEntry,
     ListStore
 } from '@/server/lists/list-store';
+import type {
+    ChannelOfferEntry,
+    ChannelStore,
+    ChannelUnclearEntry
+} from '@/server/lists/channel-store';
+import type { NameResolver } from '@/server/scryfall/name-resolver';
 import { parseListLink } from '@/server/lists/list-link';
 import { MAX_LISTS_PER_USER } from '@/server/lists/lists-route';
 import { HttpError, ShopClient } from '@/server/outbound/shop-client';
@@ -13,7 +19,14 @@ import { logger } from '@/server/observability/logger';
 //
 //   {"lists": [{"telegramId": 2061…, "username": "poster", "displayName": "Poster",
 //               "link": "https://manabox.app/decks/AaAH…", "postUrl": "https://t.me/mtgtradeukraine/104961",
-//               "chatTitle": "Торговий майданчик MTG", "postedAt": 1797113463000}, …]}
+//               "chatTitle": "Торговий майданчик MTG", "postedAt": 1797113463000}, …],
+//    "offers": [{"name": "Stormwing Entity", "quantity": 4, "priceUah": 15, "foil": false, "language": null,
+//                "note": null, "postUrl": "https://t.me/mtg_tradepost/3423", "channel": "mtg_tradepost",
+//                "channelTitle": "MTG Tradepost", "postedAt": 1797000000000, "editedAt": null}, …],
+//    "unclear": [{"postUrl": "https://t.me/mtg_tradepost/3418", "channel": "mtg_tradepost", "caption": "…",
+//                 "reason": "mixed-lot", "postedAt": 1797000000000}, …]}
+// `offers` and `unclear` are the single-card offers of public sale channels (ADR 0020). Unlike the lists, a good
+// load replaces them: the channel's owner deletes a post when the card is sold.
 
 export const CHAT_LISTS_URL = 'https://chz.name/tradechat_posts.json';
 // The feed's lists past this many are left out: they're newest first, and a few hundred bytes each.
@@ -43,6 +56,13 @@ const USERNAME = /^[A-Za-z0-9_]{4,32}$/;
 // their members, so their lists aren't imported (ADR 0015).
 const PUBLIC_POST = /^https:\/\/t\.me\/[A-Za-z][A-Za-z0-9_]{3,31}\/\d{1,12}$/;
 const MAX_NAME = 128;
+// Channel offers and unclear posts kept from the feed, newest first.
+export const MAX_CHANNEL_OFFERS = 2000;
+export const MAX_CHANNEL_UNCLEAR = 500;
+const MAX_CHANNEL_PRICE = 1_000_000;
+const MAX_NOTE = 200;
+const MAX_CAPTION = 1000;
+const CHANNEL_OF_POST = /^https:\/\/t\.me\/([^/]+)\//;
 
 const text = (v: unknown) =>
     typeof v === 'string' && v.trim() && v.length <= MAX_NAME ? v.trim() : null;
@@ -81,6 +101,104 @@ export function chatListEntry(value: unknown): ChatListEntry | null {
     };
 }
 
+// The channel in a feed entry: its post's channel, which the entry's own `channel` must agree with.
+function channelOf(postUrl: unknown, channel: unknown): string | null {
+    if (
+        typeof postUrl !== 'string' ||
+        !PUBLIC_POST.test(postUrl) ||
+        typeof channel !== 'string'
+    )
+        return null;
+    const fromPost = CHANNEL_OF_POST.exec(postUrl)![1]!.toLowerCase();
+    return fromPost === channel.toLowerCase() ? fromPost : null;
+}
+
+export type RawChannelOffer = Omit<ChannelOfferEntry, 'card' | 'fullName'>;
+
+// One offer of the feed, checked; null when anything in it is missing or malformed.
+export function channelOfferEntry(value: unknown): RawChannelOffer | null {
+    if (typeof value !== 'object' || value === null) return null;
+    const e = value as Record<string, unknown>;
+    const channel = channelOf(e.postUrl, e.channel);
+    const name = text(e.name);
+    const channelTitle = text(e.channelTitle);
+    const quantity = positive(e.quantity);
+    const priceUah = positive(e.priceUah);
+    const postedAt = positive(e.postedAt);
+    const editedAt =
+        e.editedAt === null || e.editedAt === undefined
+            ? null
+            : positive(e.editedAt);
+    const language =
+        e.language === null || e.language === undefined ? null : e.language;
+    const note = e.note === null || e.note === undefined ? null : e.note;
+    if (
+        channel === null ||
+        name === null ||
+        channelTitle === null ||
+        quantity === null ||
+        quantity > 999 ||
+        priceUah === null ||
+        priceUah > MAX_CHANNEL_PRICE ||
+        postedAt === null ||
+        (e.editedAt != null && editedAt === null) ||
+        typeof e.foil !== 'boolean' ||
+        (language !== null &&
+            !(typeof language === 'string' && /^[a-z]{2}$/.test(language))) ||
+        (note !== null &&
+            !(typeof note === 'string' && note.length <= MAX_NOTE))
+    )
+        return null;
+    return {
+        channel,
+        channelTitle,
+        postUrl: e.postUrl as string,
+        name,
+        quantity,
+        priceUah,
+        foil: e.foil,
+        language: language as string | null,
+        note: (note as string | null)?.trim() || null,
+        postedAt,
+        editedAt
+    };
+}
+
+// One unclear post of the feed, checked; its caption is cut to MAX_CAPTION. Its channel's title may be missing.
+export function channelUnclearEntry(
+    value: unknown
+): ChannelUnclearEntry | null {
+    if (typeof value !== 'object' || value === null) return null;
+    const e = value as Record<string, unknown>;
+    const channel = channelOf(e.postUrl, e.channel);
+    const postedAt = positive(e.postedAt);
+    if (
+        channel === null ||
+        postedAt === null ||
+        typeof e.caption !== 'string' ||
+        typeof e.reason !== 'string' ||
+        !/^[a-z-]{1,30}$/.test(e.reason)
+    )
+        return null;
+    return {
+        channel,
+        channelTitle: text(e.channelTitle),
+        postUrl: e.postUrl as string,
+        caption: e.caption.slice(0, MAX_CAPTION),
+        reason: e.reason,
+        postedAt
+    };
+}
+
+// What loading channel offers needs: where they go, and how card names are placed (the name resolver, so the index
+// answers most and Scryfall the rest, within its limits).
+export type ChannelFeed = {
+    store: Pick<ChannelStore, 'replaceAll'>;
+    names: Required<NameResolver>;
+    // told the usernames of channels seen for the first time, which wait for a moderator
+    onNewChannels?: (channels: string[]) => void;
+};
+
 type Schedule = (
     cron: string,
     handler: () => unknown,
@@ -100,7 +218,10 @@ export class ChatListLoader {
         private readonly store: Pick<ListStore, 'importFromChat'>,
         private readonly apiKey: string,
         private readonly onAdded: OnAdded,
-        private readonly client = new ShopClient(new URL(CHAT_LISTS_URL).origin)
+        private readonly client = new ShopClient(
+            new URL(CHAT_LISTS_URL).origin
+        ),
+        private readonly channels?: ChannelFeed
     ) {}
 
     // Loads at once, then hourly. Under `bun --hot`, Bun stops the job before each reload, so reloads don't pile
@@ -177,6 +298,72 @@ export class ChatListLoader {
             ...counts
         });
         if (counts.added) this.onAdded(counts.added);
+        await this.loadChannels(feed);
+    }
+
+    // The channels' offers. A feed without them (an older bot) replaces nothing, and neither does one whose card
+    // names couldn't be looked up: the next load tries again, and what's there stays.
+    private async loadChannels(feed: unknown) {
+        if (!this.channels) return;
+        const { offers, unclear } = feed as {
+            offers?: unknown;
+            unclear?: unknown;
+        };
+        if (!Array.isArray(offers) || !Array.isArray(unclear)) return;
+        try {
+            const rawOffers = offers
+                .slice(0, MAX_CHANNEL_OFFERS)
+                .map(channelOfferEntry);
+            const rawUnclear = unclear
+                .slice(0, MAX_CHANNEL_UNCLEAR)
+                .map(channelUnclearEntry);
+            const valid = rawOffers.filter((o) => o !== null);
+            const unclearPosts = rawUnclear.filter((u) => u !== null);
+            const resolved = await Promise.all(
+                this.channels.names.resolveAll(valid.map((o) => o.name))
+            );
+            if (resolved.some((r) => r.unavailable)) {
+                logger.warn(
+                    'channel offers not loaded, card names unavailable',
+                    {
+                        offers: valid.length
+                    }
+                );
+                return;
+            }
+            const placed: ChannelOfferEntry[] = [];
+            const unplaced: ChannelUnclearEntry[] = [];
+            valid.forEach((o, i) => {
+                const r = resolved[i]!;
+                if (r.foundBy)
+                    placed.push({ ...o, card: r.name, fullName: r.fullName });
+                else
+                    unplaced.push({
+                        channel: o.channel,
+                        channelTitle: o.channelTitle,
+                        postUrl: o.postUrl,
+                        caption: o.name,
+                        reason: 'name-not-found',
+                        postedAt: o.postedAt
+                    });
+            });
+            const { newChannels } = this.channels.store.replaceAll(placed, [
+                ...unclearPosts,
+                ...unplaced
+            ]);
+            logger.info('channel offers loaded', {
+                offers: placed.length,
+                unclear: unclearPosts.length + unplaced.length,
+                invalid:
+                    rawOffers.length -
+                    valid.length +
+                    (rawUnclear.length - unclearPosts.length),
+                newChannels: newChannels.length
+            });
+            if (newChannels.length) this.channels.onNewChannels?.(newChannels);
+        } catch (err) {
+            logger.warn('channel offers failed', { error: err });
+        }
     }
 
     private failed(message: string, fields: Record<string, unknown>) {

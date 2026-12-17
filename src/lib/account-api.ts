@@ -4,6 +4,7 @@ import type {
     ImportedList,
     ListStatus,
     ListsRefreshed,
+    ModeratedChannel,
     ModeratedList,
     ModeratedSeller,
     MyList,
@@ -118,6 +119,13 @@ export const refreshLists = (ids: number[] | 'all') =>
     api<ListsRefreshed>('/api/admin/refresh', {
         body: ids === 'all' ? { all: true } : { ids }
     });
+// sale channels, with their unclear posts (ADR 0020)
+export const fetchChannels = () =>
+    api<ModeratedChannel[]>('/api/admin/channels');
+export const reviewChannel = (
+    username: string,
+    status: 'approved' | 'rejected'
+) => api<void>(`/api/admin/channels/${username}`, { body: { status } });
 export const setBanned = (userId: number, banned: boolean) =>
     api<void>(`/api/admin/users/${userId}`, { body: { banned } });
 // Only a user made from a chat post, who hasn't signed in (ADR 0015)

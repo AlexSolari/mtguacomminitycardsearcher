@@ -14,6 +14,11 @@ export const OFFERS: PluralForms = {
     few: 'пропозиції',
     many: 'пропозицій'
 };
+export const POSTS: PluralForms = {
+    one: 'допис',
+    few: 'дописи',
+    many: 'дописів'
+};
 export const BIDS: PluralForms = {
     one: 'ставка',
     few: 'ставки',

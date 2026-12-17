@@ -4,8 +4,10 @@ import { UserStore } from '@/server/auth/user-store';
 import type { ListLink } from '@/server/lists/list-link';
 import {
     TraderListSearcher,
+    channelOffer,
     traderOffer
 } from '@/server/lists/trader-list-searcher';
+import { ChannelStore } from '@/server/lists/channel-store';
 import { openTestDatabase } from '../test-database';
 
 const IMAGE = 'https://cards.scryfall.io/normal/front/sol-ring.jpg';
@@ -187,4 +189,80 @@ test('a list from a chat says where it was posted, until its poster signs in (AD
     expect(
         traderOffer({ ...offer, postUrl: null, chatTitle: null }).seller
     ).not.toHaveProperty('fromChat');
+});
+
+describe('channel offers', () => {
+    test("approved channels' offers come with the traders', as offers asking a price in UAH", async () => {
+        const db = openTestDatabase();
+        const channels = new ChannelStore(db);
+        channels.replaceAll(
+            [
+                {
+                    channel: 'mtg_tradepost',
+                    channelTitle: 'MTG Tradepost',
+                    postUrl: 'https://t.me/mtg_tradepost/3423',
+                    name: 'Stormwing Entity',
+                    card: 'Stormwing Entity',
+                    fullName: 'Stormwing Entity',
+                    quantity: 4,
+                    priceUah: 15,
+                    foil: true,
+                    language: 'ja',
+                    note: 'Fresh',
+                    postedAt: 1_797_000_000_000,
+                    editedAt: null
+                }
+            ],
+            []
+        );
+        const searcher = new TraderListSearcher(new ListStore(db), channels);
+        // a channel waits for a moderator
+        expect(await searcher.search('Stormwing Entity')).toEqual([]);
+        channels.review('mtg_tradepost', 'approved');
+        expect(await searcher.search('stormwing entity')).toEqual([
+            {
+                shop: 'traders',
+                name: 'Stormwing Entity',
+                url: 'https://t.me/mtg_tradepost/3423',
+                image: null,
+                price: null,
+                askingUah: 15,
+                stock: 4,
+                foil: true,
+                language: 'JA',
+                seller: {
+                    name: 'MTG Tradepost',
+                    username: 'mtg_tradepost',
+                    list: 'https://t.me/mtg_tradepost/3423',
+                    listTitle: null,
+                    updatedAt: 1_797_000_000_000,
+                    printing: 'Fresh',
+                    fromChannel: {
+                        channel: 'MTG Tradepost',
+                        post: 'https://t.me/mtg_tradepost/3423'
+                    }
+                }
+            }
+        ]);
+    });
+
+    test('an edited post dates the offer by its edit; a plain one has no foil or language', () => {
+        const link = channelOffer({
+            channel: 'c',
+            channelTitle: 'C',
+            postUrl: 'https://t.me/c/1',
+            card: 'Opt',
+            quantity: 1,
+            priceUah: 5,
+            foil: false,
+            language: null,
+            note: null,
+            postedAt: 1,
+            editedAt: 9
+        });
+        expect(link.seller!.updatedAt).toBe(9);
+        expect(link).not.toHaveProperty('foil');
+        expect(link).not.toHaveProperty('language');
+        expect(link.seller!.printing).toBeNull();
+    });
 });

@@ -40,8 +40,10 @@ import {
 import { databasePath, openDatabase } from '@/server/db/database';
 import { UserStore } from '@/server/auth/user-store';
 import { ListStore } from '@/server/lists/list-store';
+import { ChannelStore } from '@/server/lists/channel-store';
 import { listsHandlers } from '@/server/lists/lists-route';
 import { adminHandlers } from '@/server/lists/admin-route';
+import { channelsHandlers } from '@/server/lists/channels-route';
 import { PriceCache } from '@/server/lists/price-cache';
 import { ListPrices } from '@/server/lists/list-prices';
 import { CrawloraClient } from '@/server/lists/crawlora-client';
@@ -65,6 +67,7 @@ const CARDS_PER_SHOP = 6;
 const dbPath = databasePath();
 const db = openDatabase(dbPath);
 const listStore = new ListStore(db);
+const channelStore = new ChannelStore(db);
 // what was searched and opened, for the moderators' statistics; never who (ADR 0016)
 const stats = new StatsStore(db);
 
@@ -89,7 +92,7 @@ const cardSearch = new CardSearchService([
         new CitadelCardSearcher()
     ].map((searcher) => new CachedCardSearcher(searcher)),
     mwsinglesSearcher,
-    new TraderListSearcher(listStore)
+    new TraderListSearcher(listStore, channelStore)
 ]);
 // Card names known without asking Scryfall (scripts/update-card-names.ts); the rest are looked up on its API.
 const cardNames = await CardIndex.load();
@@ -172,6 +175,7 @@ const lists = listsHandlers(listStore, users, auth, {
     onSubmitted: (user, added, pending) =>
         void notifier?.listsSubmitted(user, added, pending)
 });
+const channelAdmin = channelsHandlers(channelStore, auth);
 const admin = adminHandlers(listStore, users, auth, {
     onDue: (ids) => void refresher.run(ids)
 });
@@ -185,7 +189,14 @@ if (chatListsKey)
             void notifier?.chatListsAdded(
                 added,
                 listStore.withStatus('pending').length
-            )
+            ),
+        undefined,
+        {
+            store: channelStore,
+            names,
+            onNewChannels: (channels) =>
+                logger.info('sale channel waiting for review', { channels })
+        }
     ).start();
 else
     logger.info('chat lists import is off', {
@@ -298,6 +309,10 @@ const server = serve({
             POST: (req) => admin.review(req, req.params.id)
         },
         '/api/admin/refresh': { POST: (req) => admin.refresh(req) },
+        '/api/admin/channels': { GET: (req) => channelAdmin.list(req) },
+        '/api/admin/channels/:username': {
+            POST: (req) => channelAdmin.review(req, req.params.username)
+        },
         '/api/admin/sellers': { GET: (req) => admin.sellers(req) },
         '/api/admin/users/:id': {
             POST: (req) => admin.ban(req, req.params.id),

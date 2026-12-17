@@ -172,6 +172,44 @@ describe('splitMatches', () => {
         expect([only.exact, only.other, only.min]).toEqual([[], [], null]);
     });
 
+    test("sale channels' offers are a group of their own, by the price they ask, and never price the card", () => {
+        const channel = (askingUah: number) =>
+            offer('Daze', null, {
+                shop: 'traders',
+                url: `https://t.me/mtg_tradepost/${askingUah}`,
+                askingUah,
+                seller: {
+                    name: 'MTG Tradepost',
+                    username: 'mtg_tradepost',
+                    list: 'https://t.me/mtg_tradepost/1',
+                    listTitle: null,
+                    updatedAt: 1,
+                    printing: null,
+                    fromChannel: {
+                        channel: 'MTG Tradepost',
+                        post: 'https://t.me/mtg_tradepost/1'
+                    }
+                }
+            });
+        const trader = offer('Daze', null, { shop: 'traders', usdPrice: 2 });
+        const split = splitMatches(
+            result('Daze', [
+                channel(30),
+                trader,
+                offer('Daze', 40),
+                channel(20)
+            ])
+        );
+        expect(split.channels.map((l) => l.askingUah)).toEqual([20, 30]);
+        expect(split.traders).toEqual([trader]);
+        expect(split.exact.map((l) => l.price)).toEqual([40]);
+        expect(split.min).toBe(40);
+        expect(split.best.size).toBe(0);
+
+        const only = splitMatches(result('Daze', [channel(20)]));
+        expect([only.exact, only.other, only.min]).toEqual([[], [], null]);
+    });
+
     test('is computed once per result object', () => {
         const r = result('Daze', [offer('Daze', 40)]);
         expect(splitMatches(r)).toBe(splitMatches(r));

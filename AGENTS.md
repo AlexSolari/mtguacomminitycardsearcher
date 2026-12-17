@@ -71,7 +71,7 @@ TypeScript isn't a dependency: don't use `bunx tsc`, which fetches an unrelated 
     - `shops.ts`: the shop registry (`ShopId`, `SHOP_INFO`, `SHOP_IDS`, `manualSearchUrl`)
     - `search-result.ts`: the API types (`CardResult`, `SearchResult`, `SearchError`), types only
     - `search-request.ts`: the search request's body (`SearchRequest`), `FIRST_REQUEST_CARDS` and `MAX_CARDS_PER_REQUEST`
-    - `account.ts`: the account and lists API types (`AuthState`, `MyList`, `ModeratedList`, error codes) and the limits both sides check (`MIN_USD_RATE`, `MAX_USD_RATE`, `MAX_SEARCH_RESULTS`)
+    - `account.ts`: the account and lists API types (`AuthState`, `MyList`, `ModeratedList`, `ModeratedChannel`, error codes) and the limits both sides check (`MIN_USD_RATE`, `MAX_USD_RATE`, `MAX_SEARCH_RESULTS`)
     - `matching.ts`: name matching (`normalize`, `isExactMatch`, `isArtSeries`)
     - `watches.ts`: the card watches API types (`Watch`, `MyWatches`, error codes) and their limits (`MAX_WATCHES_PER_USER`, `WATCH_DAYS`, `CHECK_EVERY_HOURS`, `MAX_WATCH_PRICE`)
     - `stats.ts`: the search statistics API types (`SearchStats`, `CardStat`, `DayStat`) and their periods (`STATS_PERIODS`)
@@ -112,6 +112,7 @@ TypeScript isn't a dependency: don't use `bunx tsc`, which fetches an unrelated 
     - set `fromPrice` when the price is the cheapest of several offers
     - auctions set `auction`, and their price never counts toward best price or totals
     - the summary total uses exact matches only, times the list quantity, within stock (`cheapestCopies` in `src/lib/results.ts`)
+    - sale channels' offers have `price: null` and the post's UAH price in `askingUah`; they're their own group (`splitMatches().channels`) and never count toward best price or totals
     - traders' offers have `price: null` and carry Scryfall's USD price in `usdPrice` (`approxPrice` when it isn't for that exact printing); they're their own group (`splitMatches().traders`) and never count toward best price or totals
     - a trader can set an exchange rate (UAH per USD) for all their lists and override it per list; the offer then carries `usdRate`, and `sellerUah` in `src/lib/results.ts` gives the UAH price shown. It's still a guide: `price` stays `null`, and the group stays out of best price and totals, sorted by `usdPrice`
 
@@ -146,6 +147,8 @@ Anyone can also paste a list's link into the search's card list: `POST /api/impo
     - Until the poster signs in, a list shows and is read only for `CHAT_LIST_DAYS` after its latest post (`LIVE` in `list-store.ts`; keep it in every query that reaches search or the refresher), and search marks it "з чату".
     - Deleting an account records the Telegram id in `import_optouts`, which imports skip. Never import from private chats, nor anything from the bot beyond `ChatList`'s fields (the feed's).
     - The site reads only the bot's feed, never its database, which holds people's messages and names. A local copy (`data/bot.sqlite`) stays out of the server and out of git (`data/` is ignored).
+- **Offers from public Telegram channels** (ADR 0020): the same feed has `offers` (one card per post of a public sale channel, with its UAH price) and `unclear` (posts the bot couldn't split; their captions are shown to moderators, look-only). `ChatListLoader.loadChannels` places each name through the name resolver (`CardIndex`, then Scryfall; one nothing places becomes unclear, `name-not-found`) and `ChannelStore` (`src/server/lists/channel-store.ts`) **replaces** the channel's rows on each good load, so a post the owner deleted leaves search. A feed without them, or a load whose names Scryfall couldn't be asked about, replaces nothing. A channel seen for the first time is `pending`; moderators approve or reject it as a whole on `/admin` ("Канали", `channels-route.ts`), and only approved channels reach search.
+    - `TraderListSearcher` also reads them: `shop: 'traders'`, `price: null`, `askingUah` the post's price, `seller.fromChannel`. They're their own group (`splitMatches().channels`, "Канали"), by asking price, and like traders' offers they never count toward best price or totals. Card watches skip them.
 
 ### Card watches
 

@@ -25,6 +25,8 @@ const byPrice = (a: CardResult, b: CardResult) =>
     (a.price ?? Infinity) - (b.price ?? Infinity);
 const byUsdPrice = (a: CardResult, b: CardResult) =>
     (a.usdPrice ?? Infinity) - (b.usdPrice ?? Infinity);
+const byAskingPrice = (a: CardResult, b: CardResult) =>
+    (a.askingUah ?? Infinity) - (b.askingUah ?? Infinity);
 const minPrice = (links: CardResult[]) =>
     links.reduce<number | null>(
         (min, l) =>
@@ -32,13 +34,14 @@ const minPrice = (links: CardResult[]) =>
         null
     );
 
-// Groups, each sorted by price: exact matches → auctions → traders → other (fuzzy) matches → Art Series.
+// Groups, each sorted by price: exact matches → auctions → traders → channels → other (fuzzy) matches → Art Series.
 // A card's "best price" / "from" use the first non-empty of exact → other → art (ADR 0010).
 // Computed once per result object (results never change) and shared by CardSection and SearchSummary.
 export type Split = {
     exact: CardResult[];
     auctions: CardResult[];
     traders: CardResult[]; // by USD price
+    channels: CardResult[]; // sale channels' offers (ADR 0020), by the price they ask
     art: CardResult[];
     other: CardResult[];
     pricing: Set<CardResult>;
@@ -54,10 +57,12 @@ export function splitMatches(r: SearchResult): Split {
     const exact: CardResult[] = [];
     const auctions: CardResult[] = [];
     const traders: CardResult[] = [];
+    const channels: CardResult[] = [];
     const art: CardResult[] = [];
     const other: CardResult[] = [];
     for (const l of r.links) {
-        if (l.shop === 'traders') traders.push(l);
+        if (l.seller?.fromChannel) channels.push(l);
+        else if (l.shop === 'traders') traders.push(l);
         else if (l.auction) auctions.push(l);
         else if (isArtSeries(l)) art.push(l);
         else if (isExactMatch(l.name, r.card)) exact.push(l);
@@ -65,6 +70,7 @@ export function splitMatches(r: SearchResult): Split {
     }
     for (const group of [exact, auctions, art, other]) group.sort(byPrice);
     traders.sort(byUsdPrice);
+    channels.sort(byAskingPrice);
     const pricing = exact.length > 0 ? exact : other.length > 0 ? other : art;
     const min = minPrice(pricing);
     const priced = pricing.filter((l) => l.price !== null);
@@ -73,6 +79,7 @@ export function splitMatches(r: SearchResult): Split {
         exact,
         auctions,
         traders,
+        channels,
         art,
         other,
         pricing: new Set(pricing),

@@ -11,6 +11,7 @@ import {
 } from '@/components/lists/moderated-list-item';
 import { SellerItem } from '@/components/lists/seller-item';
 import { ApprovedFilters } from '@/components/lists/approved-filters';
+import { ModeratedChannels } from '@/components/lists/moderated-channels';
 import { ModeratedWatches } from '@/components/watches/moderated-watches';
 import { Loading, Notice } from '@/components/layout/page-layout';
 import { Button } from '@/components/ui/button';
@@ -33,11 +34,12 @@ import { reloadIfSignedOut, SERVER_ERROR } from '@/lib/api-error';
 
 const SEARCH_DELAY_MS = 250;
 
-type Tab = ListStatus | 'sellers' | 'watches';
+type Tab = ListStatus | 'channels' | 'sellers' | 'watches';
 const TABS: { tab: Tab; label: string }[] = [
     { tab: 'pending', label: 'На перевірці' },
     { tab: 'approved', label: 'Схвалені' },
     { tab: 'rejected', label: 'Відхилені' },
+    { tab: 'channels', label: 'Канали' },
     { tab: 'sellers', label: 'Користувачі' },
     { tab: 'watches', label: 'Стеження' }
 ];
@@ -75,16 +77,16 @@ const viewInUrl = () =>
         ? viewFromUrl(location.search)
         : { filters: new Set<ListFilter>(), sort: 'oldest' as const };
 
-// The tabs of lists; the others (users, watches) load their own
+// The tabs of lists; the others (channels, users, watches) load their own
 const isListTab = (t: Tab): t is ListStatus =>
-    t !== 'sellers' && t !== 'watches';
+    t !== 'channels' && t !== 'sellers' && t !== 'watches';
 const SEARCH_PLACEHOLDERS: Partial<Record<Tab, [string, string]>> = {
     sellers: ['Пошук користувача: @username або ім’я', 'Пошук користувачів'],
     watches: ['Пошук: @користувач, ім’я або карта', 'Пошук стежень']
 };
 
 // The moderators' page (/admin, see AdminPage): the lists in each state, narrowed by the search (and on the
-// approved tab, by filters), the users, and who watches which cards.
+// approved tab, by filters), the sale channels, the users, and who watches which cards.
 export function Moderation() {
     const [tab, setTabState] = useState<Tab>(tabInUrl);
     const [view, setViewState] = useState(viewInUrl);
@@ -186,17 +188,19 @@ export function Moderation() {
 
     return (
         <>
-            <div className='relative'>
-                <Search className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground' />
-                <Input
-                    type='search'
-                    value={text}
-                    onChange={(e) => setText(e.target.value)}
-                    placeholder={placeholder}
-                    aria-label={searchLabel}
-                    className='h-10 pl-9'
-                />
-            </div>
+            {tab !== 'channels' && (
+                <div className='relative'>
+                    <Search className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground' />
+                    <Input
+                        type='search'
+                        value={text}
+                        onChange={(e) => setText(e.target.value)}
+                        placeholder={placeholder}
+                        aria-label={searchLabel}
+                        className='h-10 pl-9'
+                    />
+                </div>
+            )}
 
             {/* filters over one list rather than tabs with panels of their own, so pressed buttons, not a tablist */}
             <div
@@ -220,7 +224,14 @@ export function Moderation() {
             {error && <Notice tone='error'>{error}</Notice>}
             {done && <Notice tone='ok'>{done}</Notice>}
 
-            {tab === 'watches' ? (
+            {tab === 'channels' ? (
+                <ModeratedChannels
+                    reloads={reloads}
+                    busy={busy}
+                    act={act}
+                    onError={reloadIfSignedOut}
+                />
+            ) : tab === 'watches' ? (
                 <ModeratedWatches
                     query={query}
                     reloads={reloads}

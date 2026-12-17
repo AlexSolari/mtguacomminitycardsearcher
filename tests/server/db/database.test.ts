@@ -30,6 +30,9 @@ describe('openDatabase', () => {
         expect(tables(db)).toEqual([
             'api_calls',
             'card_prices',
+            'channel_offers',
+            'channel_unclear',
+            'channels',
             'clicks',
             'import_optouts',
             'list_cards',

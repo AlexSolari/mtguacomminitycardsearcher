@@ -25,6 +25,10 @@ export type CardResult = {
     usdPrice?: number;
     approxPrice?: boolean; // the price is for the card or its set, not necessarily this printing
     usdRate?: number; // the trader's UAH per USD, for this list
+
+    // A channel's offer (shop 'traders', seller.fromChannel): the price the channel's post asks, in UAH. `price` stays
+    // null: it's the seller's word, unconfirmed and possibly stale, so it stays out of best price and the totals.
+    askingUah?: number;
 };
 
 export type Seller = {
@@ -36,6 +40,9 @@ export type Seller = {
     printing: string | null; // what the list says of the printing: "RVR · retro", "C21 · #263"
     // the public chat post the list was found in, while its poster hasn't signed in to confirm it (ADR 0015)
     fromChat?: { chat: string; post: string };
+    // set for an offer read from a sale channel's post (ADR 0020): `name` and `username` are the channel's, `list` is
+    // the post, `updatedAt` the post's latest edit or its date
+    fromChannel?: { channel: string; post: string };
 };
 
 export type AuctionInfo = {
@@ -63,7 +70,7 @@ export type SearchResult = {
 
 // Where an offer was shown: one of a card's result groups, or 'manual' for a blocked shop's manual-check tile.
 export type OfferGroup =
-    'exact' | 'auctions' | 'traders' | 'other' | 'art' | 'manual';
+    'exact' | 'auctions' | 'traders' | 'channels' | 'other' | 'art' | 'manual';
 
 // POST /api/click's body: an offer the user opened, so the dashboard shows which shops and offers people go to.
 export type OfferClick = {

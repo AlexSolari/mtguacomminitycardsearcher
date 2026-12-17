@@ -31,7 +31,16 @@ export function AuctionMeta({ auction }: { auction: AuctionInfo }) {
 // post (ADR 0015). The offer itself opens the trader's Telegram: in a tile, whose link is stretched over it,
 // the post's link is raised above that.
 export function SellerDetails({ link }: { link: CardResult }) {
-    const { printing, updatedAt, fromChat } = link.seller!;
+    const { printing, updatedAt, fromChat, fromChannel } = link.seller!;
+
+    // a sale channel's offer: the post's note, and its date (the offer itself opens the post)
+    if (fromChannel)
+        return (
+            <span className='text-xs text-muted-foreground'>
+                {printing && <>{printing} · </>}
+                допис {formatShortDate(updatedAt)}
+            </span>
+        );
 
     return (
         <span className='text-xs text-muted-foreground'>
