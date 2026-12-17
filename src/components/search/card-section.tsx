@@ -3,7 +3,7 @@ import { AlertTriangle, FilterX, Loader2, SearchX } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toggled } from '@/lib/sets';
 import { OFFERS, plural } from '@/shared/i18n';
-import { offerKey, splitMatches } from '@/lib/results';
+import { offerGroup, offerKey, splitMatches } from '@/lib/results';
 import type {
     CardResult,
     OfferGroup,
@@ -70,18 +70,13 @@ export const CardSection = memo(function CardSection({
             links: auctions,
             secondary: false
         },
+        // Players' lists and public channels' posts are one section: both are people selling in Telegram. Players
+        // first (by USD price), then channels (by asking price); the two prices aren't comparable.
         {
             key: 'traders',
-            label: 'Гравці',
-            note: 'Карти зі списків гравців. Ціни TCGplayer у доларах (у гривнях — за курсом продавця), для орієнтиру: про ціну й угоду домовляйтеся з продавцем у Telegram. Сайт не є стороною угоди.',
-            links: traders,
-            secondary: false
-        },
-        {
-            key: 'channels',
-            label: 'Канали',
-            note: 'Оголошення з публічних Telegram-каналів. Ціну вказує автор допису; сайт її не перевіряє, а допис може бути застарілим: про наявність і угоду домовляйтеся з продавцем. Сайт не є стороною угоди.',
-            links: channels,
+            label: 'Гравці та канали',
+            note: 'Карти зі списків гравців і оголошення з публічних Telegram-каналів. Ціни гравців — TCGplayer у доларах (у гривнях — за курсом продавця), для орієнтиру; ціну в каналі вказує автор допису, сайт її не перевіряє, а допис може бути застарілим. Про наявність, ціну й угоду домовляйтеся з продавцем у Telegram. Сайт не є стороною угоди.',
+            links: [...traders, ...channels],
             secondary: false
         },
         {
@@ -233,7 +228,10 @@ export const CardSection = memo(function CardSection({
                                                     link={link}
                                                     best={isBest(link)}
                                                     card={result.card}
-                                                    group={group.key}
+                                                    group={offerGroup(
+                                                        link,
+                                                        group.key
+                                                    )}
                                                 />
                                             ))}
                                         </div>

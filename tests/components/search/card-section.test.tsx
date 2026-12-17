@@ -67,13 +67,13 @@ describe('CardSection', () => {
         );
         expect(dividers(container)).toEqual([
             'Аукціони',
-            'Гравці',
+            'Гравці та канали',
             'Інші збіги',
             'Art Series'
         ]);
     });
 
-    test("a sale channel's offer is in a group of its own, with the price its post asks and a link to the post", () => {
+    test("a sale channel's offer shares the traders' section, with the price its post asks and a link to the post", () => {
         const channel = offer({
             shop: 'traders',
             price: null,
@@ -99,7 +99,7 @@ describe('CardSection', () => {
                 count={1}
             />
         );
-        expect(dividers(view.container)).toEqual(['Гравці', 'Канали']);
+        expect(dividers(view.container)).toEqual(['Гравці та канали']);
         // both views are rendered: the price twice, never best-price, and under the channel's name, not @username
         expect(
             view.getAllByText('15 ₴', { exact: false }).length

@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { Crown, Gavel } from 'lucide-react';
 import { clickReporters } from '@/lib/report-click';
 import { cn } from '@/lib/utils';
-import { discountOf, offerKey } from '@/lib/results';
+import { discountOf, offerGroup, offerKey } from '@/lib/results';
 import type { CardResult, OfferGroup } from '@/shared/search-result';
 import { AuctionMeta, SellerDetails } from '@/components/search/offer-details';
 import {
@@ -190,7 +190,7 @@ export function ResultTable({
                             link={link}
                             best={isBest(link)}
                             card={card}
-                            group={group}
+                            group={offerGroup(link, group)}
                         />
                     ))}
                 </tbody>

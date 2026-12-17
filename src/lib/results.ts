@@ -1,13 +1,21 @@
 // How a card's offers are grouped and priced, for the result sections and the summary. Browser-only, pure.
 import { MAX_COUNT } from '@/lib/decklist';
 import { isArtSeries, isExactMatch, normalize } from '@/shared/matching';
-import type { CardResult, SearchResult } from '@/shared/search-result';
+import type {
+    CardResult,
+    OfferGroup,
+    SearchResult
+} from '@/shared/search-result';
 import type { ShopId } from '@/shared/shops';
 
 // React key for an offer: the URL alone isn't unique (ADR 0010).
 export const offerKey = (l: CardResult) =>
     `${l.url}|${l.price}|${l.foil}|${l.language}|${l.condition}` +
     (l.seller ? `|${l.seller.list}|${l.name}|${l.seller.printing}` : '');
+
+// The group an offer reports in click stats: a channel's offer sits in the traders' section but stays 'channels'.
+export const offerGroup = (l: CardResult, section: OfferGroup): OfferGroup =>
+    l.seller?.fromChannel ? 'channels' : section;
 
 // A trader's price in UAH: Scryfall's USD price at their rate, to the hryvnia; null without either.
 export const sellerUah = (l: CardResult): number | null =>
