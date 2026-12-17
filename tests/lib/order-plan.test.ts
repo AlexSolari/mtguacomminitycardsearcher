@@ -277,6 +277,29 @@ describe('traderMatches', () => {
         ]);
     });
 
+    test('lists sale channels’ offers too, apart from a trader of the same name', () => {
+        const post = offer('traders', 'Opt', null, {
+            url: 'https://t.me/shop/5',
+            askingUah: 50,
+            seller: {
+                ...seller('shop'),
+                fromChannel: { channel: 'Shop', post: 'https://t.me/shop/5' }
+            }
+        });
+        const matches = traderMatches([
+            {
+                card: 'Opt',
+                count: 1,
+                result: result('Opt', [post, traderOffer('shop', 'Opt', 0.1)])
+            }
+        ]);
+        expect(matches.map((t) => [t.username, t.fromChannel, t.url])).toEqual([
+            ['shop', false, 'https://t.me/shop'],
+            ['shop', true, 'https://t.me/shop']
+        ]);
+        expect(matches[1]!.cards[0]!.offers).toEqual([post]);
+    });
+
     test('ties go by username', () => {
         const matches = traderMatches([
             {

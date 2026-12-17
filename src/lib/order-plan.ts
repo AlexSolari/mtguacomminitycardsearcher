@@ -141,11 +141,12 @@ export function withoutShop(
 export const shopsWithOffers = (cards: PlanCard[], order: ShopId[]) =>
     order.filter((s) => cards.some((c) => c.offers.some((o) => o.shop === s)));
 
-// The traders who have cards of the list, the one with the most first: their offers grouped per card.
+// The traders and sale channels who have cards of the list, the one with the most first: their offers grouped per card.
 export type TraderMatch = {
     username: string;
     name: string;
     url: string; // their Telegram
+    fromChannel: boolean; // a public sale channel, not a trader's list (ADR 0020)
     cards: { card: string; offers: CardResult[] }[];
 };
 export function traderMatches(
@@ -154,13 +155,25 @@ export function traderMatches(
     const traders = new Map<string, TraderMatch>();
     for (const { result } of mergeSameCard(entries)) {
         if (!result) continue;
-        for (const offer of splitMatches(result).traders) {
-            const { username, name } = offer.seller!;
-            let t = traders.get(username);
+        const { traders: lists, channels } = splitMatches(result);
+        for (const offer of [...lists, ...channels]) {
+            const { username, name, fromChannel } = offer.seller!;
+            // a channel and a trader may share a username: keyed apart
+            const key = `${fromChannel ? 'channel' : 'trader'}:${username}`;
+            let t = traders.get(key);
             if (!t)
                 traders.set(
-                    username,
-                    (t = { username, name, url: offer.url, cards: [] })
+                    key,
+                    (t = {
+                        username,
+                        name,
+                        // a channel's offer opens its post; the heading opens the channel
+                        url: fromChannel
+                            ? `https://t.me/${username}`
+                            : offer.url,
+                        fromChannel: !!fromChannel,
+                        cards: []
+                    })
                 );
             const last = t.cards.at(-1);
             if (last?.card === result.card) last.offers.push(offer);

@@ -2,7 +2,7 @@ import { cn } from '@/lib/utils';
 import { clickReporters } from '@/lib/report-click';
 import { CARDS, plural } from '@/shared/i18n';
 import type { TraderMatch } from '@/lib/order-plan';
-import { offerKey } from '@/lib/results';
+import { offerGroup, offerKey } from '@/lib/results';
 import type { CardResult } from '@/shared/search-result';
 import { PANEL } from '@/components/search/stat';
 import { TelegramIcon } from '@/components/icons';
@@ -21,11 +21,12 @@ export function PlanTraders({
 }) {
     return (
         <section className='flex flex-col gap-3'>
-            <GroupDivider label='Гравці' count={traders.length} />
+            <GroupDivider label='Гравці та канали' count={traders.length} />
             <p className='text-xs text-muted-foreground'>
-                Карти зі списків гравців, що є у вашому списку. Ціни TCGplayer
-                для орієнтиру й не входять у суму: про ціну й угоду домовляйтеся
-                з продавцем у Telegram.
+                Карти зі списків гравців і з публічних Telegram-каналів, що є у
+                вашому списку. Ціни TCGplayer для орієнтиру, а ціну в каналі
+                вказує автор допису; вони не входять у суму: про ціну й угоду
+                домовляйтеся з продавцем у Telegram.
             </p>
             {traders.map((t) => (
                 <section
@@ -46,6 +47,7 @@ export function PlanTraders({
                             {t.name}
                         </span>
                         <span className='ml-auto text-xs text-muted-foreground'>
+                            {t.fromChannel ? 'канал · ' : ''}
                             {plural(t.cards.length, CARDS)} зі списку
                         </span>
                     </header>
@@ -83,7 +85,7 @@ function TraderRow({
     const report = clickReporters({
         shop: 'traders',
         card,
-        group: 'traders',
+        group: offerGroup(offer, 'traders'),
         view: 'plan',
         best: false,
         price: null
