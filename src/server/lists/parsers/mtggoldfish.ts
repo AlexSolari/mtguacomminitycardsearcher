@@ -7,7 +7,8 @@ import {
 } from '@/server/lists/list-card';
 
 // mtggoldfish.com/proxies/new?id=<deck>: the proxy printer, prefilled with the deck. The deck's own pages
-// (/deck/<id>, /deck/download/<id>) are behind a Cloudflare challenge; this one isn't. One line per printing:
+// (/deck/<id>, /deck/download/<id>) are behind a Cloudflare challenge, and since December 2026 this one is too: with a
+// key, lists are read through Crawlora instead (parsers/crawlora-mtggoldfish.ts, ADR 0019). One line per printing:
 //
 //   <textarea name="deck" id="deck" class="form-control deck-pricer-deck-input">
 //   1 Sacred Foundry &lt;retro&gt; [RVR]     ← treatment in <…>, set in […]
@@ -36,25 +37,31 @@ const GOLDFISH_ID =
 export function parseMtggoldfish(html: string): ParsedList | null {
     const field = html.match(DECK_FIELD);
     if (!field) return null;
-    const cards: ListCard[] = [];
-    for (const raw of decodeEntities(field[1]!).split(/\r?\n/)) {
-        const line = raw.match(LINE);
-        const quantity = Number(line?.[1]);
-        if (!line || quantity < 1) continue;
-        const set = line[4]?.trim();
-        const promo = set?.match(/^PRM-([\w-]+)$/i)?.[1]?.toUpperCase();
-        const treatment = line[3]?.trim();
-        const variant =
-            treatment && !GOLDFISH_ID.test(treatment) ? treatment : undefined;
-        cards.push({
-            name: line[2]!.trim(),
-            quantity,
-            finish: FINISHES[line[5] ?? ''] ?? 'nonfoil',
-            // a promo group isn't a set: the printing is looked for by the group and the <…> (list-prices.ts)
-            ...(set && !promo && { set: set.toLowerCase() }),
-            ...(promo && { promo }),
-            ...((variant || promo) && { variant: variant ?? 'promo' })
-        });
-    }
+    const cards = decodeEntities(field[1]!)
+        .split(/\r?\n/)
+        .map(goldfishRow)
+        .filter((card) => card !== null);
     return { cards: mergeRows(cards) };
+}
+
+// One of the deck field's lines ("1 Lotus Bloom [PRM-PRE] (F)") as a row; null for a section header or a line
+// without a quantity. Also reads the lines Crawlora's deck API rebuilds (parsers/crawlora-mtggoldfish.ts).
+export function goldfishRow(text: string): ListCard | null {
+    const line = text.trim().match(LINE);
+    const quantity = Number(line?.[1]);
+    if (!line || quantity < 1) return null;
+    const set = line[4]?.trim();
+    const promo = set?.match(/^PRM-([\w-]+)$/i)?.[1]?.toUpperCase();
+    const treatment = line[3]?.trim();
+    const variant =
+        treatment && !GOLDFISH_ID.test(treatment) ? treatment : undefined;
+    return {
+        name: line[2]!.trim(),
+        quantity,
+        finish: FINISHES[line[5] ?? ''] ?? 'nonfoil',
+        // a promo group isn't a set: the printing is looked for by the group and the <…> (list-prices.ts)
+        ...(set && !promo && { set: set.toLowerCase() }),
+        ...(promo && { promo }),
+        ...((variant || promo) && { variant: variant ?? 'promo' })
+    };
 }

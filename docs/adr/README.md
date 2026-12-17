@@ -24,6 +24,7 @@ A comment that relies on one ends with `(ADR NNNN)`.
 | [0016](0016-search-statistics.md)                 | Search statistics: rows without who, once a day per visitor, what counts, a year's data            |
 | [0017](0017-profile-photos.md)                    | Profile photos: stored at sign-in, shown only to the user, loaded from Telegram, a letter fallback |
 | [0018](0018-public-statistics.md)                 | Statistics for every signed-in user: /stats, searches opened from it not counted, top cards daily  |
+| [0019](0019-mtggoldfish-through-crawlora.md)      | MTGGoldfish lists through Crawlora's hosted API: the exception, the fallback, reading its rows     |
 
 ## Adding one
 

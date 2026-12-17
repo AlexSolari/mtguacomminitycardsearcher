@@ -1,11 +1,12 @@
 // Re-downloads the shop pages the parser tests run against (tests/fixtures/).
 // Run it when a shop changes its markup: `bun scripts/update-fixtures.ts`, then `bun test` shows what broke,
 // and `bun test --update-snapshots` accepts the new output once the parsers are fixed.
-// Requests go through ShopClient so they're spaced like the app's. CartOn, Nerdik, MTGin and Magic World need their
-// API keys (CARTON_API_KEY, NERDIK_API_KEY, MTGIN_API_KEY, MWSHOP_API_KEY in .env); without one, that shop's fixture
-// is left as it is.
+// Requests go through ShopClient so they're spaced like the app's. CartOn, Nerdik, MTGin, Magic World and Crawlora
+// (MTGGoldfish's lists) need their API keys (CARTON_API_KEY, NERDIK_API_KEY, MTGIN_API_KEY, MWSHOP_API_KEY,
+// CRAWLORA_API_KEY in .env); without one, that fixture is left as it is.
 import { mkdir } from 'node:fs/promises';
 import { LIST_SOURCES } from '@/server/lists/list-link';
+import { crawloraRoute } from '@/server/lists/list-reader';
 import { manaboxProps } from '@/server/lists/parsers/manabox';
 import { DECK_FIELD } from '@/server/lists/parsers/mtggoldfish';
 import { jsonEnd } from '@/server/shops/citadel/citadel-parser';
@@ -344,9 +345,46 @@ const deckField = (
         goldfish.url(goldfishPage.path, goldfishPage.params)
     )
 ).match(DECK_FIELD)?.[0];
-if (!deckField)
-    throw new Error('MTGGoldfish: no deck field on the proxies page');
-await save('mtggoldfish-proxies.html', deckField + '\n');
+// behind a Cloudflare challenge since December 2026 (ADR 0019): kept as it is while the challenge answers
+if (deckField) await save('mtggoldfish-proxies.html', deckField + '\n');
+else
+    console.warn(
+        'MTGGoldfish: no deck field on the proxies page, mtggoldfish-proxies.html not updated'
+    );
+
+// The same deck through Crawlora's API, each row cut down to the fields parseCrawloraMtggoldfish reads.
+const crawloraKey = process.env.CRAWLORA_API_KEY?.trim();
+if (crawloraKey) {
+    const route = crawloraRoute(crawloraKey);
+    const crawlora = new ShopClient(route.base, { timeoutMs: 60_000 });
+    const { path, params } = route.page('6906342');
+    const answer = await crawlora.fetchJson<any>(crawlora.url(path, params), {
+        headers: route.headers
+    });
+    if (!Array.isArray(answer?.data?.cards))
+        throw new Error('Crawlora: no cards in the deck answer');
+    await save(
+        'crawlora-mtggoldfish-deck.json',
+        json({
+            code: answer.code,
+            msg: answer.msg,
+            data: {
+                id: answer.data.id,
+                cards: answer.data.cards.map((entry: any) => ({
+                    ...pick(entry, ['quantity', 'section']),
+                    card: pick(entry.card ?? {}, [
+                        'card_id',
+                        'name',
+                        'set_code'
+                    ])
+                }))
+            }
+        })
+    );
+} else
+    console.warn(
+        'CRAWLORA_API_KEY is not set, crawlora-mtggoldfish-deck.json not updated'
+    );
 
 const MANABOX_CARD_FIELDS = [
     'name',

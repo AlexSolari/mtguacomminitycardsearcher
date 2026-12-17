@@ -68,7 +68,8 @@ export function findListLinks(text: string): ListLink[] {
 }
 
 // Where a list is fetched from. MTGGoldfish's deck pages are behind a Cloudflare challenge, so its list is read
-// from the proxy printer, which is prefilled with the deck and isn't (see parsers/mtggoldfish.ts).
+// from the proxy printer, which is prefilled with the deck (see parsers/mtggoldfish.ts); since it's challenged too,
+// ListReader reads MTGGoldfish through Crawlora when it has a key (ADR 0019).
 export const LIST_SOURCES: Record<
     ListSource,
     {

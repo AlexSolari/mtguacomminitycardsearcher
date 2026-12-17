@@ -78,6 +78,7 @@ Signing in needs a Telegram bot with Login Widget set up in @BotFather, with `<s
 | `ADMIN_TELEGRAM_IDS`                           | comma-separated numeric Telegram ids of the moderators                                           |
 | `TELEGRAM_BOT_TOKEN`                           | the bot's API token; the bot messages moderators about new lists, and users about watched cards  |
 | `CHATLISTS_API_KEY`                            | the trade chats' bot's feed key; without it lists from chats aren't imported                     |
+| `CRAWLORA_API_KEY`                             | Crawlora's key, for MTGGoldfish lists; without it they're read from MTGGoldfish, which refuses   |
 | `PUBLIC_URL`                                   | the site's address for the redirect; defaults to Railway's domain, else `http://localhost:$PORT` |
 | `DB_PATH`                                      | the database file; Magic World's saved inventory goes in the same folder                         |
 

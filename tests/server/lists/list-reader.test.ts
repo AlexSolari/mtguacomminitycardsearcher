@@ -13,7 +13,8 @@ import { html } from '../parser-fixtures';
 const logs = captureLogs();
 
 // Clients that answer every page with `answer` (or throw it), recording the URLs asked for and the headers sent.
-function reader(answer: () => Promise<string> | string) {
+// With `crawloraKey`, MTGGoldfish's client is Crawlora's.
+function reader(answer: () => Promise<string> | string, crawloraKey?: string) {
     const urls: string[] = [];
     const headers: unknown[] = [];
     const client = (base: string) =>
@@ -26,9 +27,16 @@ function reader(answer: () => Promise<string> | string) {
         });
     return {
         reader: new ListReader({
-            mtggoldfish: client('https://www.mtggoldfish.com'),
-            manabox: client('https://manabox.app'),
-            moxfield: client('https://api2.moxfield.com')
+            crawloraKey,
+            clients: {
+                mtggoldfish: client(
+                    crawloraKey
+                        ? 'https://api.crawlora.net'
+                        : 'https://www.mtggoldfish.com'
+                ),
+                manabox: client('https://manabox.app'),
+                moxfield: client('https://api2.moxfield.com')
+            }
         }),
         urls,
         headers
@@ -140,5 +148,84 @@ describe('ListReader', () => {
 
     test('by default each source has its own client', () => {
         expect(() => new ListReader()).not.toThrow();
+        expect(() => new ListReader({ crawloraKey: 'key' })).not.toThrow();
+    });
+
+    test("with a Crawlora key, MTGGoldfish's lists are read from Crawlora's deck API, with the key", async () => {
+        const answer = JSON.stringify({
+            code: 200,
+            data: {
+                cards: [
+                    {
+                        quantity: 2,
+                        section: 'main',
+                        card: {
+                            card_id: 'Lotus Bloom [PRM-PRE] (F)',
+                            name: 'Lotus Bloom'
+                        }
+                    }
+                ]
+            }
+        });
+        const { reader: r, urls, headers } = reader(() => answer, 'secret');
+        const list = await r.read({ source: 'mtggoldfish', ref: '6906342' });
+        expect(list.cards).toEqual([
+            {
+                name: 'Lotus Bloom',
+                quantity: 2,
+                finish: 'foil',
+                promo: 'PRE',
+                variant: 'promo'
+            }
+        ]);
+        expect(urls).toEqual([
+            'https://api.crawlora.net/api/v1/mtggoldfish/deck?id=6906342&type=paper'
+        ]);
+        expect(headers).toEqual([{ 'x-api-key': 'secret' }]);
+        // the other sources are read as without it
+        await r.read({ source: 'manabox', ref: 'abc' }).catch(() => {});
+        expect(urls[1]).toBe('https://manabox.app/decks/abc');
+    });
+
+    test("a key Crawlora refuses is an error to fix (the key isn't logged); the list is unavailable", async () => {
+        for (const status of [401, 403]) {
+            logs.length = 0;
+            const { reader: r } = reader(() => {
+                throw new HttpError(status);
+            }, 'secret');
+            expect(
+                await failure(r.read({ source: 'mtggoldfish', ref: '1' }))
+            ).toBe('unavailable');
+            expect(logs).toMatchObject([
+                {
+                    level: 'error',
+                    message: 'list source refused the API key',
+                    source: 'mtggoldfish',
+                    key: 'CRAWLORA_API_KEY',
+                    status
+                }
+            ]);
+            expect(JSON.stringify(logs)).not.toContain('secret');
+        }
+        // a deck Crawlora can't find is gone, as at MTGGoldfish
+        logs.length = 0;
+        const { reader: r } = reader(() => {
+            throw new HttpError(404);
+        }, 'secret');
+        expect(await failure(r.read({ source: 'mtggoldfish', ref: '1' }))).toBe(
+            'not-found'
+        );
+        expect(logs).toEqual([]);
+    });
+
+    test('without a key, a refused page is only unavailable', async () => {
+        logs.length = 0;
+        const { reader: r } = reader(() => {
+            throw new HttpError(403);
+        });
+        expect(await failure(r.read({ source: 'mtggoldfish', ref: '1' }))).toBe(
+            'unavailable'
+        );
+        expect(logs).toEqual([]);
     });
 });

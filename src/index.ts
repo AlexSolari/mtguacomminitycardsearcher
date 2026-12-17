@@ -150,7 +150,12 @@ if (!notifier)
     });
 // one reader for the nightly refresh and the watches' and search's imports, so each source has one client and one
 // rate limit
-const listReader = new ListReader();
+const crawloraKey = process.env.CRAWLORA_API_KEY?.trim();
+const listReader = new ListReader({ crawloraKey });
+if (!crawloraKey)
+    logger.info('MTGGoldfish lists are read from its proxy printer', {
+        reason: 'CRAWLORA_API_KEY is not set'
+    });
 const importList = listImportHandler(listReader);
 // Reads approved lists at night (each at its slot), and at once when a moderator approves or refreshes one.
 const refresher = new ListRefresher(
