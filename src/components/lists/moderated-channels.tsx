@@ -1,6 +1,7 @@
 import { Check, ExternalLink, X } from 'lucide-react';
-import type { ModeratedChannel } from '@/shared/account';
+import type { ChannelCard, ModeratedChannel } from '@/shared/account';
 import { OFFERS, POSTS, plural } from '@/shared/i18n';
+import { ChannelPick, describePick } from '@/components/lists/channel-pick';
 import type { Act } from '@/components/lists/moderated-list-item';
 import { Loading, Notice } from '@/components/layout/page-layout';
 import { Button } from '@/components/ui/button';
@@ -19,8 +20,8 @@ const REASONS: Record<string, string> = {
 };
 
 // The moderators' "Канали" tab (/admin): the public Telegram channels whose posts offer single cards (ADR 0020).
-// A channel is approved or removed as a whole, not offer by offer. Under each, the posts the bot couldn't split into
-// offers, to look at only. `onError` gets a failed load (a 401 reloads the page).
+// A channel is approved or removed as a whole, not offer by offer. Under each, the cards it offers now, and the posts
+// the bot couldn't split into offers, for a moderator to pick the card of (ChannelPick). `onError` gets a failed load (a 401 reloads the page).
 export function ModeratedChannels({
     reloads,
     busy,
@@ -120,6 +121,27 @@ function ChannelItem({
                     </Button>
                 )}
             </div>
+            {channel.cards.length > 0 && (
+                <details className='text-sm'>
+                    <summary className='cursor-pointer text-muted-foreground'>
+                        Завантажені карти
+                    </summary>
+                    <ul className='mt-2 grid gap-1'>
+                        {channel.cards.map((card) => (
+                            <LoadedCard
+                                key={`${card.post}|${card.card}`}
+                                card={card}
+                            />
+                        ))}
+                    </ul>
+                    {channel.offers > channel.cards.length && (
+                        <p className='mt-2 text-xs text-muted-foreground'>
+                            Показано найновіші {channel.cards.length} з{' '}
+                            {channel.offers}.
+                        </p>
+                    )}
+                </details>
+            )}
             {channel.unclear.length > 0 && (
                 <details className='text-sm'>
                     <summary className='cursor-pointer text-muted-foreground'>
@@ -128,8 +150,8 @@ function ChannelItem({
                     <ul className='mt-2 grid gap-2'>
                         {channel.unclear.map((post) => (
                             <li
-                                key={post.post}
-                                className='grid gap-0.5 rounded-md bg-muted/50 px-3 py-2'
+                                key={`${post.post}|${post.caption}`}
+                                className='grid gap-1.5 rounded-md bg-muted/50 px-3 py-2'
                             >
                                 <p className='text-xs text-muted-foreground'>
                                     {REASONS[post.reason] ?? post.reason}
@@ -153,6 +175,11 @@ function ChannelItem({
                                 <p className='whitespace-pre-wrap break-words'>
                                     {post.caption}
                                 </p>
+                                <ChannelPick
+                                    post={post}
+                                    busy={busy}
+                                    act={act}
+                                />
                             </li>
                         ))}
                     </ul>
@@ -180,5 +207,32 @@ function Status({ status }: { status: ModeratedChannel['status'] }) {
         >
             {STATUS_LABELS[status]}
         </span>
+    );
+}
+
+// A card the channel offers now: what the bot read from a post, or a moderator's pick from an unclear one.
+function LoadedCard({ card }: { card: ChannelCard }) {
+    return (
+        <li className='flex flex-wrap items-baseline gap-x-2 rounded-md bg-muted/50 px-3 py-1.5'>
+            <span className='font-medium'>{card.card}</span>
+            <span className='text-muted-foreground'>{describePick(card)}</span>
+            {card.manual && (
+                <span className='text-xs text-emerald-700 dark:text-emerald-400'>
+                    вибрано вручну
+                </span>
+            )}
+            <a
+                href={card.post}
+                target='_blank'
+                rel='noopener noreferrer'
+                className='inline-flex items-center gap-0.5 text-xs text-primary hover:underline'
+            >
+                допис
+                <ExternalLink className='size-3' aria-hidden />
+            </a>
+            <span className='text-xs text-muted-foreground'>
+                {formatDate(card.postedAt)}
+            </span>
+        </li>
     );
 }

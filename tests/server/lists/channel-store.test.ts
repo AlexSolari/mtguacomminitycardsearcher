@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
 import { openDatabase } from '@/server/db/database';
 import {
+    CARDS_SHOWN,
     ChannelStore,
     UNCLEAR_SHOWN,
     type ChannelOfferEntry,
@@ -192,7 +193,189 @@ describe('ChannelStore', () => {
             post: `https://t.me/mtg_tradepost/${UNCLEAR_SHOWN + 5}`,
             caption: `caption ${UNCLEAR_SHOWN + 5}`,
             reason: 'mixed-lot',
-            postedAt: 1_797_000_000_000 + UNCLEAR_SHOWN + 5
+            postedAt: 1_797_000_000_000 + UNCLEAR_SHOWN + 5,
+            suggestion: null,
+            pick: null
+        });
+    });
+
+    describe('a moderator’s pick for an unclear post', () => {
+        const PICK = {
+            post: 'https://t.me/mtg_tradepost/1',
+            caption: 'caption 1',
+            card: 'Sol Ring',
+            fullName: 'Sol Ring',
+            image: 'https://cards.scryfall.io/sol-ring.jpg',
+            quantity: 2,
+            priceUah: 150,
+            foil: true
+        };
+        const approved = (...entries: ChannelUnclearEntry[]) => {
+            store.replaceAll([offer('Mana Vault', 50)], entries, 5);
+            store.review('mtg_tradepost', 'approved');
+        };
+
+        test('is offered in search as the card, from the channel, at the picked price', () => {
+            approved(unclear(1));
+            expect(store.pick(PICK, 7, 99)).toBe(true);
+            expect(store.offers('sol ring')).toEqual([
+                {
+                    channel: 'mtg_tradepost',
+                    channelTitle: 'MTG Tradepost',
+                    postUrl: 'https://t.me/mtg_tradepost/1',
+                    card: 'Sol Ring',
+                    image: 'https://cards.scryfall.io/sol-ring.jpg',
+                    quantity: 2,
+                    priceUah: 150,
+                    foil: true,
+                    language: null,
+                    postedAt: 1_797_000_000_001,
+                    editedAt: null
+                }
+            ]);
+        });
+
+        test('a double-faced card is found by either name; a pending channel’s pick stays out of search', () => {
+            store.replaceAll([], [unclear(1)]);
+            store.pick({ ...PICK, card: 'Fire', fullName: 'Fire // Ice' }, 7);
+            expect(store.offers('Fire')).toEqual([]);
+            store.review('mtg_tradepost', 'approved');
+            expect(store.offers('Ice', 'Fire // Ice')).toHaveLength(1);
+            expect(store.offers('Fire')).toHaveLength(1);
+        });
+
+        test('shows in the admin lists: the unclear post says what was picked and counts as handled, the card is loaded', () => {
+            approved(unclear(1), unclear(2));
+            store.pick(PICK, 7);
+            const [channel] = store.channels();
+            expect(channel).toMatchObject({ offers: 2, unclearCount: 1 });
+            // picked posts go after the ones still to do
+            expect(
+                channel!.unclear.map((u) => [u.caption, u.pick?.card])
+            ).toEqual([
+                ['caption 2', undefined],
+                ['caption 1', 'Sol Ring']
+            ]);
+            expect(channel!.unclear[1]!.pick).toEqual({
+                card: 'Sol Ring',
+                quantity: 2,
+                priceUah: 150,
+                foil: true
+            });
+            expect(
+                channel!.cards.map((c) => [
+                    c.card,
+                    c.manual,
+                    c.quantity,
+                    c.priceUah,
+                    c.foil
+                ])
+            ).toEqual([
+                ['Sol Ring', true, 2, 150, true],
+                ['Mana Vault', false, 1, 50, false]
+            ]);
+        });
+
+        test('survives the feed’s reloads while the post stays unclear, and a new pick replaces it', () => {
+            approved(unclear(1));
+            store.pick(PICK, 7);
+            for (let i = 0; i < 3; i++)
+                store.replaceAll([offer('Mana Vault', 50)], [unclear(1)]);
+            expect(store.offers('Sol Ring')).toHaveLength(1);
+            store.pick(
+                { ...PICK, card: 'Opt', fullName: 'Opt', priceUah: 5 },
+                8
+            );
+            expect(store.offers('Sol Ring')).toEqual([]);
+            expect(store.offers('Opt')).toMatchObject([{ priceUah: 5 }]);
+        });
+
+        test('goes when the post does: deleted by its owner, or edited so it reads differently', () => {
+            approved(unclear(1));
+            store.pick(PICK, 7);
+            // the caption changed: that unclear part is another one now
+            store.replaceAll(
+                [],
+                [unclear(1, { caption: 'caption 1, edited' })]
+            );
+            expect(store.offers('Sol Ring')).toEqual([]);
+            // and back: not remembered
+            store.replaceAll([], [unclear(1)]);
+            expect(store.channels()[0]!.unclear[0]!.pick).toBeNull();
+
+            store.pick(PICK, 7);
+            store.replaceAll([], []); // sold: the post is gone
+            expect(store.offers('Sol Ring')).toEqual([]);
+            expect(store.channels()[0]!.cards).toEqual([]);
+        });
+
+        test('is taken back, and the post is unclear again', () => {
+            approved(unclear(1));
+            store.pick(PICK, 7);
+            expect(store.unpick(PICK.post, PICK.caption)).toBe(true);
+            expect(store.offers('Sol Ring')).toEqual([]);
+            expect(store.channels()[0]).toMatchObject({ unclearCount: 1 });
+            expect(store.unpick(PICK.post, PICK.caption)).toBe(false);
+        });
+
+        test('only an unclear post can be picked for', () => {
+            approved(unclear(1));
+            expect(
+                store.pick({ ...PICK, post: 'https://t.me/mtg_tradepost/9' }, 7)
+            ).toBe(false);
+            expect(store.pick({ ...PICK, caption: 'another' }, 7)).toBe(false);
+            expect(store.offers('Sol Ring')).toEqual([]);
+        });
+
+        test('rejecting the channel drops its picks', () => {
+            approved(unclear(1));
+            store.pick(PICK, 7);
+            store.review('mtg_tradepost', 'rejected');
+            store.review('mtg_tradepost', 'approved');
+            expect(store.offers('Sol Ring')).toEqual([]);
+            // and a rejected channel's later loads keep none either
+            store.review('mtg_tradepost', 'rejected');
+            store.replaceAll([], [unclear(1)]);
+            expect(store.channels()[0]).toMatchObject({
+                offers: 0,
+                unclear: []
+            });
+        });
+
+        test('what a post said of its price is offered with it', () => {
+            approved(
+                unclear(1, {
+                    reason: 'name-not-found',
+                    suggestion: { quantity: 4, priceUah: 15, foil: true }
+                }),
+                unclear(2)
+            );
+            const posts = store.channels()[0]!.unclear;
+            expect(
+                posts.find((u) => u.caption === 'caption 1')!.suggestion
+            ).toEqual({
+                quantity: 4,
+                priceUah: 15,
+                foil: true
+            });
+            expect(
+                posts.find((u) => u.caption === 'caption 2')!.suggestion
+            ).toBeNull();
+        });
+
+        test('the cards shown are the newest few', () => {
+            store.replaceAll(
+                Array.from({ length: CARDS_SHOWN + 5 }, (_, i) =>
+                    offer('Sol Ring', i + 1, {
+                        postedAt: 1_797_000_000_000 + i
+                    })
+                ),
+                []
+            );
+            const [channel] = store.channels();
+            expect(channel!.offers).toBe(CARDS_SHOWN + 5);
+            expect(channel!.cards).toHaveLength(CARDS_SHOWN);
+            expect(channel!.cards[0]!.priceUah).toBe(CARDS_SHOWN + 5);
         });
     });
 });

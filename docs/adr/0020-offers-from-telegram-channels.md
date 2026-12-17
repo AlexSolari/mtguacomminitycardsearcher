@@ -41,7 +41,15 @@ A channel offer is a seller's offer, so it stays `shop: 'traders'` (one searcher
 - `seller.fromChannel` says where it came from, beside `fromChat`. `seller.name` and `username` are the channel's, `list` is the post, and the offer opens the post. `Seller.username` is the contact for traders, and a channel's contact is its post.
 - The order planner's trader section leaves channel offers out for now: it plans by seller, and a channel's offers aren't a list to buy from.
 
-### 5. Card watches don't see them yet
+### 5. A moderator can pick the card of an unclear post, and the pick stays
+
+An unclear post (a lot of different cards, no name line, a name nothing could place) can be turned into an offer by a moderator on `/admin`: they type the card (Scryfall's autocomplete, asked from the browser, as the card images are), its quantity and its price per copy. A post whose name nothing could place already has its quantity, price and foil, which the form starts from. The server places the typed name through the same resolver as the feed's (a name it doesn't know is refused), looks up the image, and saves the pick in `channel_picks`, keyed by the post and its caption.
+
+Every feed load replaces the unclear posts, so the pick can't be a column of theirs: it lives in its own table, which `replaceAll` doesn't empty. A pick stays as long as its post is still unclear with the same caption. When the owner deletes the post (the card is sold), or edits it so its caption differs or the bot now reads it, the pick goes with it, because the moderator chose for what the post said then. A moderator can also take a pick back, and rejecting the channel removes them. A pick is offered in search like any offer of the channel, only while the channel is approved, and the tab lists the picked cards among the cards the channel offers now, marked as picked by hand.
+
+Where: `ChannelStore.pick`, `unpick` and `replaceAll`'s last statement; `POST` and `DELETE /api/admin/channel-picks` in `channels-route.ts`; `channel-pick.tsx`.
+
+### 6. Card watches don't see them yet
 
 `WatchChecker` counts an offer by `shop === 'traders'` with `price !== null || traders`, and would announce channel offers to watchers without a limit. Channel offers are unconfirmed and a post may be sold already, so they are kept out of alerts until we know how often that happens.
 
@@ -50,4 +58,4 @@ A channel offer is a seller's offer, so it stays `shop: 'traders'` (one searcher
 - Posts' captions stay in the bot except unclear ones (`channel_unclear.caption`, at most 1000 characters, shown to moderators as text). ADR 0015's rule that chat text stays in the bot stays true for chats; this is a bounded exception for a channel that asked to be listed.
 - The feed's `offers` are loaded with `MAX_CHANNEL_OFFERS` (2000) and `unclear` with `MAX_CHANNEL_UNCLEAR` (500); every field is validated like a list's entry, and a post's URL must belong to the entry's channel.
 - A second channel is one line in the bot (`CHANNELS`); it appears on the tab as pending.
-- The unclear posts are look-only: a moderator can't add an offer by hand.
+- A moderator picks one card per unclear post, not several; a lot of different cards stays out, or gets its most wanted card.

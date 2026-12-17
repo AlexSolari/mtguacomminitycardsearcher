@@ -9,6 +9,7 @@ import type {
     ModeratedSeller,
     MyList,
     MyLists,
+    PickRequest,
     SubmittedLists
 } from '@/shared/account';
 import type {
@@ -126,6 +127,14 @@ export const reviewChannel = (
     username: string,
     status: 'approved' | 'rejected'
 ) => api<void>(`/api/admin/channels/${username}`, { body: { status } });
+// The card an unclear post offers, which later loads keep. Throws ApiError with a PickError `code`.
+export const pickCard = (pick: PickRequest) =>
+    api<void>('/api/admin/channel-picks', { body: pick });
+export const unpickCard = (post: string, caption: string) =>
+    api<void>('/api/admin/channel-picks', {
+        method: 'DELETE',
+        body: { post, caption }
+    });
 export const setBanned = (userId: number, banned: boolean) =>
     api<void>(`/api/admin/users/${userId}`, { body: { banned } });
 // Only a user made from a chat post, who hasn't signed in (ADR 0015)

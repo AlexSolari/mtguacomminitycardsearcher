@@ -176,7 +176,10 @@ const lists = listsHandlers(listStore, users, auth, {
     onSubmitted: (user, added, pending) =>
         void notifier?.listsSubmitted(user, added, pending)
 });
-const channelAdmin = channelsHandlers(channelStore, auth);
+const channelAdmin = channelsHandlers(channelStore, auth, {
+    names,
+    images: listPrices
+});
 const admin = adminHandlers(listStore, users, auth, {
     onDue: (ids) => void refresher.run(ids)
 });
@@ -314,6 +317,10 @@ const server = serve({
         '/api/admin/channels': { GET: (req) => channelAdmin.list(req) },
         '/api/admin/channels/:username': {
             POST: (req) => channelAdmin.review(req, req.params.username)
+        },
+        '/api/admin/channel-picks': {
+            POST: (req) => channelAdmin.pick(req),
+            DELETE: (req) => channelAdmin.unpick(req)
         },
         '/api/admin/sellers': { GET: (req) => admin.sellers(req) },
         '/api/admin/users/:id': {

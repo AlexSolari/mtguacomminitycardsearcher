@@ -1,7 +1,9 @@
 import type { Database } from 'bun:sqlite';
 import type {
+    ChannelCard,
     ChannelStatus,
     ModeratedChannel,
+    PickedCard,
     UnclearPost
 } from '@/shared/account';
 import { normalize } from '@/shared/matching';
@@ -9,7 +11,8 @@ import { normalize } from '@/shared/matching';
 // Single-card offers from public Telegram sale channels (ADR 0020), as the chats' bot's feed gives them. The feed
 // is authoritative: each good load replaces a channel's offers and unclear posts, so a post the owner deleted (the
 // card sold) disappears. A channel seen for the first time waits for a moderator; only approved channels' offers
-// reach search.
+// reach search. A moderator can pick the card an unclear post offers: a pick survives the reloads for as long as the
+// post stays unclear, and is dropped with it (the owner deleted the post, or edited it so the bot reads it).
 
 // An offer of the feed, with the card Scryfall's names make of it (the loader resolves them).
 export type ChannelOfferEntry = {
@@ -36,6 +39,8 @@ export type ChannelUnclearEntry = {
     caption: string;
     reason: string;
     postedAt: number;
+    // what the post said of its price, when it named a card nothing could place: the moderator's form starts from it
+    suggestion?: Omit<PickedCard, 'card'> | null;
 };
 
 // An approved channel's offer for a card, for search.
@@ -53,8 +58,17 @@ export type ChannelOffer = {
     editedAt: number | null;
 };
 
-// How many unclear posts of a channel moderators are shown.
+// How many unclear posts, and how many cards, of a channel moderators are shown.
 export const UNCLEAR_SHOWN = 50;
+export const CARDS_SHOWN = 100;
+
+// A moderator's pick for an unclear post: the card as Scryfall names it, and what it's offered at.
+export type ChannelPick = PickedCard & {
+    post: string;
+    caption: string;
+    fullName: string;
+    image: string | null;
+};
 
 export class ChannelStore {
     constructor(private readonly db: Database) {}
@@ -129,7 +143,8 @@ export class ChannelStore {
                 );
             }
             const addUnclear = this.db.query(
-                `INSERT INTO channel_unclear (channel, post_url, caption, reason, posted_at) VALUES (?, ?, ?, ?, ?)`
+                `INSERT INTO channel_unclear (channel, post_url, caption, reason, posted_at, quantity, price_uah, foil)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
             );
             for (const u of unclear) {
                 if (known.get(u.channel) === 'rejected') continue;
@@ -138,40 +153,51 @@ export class ChannelStore {
                     u.postUrl,
                     u.caption,
                     u.reason,
-                    u.postedAt
+                    u.postedAt,
+                    u.suggestion?.quantity ?? null,
+                    u.suggestion?.priceUah ?? null,
+                    u.suggestion ? (u.suggestion.foil ? 1 : 0) : null
                 );
             }
+            // a pick stays while its post is still unclear
+            this.db.run(
+                `DELETE FROM channel_picks WHERE NOT EXISTS (
+                     SELECT 1 FROM channel_unclear u
+                     WHERE u.post_url = channel_picks.post_url AND u.caption = channel_picks.caption)`
+            );
         })();
         return { newChannels };
     }
 
-    // What approved channels offer of a card. `card` and `fullName` as the searchers get them (CardSearcher). The
-    // cheapest first.
+    // What approved channels offer of a card, what the bot read from posts and what moderators picked. `card` and
+    // `fullName` as the searchers get them (CardSearcher). The cheapest first.
     offers(card: string, fullName = card): ChannelOffer[] {
         const keys = [normalize(card), normalize(fullName)];
         return this.db
-            .query<
-                Omit<ChannelOffer, 'foil'> & { foil: number },
-                [string, string, string, string]
-            >(
+            .query<Omit<ChannelOffer, 'foil'> & { foil: number }, string[]>(
                 `SELECT o.channel, c.title AS channelTitle, o.post_url AS postUrl, o.card, o.image, o.quantity,
                         o.price_uah AS priceUah, o.foil, o.language, o.posted_at AS postedAt,
                         o.edited_at AS editedAt
                  FROM channel_offers o JOIN channels c ON c.username = o.channel
                  WHERE (o.name_key IN (?, ?) OR o.full_key IN (?, ?)) AND c.status = 'approved'
-                 ORDER BY o.price_uah, o.posted_at DESC, o.id`
+                 UNION ALL
+                 SELECT p.channel, c.title, p.post_url, p.card, p.image, p.quantity, p.price_uah, p.foil, NULL,
+                        p.posted_at, NULL
+                 FROM channel_picks p JOIN channels c ON c.username = p.channel
+                 WHERE (p.name_key IN (?, ?) OR p.full_key IN (?, ?)) AND c.status = 'approved'
+                 ORDER BY priceUah, postedAt DESC`
             )
-            .all(keys[0]!, keys[1]!, keys[0]!, keys[1]!)
+            .all(...keys, ...keys, ...keys, ...keys)
             .map((r) => ({ ...r, foil: r.foil === 1 }));
     }
 
-    // Every channel, pending ones first, with what it offers and its newest unclear posts (for /admin).
+    // Every channel, pending ones first, with the cards it offers and its newest unclear posts (for /admin).
     channels(): ModeratedChannel[] {
         const rows = this.db
             .query<
                 Omit<
                     ModeratedChannel,
-                    'unclear' | 'unclearCount' | 'offers'
+                    'unclear' | 'unclearCount' | 'offers' | 'cards'
                 > & {
                     offers: number;
                     unclearCount: number;
@@ -179,20 +205,124 @@ export class ChannelStore {
                 []
             >(
                 `SELECT c.username, c.title, c.status, c.first_seen_at AS firstSeenAt, c.reviewed_at AS reviewedAt,
-                        (SELECT count(*) FROM channel_offers WHERE channel = c.username) AS offers,
-                        (SELECT count(*) FROM channel_unclear WHERE channel = c.username) AS unclearCount
+                        (SELECT count(*) FROM channel_offers WHERE channel = c.username)
+                            + (SELECT count(*) FROM channel_picks WHERE channel = c.username) AS offers,
+                        (SELECT count(*) FROM channel_unclear u WHERE u.channel = c.username AND NOT EXISTS (
+                            SELECT 1 FROM channel_picks p WHERE p.post_url = u.post_url AND p.caption = u.caption)
+                        ) AS unclearCount
                  FROM channels c
                  ORDER BY c.status <> 'pending', c.first_seen_at, c.username`
             )
             .all();
-        const unclear = this.db.query<UnclearPost, [string, number]>(
-            `SELECT post_url AS post, caption, reason, posted_at AS postedAt FROM channel_unclear
-             WHERE channel = ? ORDER BY posted_at DESC, id LIMIT ?`
+        type UnclearRow = Omit<UnclearPost, 'suggestion' | 'pick'> & {
+            quantity: number | null;
+            priceUah: number | null;
+            foil: number | null;
+            pickCard: string | null;
+            pickQuantity: number | null;
+            pickPrice: number | null;
+            pickFoil: number | null;
+        };
+        const unclear = this.db.query<UnclearRow, [string, number]>(
+            `SELECT u.post_url AS post, u.caption, u.reason, u.posted_at AS postedAt, u.quantity, u.price_uah AS priceUah,
+                    u.foil, p.card AS pickCard, p.quantity AS pickQuantity, p.price_uah AS pickPrice,
+                    p.foil AS pickFoil
+             FROM channel_unclear u
+                 LEFT JOIN channel_picks p ON p.post_url = u.post_url AND p.caption = u.caption
+             WHERE u.channel = ? ORDER BY p.card IS NOT NULL, u.posted_at DESC, u.id LIMIT ?`
+        );
+        const cards = this.db.query<
+            Omit<ChannelCard, 'foil' | 'manual'> & {
+                foil: number;
+                manual: number;
+            },
+            [string, string, number]
+        >(
+            `SELECT post_url AS post, card, image, quantity, price_uah AS priceUah, foil, posted_at AS postedAt,
+                    0 AS manual
+             FROM channel_offers WHERE channel = ?
+             UNION ALL
+             SELECT post_url, card, image, quantity, price_uah, foil, posted_at, 1
+             FROM channel_picks WHERE channel = ?
+             ORDER BY postedAt DESC, post LIMIT ?`
         );
         return rows.map((r) => ({
             ...r,
-            unclear: unclear.all(r.username, UNCLEAR_SHOWN)
+            cards: cards.all(r.username, r.username, CARDS_SHOWN).map((c) => ({
+                ...c,
+                foil: c.foil === 1,
+                manual: c.manual === 1
+            })),
+            unclear: unclear.all(r.username, UNCLEAR_SHOWN).map((u) => ({
+                post: u.post,
+                caption: u.caption,
+                reason: u.reason,
+                postedAt: u.postedAt,
+                suggestion:
+                    u.quantity !== null &&
+                    u.priceUah !== null &&
+                    u.foil !== null
+                        ? {
+                              quantity: u.quantity,
+                              priceUah: u.priceUah,
+                              foil: u.foil === 1
+                          }
+                        : null,
+                pick:
+                    u.pickCard !== null
+                        ? {
+                              card: u.pickCard,
+                              quantity: u.pickQuantity!,
+                              priceUah: u.pickPrice!,
+                              foil: u.pickFoil === 1
+                          }
+                        : null
+            }))
         }));
+    }
+
+    // A moderator's card for an unclear post (named by its post and caption, as `channels()` lists them), replacing an
+    // earlier pick. Kept across the feed's reloads while the post is unclear. False when no such post is unclear.
+    pick(pick: ChannelPick, moderator: number, now = Date.now()): boolean {
+        const post = this.db
+            .query<{ channel: string; postedAt: number }, [string, string]>(
+                'SELECT channel, posted_at AS postedAt FROM channel_unclear WHERE post_url = ? AND caption = ?'
+            )
+            .get(pick.post, pick.caption);
+        if (!post) return false;
+        this.db
+            .query(
+                `INSERT OR REPLACE INTO channel_picks (post_url, caption, channel, card, image, name_key, full_key,
+                                                       quantity, price_uah, foil, posted_at, picked_at, picked_by)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            )
+            .run(
+                pick.post,
+                pick.caption,
+                post.channel,
+                pick.card,
+                pick.image,
+                normalize(pick.card),
+                normalize(pick.fullName),
+                pick.quantity,
+                pick.priceUah,
+                pick.foil ? 1 : 0,
+                post.postedAt,
+                now,
+                moderator
+            );
+        return true;
+    }
+
+    // Takes a pick back: the post is unclear again. False when it had none.
+    unpick(post: string, caption: string): boolean {
+        return (
+            this.db
+                .query(
+                    'DELETE FROM channel_picks WHERE post_url = ? AND caption = ?'
+                )
+                .run(post, caption).changes > 0
+        );
     }
 
     // A moderator's decision on a channel. Rejecting one removes what it offers. False for a channel we don't have.
@@ -207,14 +337,15 @@ export class ChannelStore {
                     'UPDATE channels SET status = ?, reviewed_at = ? WHERE username = ?'
                 )
                 .run(status, now, username).changes;
-            if (changed && status === 'rejected') {
-                this.db
-                    .query('DELETE FROM channel_offers WHERE channel = ?')
-                    .run(username);
-                this.db
-                    .query('DELETE FROM channel_unclear WHERE channel = ?')
-                    .run(username);
-            }
+            if (changed && status === 'rejected')
+                for (const table of [
+                    'channel_offers',
+                    'channel_unclear',
+                    'channel_picks'
+                ])
+                    this.db
+                        .query(`DELETE FROM ${table} WHERE channel = ?`)
+                        .run(username);
             return changed > 0;
         })();
     }

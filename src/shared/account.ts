@@ -138,13 +138,44 @@ export const CHAT_LIST_DAYS = 30;
 // channel as a whole; its offers show in search only while it's approved.
 export type ChannelStatus = 'pending' | 'approved' | 'rejected';
 
-// A post of the channel the bot couldn't split into offers: shown to moderators, look-only.
+// What an offer of a channel's post asks, as far as a post says.
+export const MAX_CHANNEL_QUANTITY = 999;
+export const MAX_CHANNEL_PRICE = 1_000_000; // UAH
+
+// A card a moderator chose for an unclear post, with what it's offered at.
+export type PickedCard = {
+    card: string; // Scryfall's name
+    quantity: number;
+    priceUah: number; // per copy
+    foil: boolean;
+};
+
+// A post of the channel the bot couldn't split into offers. A moderator may pick the card it offers (`pick`), which
+// later loads keep for as long as the post stays unclear; `suggestion` is what the post said of its price, when it did.
 export type UnclearPost = {
     post: string; // https://t.me/<channel>/<id>
     caption: string;
     reason: string; // the bot's: mixed-lot, no-name-line, several-prices; ours: name-not-found
     postedAt: number;
+    suggestion: Omit<PickedCard, 'card'> | null;
+    pick: PickedCard | null;
 };
+
+// A card a channel offers now, as moderators see it: the bot's reading of a post, or a moderator's pick (`manual`).
+export type ChannelCard = PickedCard & {
+    post: string;
+    image: string | null;
+    postedAt: number;
+    manual: boolean;
+};
+
+// POST /api/admin/channel-picks: the card for an unclear post (named by its post and caption), saved.
+export type PickRequest = PickedCard & { post: string; caption: string };
+export type PickError =
+    | 'unknown-card' // Scryfall doesn't know the name (422)
+    | 'unavailable' // Scryfall couldn't be asked just now (503)
+    | 'invalid' // a field that isn't one (400)
+    | 'no-post'; // the post isn't unclear any more (404)
 
 // GET /api/admin/channels
 export type ModeratedChannel = {
@@ -154,6 +185,7 @@ export type ModeratedChannel = {
     firstSeenAt: number;
     reviewedAt: number | null;
     offers: number; // cards offered now
+    cards: ChannelCard[]; // the newest few of them
     unclear: UnclearPost[]; // the newest few
-    unclearCount: number;
+    unclearCount: number; // posts still unclear: a picked one isn't
 };

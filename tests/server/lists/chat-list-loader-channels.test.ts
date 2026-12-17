@@ -200,10 +200,43 @@ describe('ChatListLoader with channels', () => {
                 {
                     post: OFFER.postUrl,
                     caption: 'Мистик',
-                    reason: 'name-not-found'
+                    reason: 'name-not-found',
+                    // what the post asked, for the moderator who picks its card
+                    suggestion: { quantity: 4, priceUah: 15, foil: false },
+                    pick: null
                 }
             ]
         });
+    });
+
+    test('a moderator’s pick for an unclear post survives every load while the post stays unclear', async () => {
+        feed = () => ({
+            lists: [],
+            offers: [{ ...OFFER, name: 'Мистик' }],
+            unclear: [UNCLEAR]
+        });
+        await loader.load();
+        channels.review('mtg_tradepost', 'approved');
+        channels.pick(
+            {
+                post: UNCLEAR.postUrl,
+                caption: UNCLEAR.caption,
+                card: 'Sol Ring',
+                fullName: 'Sol Ring',
+                image: null,
+                quantity: 1,
+                priceUah: 100,
+                foil: false
+            },
+            1
+        );
+        await loader.load();
+        await loader.load();
+        expect(channels.offers('Sol Ring')).toHaveLength(1);
+        // the owner sold it and deleted the post: the pick goes with it
+        feed = () => ({ lists: [], offers: [], unclear: [] });
+        await loader.load();
+        expect(channels.offers('Sol Ring')).toEqual([]);
     });
 
     test('invalid entries are counted and left out', async () => {

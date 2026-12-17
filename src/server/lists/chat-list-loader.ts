@@ -8,6 +8,7 @@ import type {
     ChannelStore,
     ChannelUnclearEntry
 } from '@/server/lists/channel-store';
+import { MAX_CHANNEL_PRICE, MAX_CHANNEL_QUANTITY } from '@/shared/account';
 import type { ListPrices } from '@/server/lists/list-prices';
 import type { NameResolver } from '@/server/scryfall/name-resolver';
 import { parseListLink } from '@/server/lists/list-link';
@@ -60,7 +61,6 @@ const MAX_NAME = 128;
 // Channel offers and unclear posts kept from the feed, newest first.
 export const MAX_CHANNEL_OFFERS = 2000;
 export const MAX_CHANNEL_UNCLEAR = 500;
-const MAX_CHANNEL_PRICE = 1_000_000;
 const MAX_NOTE = 200;
 const MAX_CAPTION = 1000;
 const CHANNEL_OF_POST = /^https:\/\/t\.me\/([^/]+)\//;
@@ -141,7 +141,7 @@ export function channelOfferEntry(value: unknown): RawChannelOffer | null {
         name === null ||
         channelTitle === null ||
         quantity === null ||
-        quantity > 999 ||
+        quantity > MAX_CHANNEL_QUANTITY ||
         priceUah === null ||
         priceUah > MAX_CHANNEL_PRICE ||
         postedAt === null ||
@@ -355,7 +355,13 @@ export class ChatListLoader {
                         postUrl: o.postUrl,
                         caption: o.name,
                         reason: 'name-not-found',
-                        postedAt: o.postedAt
+                        postedAt: o.postedAt,
+                        // the post did say what it asks: the moderator picking its card starts from that
+                        suggestion: {
+                            quantity: o.quantity,
+                            priceUah: o.priceUah,
+                            foil: o.foil
+                        }
                     });
             });
             const images = await this.imagesOf(placed);

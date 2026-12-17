@@ -228,6 +228,33 @@ export const MIGRATIONS = [
     // The card's image, from Scryfall's default printing: a post has no scan of the card we can show.
     `
     ALTER TABLE channel_offers ADD COLUMN image TEXT;
+    `,
+    // A moderator's choice of card for an unclear post, kept across the feed's reloads for as long as the post stays
+    // unclear (the pick is keyed by the post and its caption, as the feed gives them). Unclear posts that name the
+    // card but whose name nothing could place keep what the post said of its price, to offer it to the moderator.
+    `
+    CREATE TABLE channel_picks (
+        post_url TEXT NOT NULL,
+        caption TEXT NOT NULL,          -- the unclear post's, which names which of the post's unclear parts this is
+        channel TEXT NOT NULL REFERENCES channels (username) ON DELETE CASCADE,
+        card TEXT NOT NULL,             -- Scryfall's name (front face)
+        image TEXT,
+        name_key TEXT NOT NULL,         -- normalize(card)
+        full_key TEXT NOT NULL,         -- normalize(Scryfall's name for the whole card)
+        quantity INTEGER NOT NULL,
+        price_uah INTEGER NOT NULL,     -- per copy
+        foil INTEGER NOT NULL,
+        posted_at INTEGER NOT NULL,
+        picked_at INTEGER NOT NULL,
+        picked_by INTEGER NOT NULL,     -- the moderator's user id
+        PRIMARY KEY (post_url, caption)
+    ) STRICT;
+    CREATE INDEX channel_picks_name ON channel_picks (name_key);
+    CREATE INDEX channel_picks_full ON channel_picks (full_key);
+
+    ALTER TABLE channel_unclear ADD COLUMN quantity INTEGER;
+    ALTER TABLE channel_unclear ADD COLUMN price_uah INTEGER;
+    ALTER TABLE channel_unclear ADD COLUMN foil INTEGER;
     `
 ];
 

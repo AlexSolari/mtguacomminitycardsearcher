@@ -31,6 +31,7 @@ describe('openDatabase', () => {
             'api_calls',
             'card_prices',
             'channel_offers',
+            'channel_picks',
             'channel_unclear',
             'channels',
             'clicks',
