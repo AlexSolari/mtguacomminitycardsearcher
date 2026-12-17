@@ -28,9 +28,18 @@ The owner chose to read MTGGoldfish through Crawlora rather than drop MTGGoldfis
 
 Checked against a real answer for deck 6906342: its 150 rows, foils (`(F)`), etched foils (`(FE)`), treatments and promo groups included, are the same as the proxy printer's for the deck. The parser test holds both fixtures to that (`crawlora-mtggoldfish-deck.json`, `mtggoldfish-proxies.html`). The answer was read live (`fetched_at` a minute old), not from a cache.
 
-### 4. Pace, timeout and a refused key
+### 4. Pace, quota, timeout and a refused key
 
-Crawlora gets its own `ShopClient`, at the lists' pace (one request per 5 s), with a 60 s timeout since it reads MTGGoldfish live. A 401 or 403 is a `logger.error` naming `CRAWLORA_API_KEY`, never the key: it fails every list until the key is replaced. Crawlora locks an IP out for an hour after a few refused keys (`429`, "Too many failed API-key attempts"); the refresher's backoff and the lists' one-at-a-time reads keep that from snowballing.
+Every call to Crawlora goes through `CrawloraClient` (`src/server/lists/crawlora-client.ts`), which `ListReader` takes in place of MTGGoldfish's route. Its plan allows 5 requests a minute, 500 a day and 2,000 a month, for the key, so every caller shares them.
+
+- The minute: its own `ShopClient` starts a request at most every 12.5 s (a rolling minute never holds 6), with a 60 s timeout since it reads MTGGoldfish live.
+- The day and month: `ApiQuota` (`src/server/outbound/api-quota.ts`) counts each call in the `api_calls` table before it's sent, so a restart or redeploy doesn't hand them back. Its windows are rolling (the last 24 hours, the last 31 days), which stays within the plan however Crawlora counts its own. A call that fails still counts, as Crawlora may count it.
+- A spent quota sends nothing: a `logger.warn` (`crawlora quota spent`, with the window and when room comes back), and the list fails as `unavailable`, so the refresher tries again later.
+- Each call is a `logger.info` (`crawlora request`) with the deck and the calls in the day and month so far.
+
+2,000 a month is about 65 a day: the nightly refresh reads every approved MTGGoldfish list once a night, so past about 60 such lists it spends the month before it ends, and imports fail with it.
+
+A 401 or 403 is a `logger.error` naming `CRAWLORA_API_KEY`, never the key: it fails every list until the key is replaced. Crawlora locks an IP out for an hour after a few refused keys (`429`, "Too many failed API-key attempts"); the refresher's backoff and the lists' one-at-a-time reads keep that from snowballing.
 
 ## Consequences
 

@@ -5,15 +5,17 @@ import {
     MAX_LIST_ROWS
 } from '@/server/lists/list-reader';
 import type { ListSource } from '@/server/lists/list-link';
+import { CrawloraClient } from '@/server/lists/crawlora-client';
 import { HttpError } from '@/server/outbound/shop-client';
 import { fakeApiClient } from '../fake-client';
 import { captureLogs } from '../capture-logs';
 import { html } from '../parser-fixtures';
+import { openTestDatabase } from '../test-database';
 
 const logs = captureLogs();
 
 // Clients that answer every page with `answer` (or throw it), recording the URLs asked for and the headers sent.
-// With `crawloraKey`, MTGGoldfish's client is Crawlora's.
+// With `crawloraKey`, MTGGoldfish's lists are read through a CrawloraClient.
 function reader(answer: () => Promise<string> | string, crawloraKey?: string) {
     const urls: string[] = [];
     const headers: unknown[] = [];
@@ -27,13 +29,13 @@ function reader(answer: () => Promise<string> | string, crawloraKey?: string) {
         });
     return {
         reader: new ListReader({
-            crawloraKey,
+            crawlora: crawloraKey
+                ? new CrawloraClient(crawloraKey, openTestDatabase(), {
+                      client: client('https://api.crawlora.net')
+                  })
+                : undefined,
             clients: {
-                mtggoldfish: client(
-                    crawloraKey
-                        ? 'https://api.crawlora.net'
-                        : 'https://www.mtggoldfish.com'
-                ),
+                mtggoldfish: client('https://www.mtggoldfish.com'),
                 manabox: client('https://manabox.app'),
                 moxfield: client('https://api2.moxfield.com')
             }
@@ -148,7 +150,12 @@ describe('ListReader', () => {
 
     test('by default each source has its own client', () => {
         expect(() => new ListReader()).not.toThrow();
-        expect(() => new ListReader({ crawloraKey: 'key' })).not.toThrow();
+        expect(
+            () =>
+                new ListReader({
+                    crawlora: new CrawloraClient('key', openTestDatabase())
+                })
+        ).not.toThrow();
     });
 
     test("with a Crawlora key, MTGGoldfish's lists are read from Crawlora's deck API, with the key", async () => {
@@ -196,11 +203,9 @@ describe('ListReader', () => {
             expect(
                 await failure(r.read({ source: 'mtggoldfish', ref: '1' }))
             ).toBe('unavailable');
-            expect(logs).toMatchObject([
+            expect(logs.filter((r) => r.level === 'error')).toMatchObject([
                 {
-                    level: 'error',
-                    message: 'list source refused the API key',
-                    source: 'mtggoldfish',
+                    message: 'crawlora refused the API key',
                     key: 'CRAWLORA_API_KEY',
                     status
                 }
@@ -215,7 +220,31 @@ describe('ListReader', () => {
         expect(await failure(r.read({ source: 'mtggoldfish', ref: '1' }))).toBe(
             'not-found'
         );
-        expect(logs).toEqual([]);
+        expect(logs.filter((r) => r.level !== 'info')).toEqual([]);
+    });
+
+    test("Crawlora's spent quota fails the list as unavailable, without a request", async () => {
+        const urls: string[] = [];
+        const db = openTestDatabase();
+        for (let i = 0; i < 500; i++)
+            db.run('INSERT INTO api_calls (service, at) VALUES (?, ?)', [
+                'crawlora',
+                Date.now()
+            ]);
+        const r = new ListReader({
+            crawlora: new CrawloraClient('secret', db, {
+                client: fakeApiClient('https://api.crawlora.net', {
+                    fetchHtml: async (url) => {
+                        urls.push(url);
+                        return '{}';
+                    }
+                })
+            })
+        });
+        expect(await failure(r.read({ source: 'mtggoldfish', ref: '1' }))).toBe(
+            'unavailable'
+        );
+        expect(urls).toEqual([]);
     });
 
     test('without a key, a refused page is only unavailable', async () => {

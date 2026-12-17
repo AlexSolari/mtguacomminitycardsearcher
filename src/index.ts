@@ -44,6 +44,7 @@ import { listsHandlers } from '@/server/lists/lists-route';
 import { adminHandlers } from '@/server/lists/admin-route';
 import { PriceCache } from '@/server/lists/price-cache';
 import { ListPrices } from '@/server/lists/list-prices';
+import { CrawloraClient } from '@/server/lists/crawlora-client';
 import { ListReader } from '@/server/lists/list-reader';
 import { listImportHandler } from '@/server/lists/list-import-route';
 import { ListRefresher } from '@/server/lists/list-refresher';
@@ -151,7 +152,9 @@ if (!notifier)
 // one reader for the nightly refresh and the watches' and search's imports, so each source has one client and one
 // rate limit
 const crawloraKey = process.env.CRAWLORA_API_KEY?.trim();
-const listReader = new ListReader({ crawloraKey });
+const listReader = new ListReader({
+    crawlora: crawloraKey ? new CrawloraClient(crawloraKey, db) : undefined
+});
 if (!crawloraKey)
     logger.info('MTGGoldfish lists are read from its proxy printer', {
         reason: 'CRAWLORA_API_KEY is not set'

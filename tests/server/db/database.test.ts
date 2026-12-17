@@ -28,6 +28,7 @@ describe('openDatabase', () => {
         const db = openDatabase(':memory:');
         expect(version(db)).toBe(MIGRATIONS.length);
         expect(tables(db)).toEqual([
+            'api_calls',
             'card_prices',
             'clicks',
             'import_optouts',

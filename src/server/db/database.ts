@@ -174,6 +174,15 @@ export const MIGRATIONS = [
     // users made from chat posts.
     `
     ALTER TABLE users ADD COLUMN photo_url TEXT;
+    `,
+    // Calls to paid APIs with a daily or monthly allowance (Crawlora's), one row per call, kept for the longest window
+    // (src/server/outbound/api-quota.ts).
+    `
+    CREATE TABLE api_calls (
+        service TEXT NOT NULL,
+        at INTEGER NOT NULL
+    ) STRICT;
+    CREATE INDEX api_calls_at ON api_calls (service, at);
     `
 ];
 

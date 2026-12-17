@@ -6,7 +6,8 @@
 // CRAWLORA_API_KEY in .env); without one, that fixture is left as it is.
 import { mkdir } from 'node:fs/promises';
 import { LIST_SOURCES } from '@/server/lists/list-link';
-import { crawloraRoute } from '@/server/lists/list-reader';
+import { databasePath, openDatabase } from '@/server/db/database';
+import { CrawloraClient } from '@/server/lists/crawlora-client';
 import { manaboxProps } from '@/server/lists/parsers/manabox';
 import { DECK_FIELD } from '@/server/lists/parsers/mtggoldfish';
 import { jsonEnd } from '@/server/shops/citadel/citadel-parser';
@@ -352,15 +353,15 @@ else
         'MTGGoldfish: no deck field on the proxies page, mtggoldfish-proxies.html not updated'
     );
 
-// The same deck through Crawlora's API, each row cut down to the fields parseCrawloraMtggoldfish reads.
+// The same deck through Crawlora's API, each row cut down to the fields parseCrawloraMtggoldfish reads. The call is
+// counted against the plan's quota in the local database, like the app's.
 const crawloraKey = process.env.CRAWLORA_API_KEY?.trim();
 if (crawloraKey) {
-    const route = crawloraRoute(crawloraKey);
-    const crawlora = new ShopClient(route.base, { timeoutMs: 60_000 });
-    const { path, params } = route.page('6906342');
-    const answer = await crawlora.fetchJson<any>(crawlora.url(path, params), {
-        headers: route.headers
-    });
+    const crawlora = new CrawloraClient(
+        crawloraKey,
+        openDatabase(databasePath())
+    );
+    const answer = JSON.parse(await crawlora.mtggoldfishDeck('6906342'));
     if (!Array.isArray(answer?.data?.cards))
         throw new Error('Crawlora: no cards in the deck answer');
     await save(

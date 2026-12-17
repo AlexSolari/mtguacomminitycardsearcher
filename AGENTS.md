@@ -210,6 +210,8 @@ A signed-in user lists cards on `/watches` (a search's 🔔 links there with `?a
   `CachedCardSearcher` keys on both names.
 - **Two Bun versions:** `bun-plugin-tailwind` pulls a project-local Bun into `node_modules` (1.4.4 today), and `bun run <script>` (`bun dev`, `bun start`, `bun run test:coverage`) uses it.
   A bare `bun …` uses the global install, which may be older. Behaviour and coverage numbers can differ between them; when in doubt, go through a script.
+- **Crawlora allows 5 requests a minute, 500 a day and 2,000 a month per key** (ADR 0019), shared by the nightly refresh, approvals, moderators' refreshes and both imports. Every call goes through `CrawloraClient` (`src/server/lists/crawlora-client.ts`): 12.5 s apart, and counted in the database by `ApiQuota` before it's sent; a spent quota fails the list as `unavailable` without a request. Never call Crawlora around it.
+    - The count is per database, but the quota is per key: `bun dev` or `update-fixtures.ts` with `CRAWLORA_API_KEY` in `.env` spends production's quota without production counting it.
 - **`Bun.serve`'s `idleTimeout` (in `src/index.ts`) must outlast the slowest shop.** The default 10 s dropped streams while Kartoteka was still searching.
 - **The result cache is 30 minutes.** When testing parser changes against a running server, restart it, or you'll see cached results.
 - **`bun --hot` (`bun dev`) re-runs `src/index.ts` on every change but keeps the old run's timers**, and the server has no `import.meta.hot` to dispose them. Schedule recurring work with in-process `Bun.cron`, which Bun stops before each reload (as the list refresher does); anything on `setInterval` must stop its predecessor itself.

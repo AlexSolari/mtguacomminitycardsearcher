@@ -2,6 +2,7 @@ import type { ListRefreshError } from '@/shared/account';
 import { logger } from '@/server/observability/logger';
 import { HttpError, ShopClient } from '@/server/outbound/shop-client';
 import type { ParsedList } from '@/server/lists/list-card';
+import type { CrawloraClient } from '@/server/lists/crawlora-client';
 import {
     LIST_SOURCES,
     type ListLink,
@@ -25,8 +26,6 @@ type Route = {
     page: (ref: string) => { path: string; params?: Record<string, string> };
     headers?: Record<string, string>;
     parse: (body: string) => ParsedList | null;
-    timeoutMs?: number;
-    key?: string; // the env variable holding the route's API key, named when the service refuses it
 };
 
 // Each parser takes the page's body: HTML for MTGGoldfish and ManaBox, JSON for Moxfield.
@@ -35,21 +34,6 @@ const ROUTES: Record<ListSource, Route> = {
     manabox: { ...LIST_SOURCES.manabox, parse: parseManabox },
     moxfield: { ...LIST_SOURCES.moxfield, parse: parseMoxfield }
 };
-
-// MTGGoldfish keeps its deck pages, the proxy printer included, behind a Cloudflare challenge, so with a key its lists
-// are read through Crawlora's hosted API, which reads the deck page for us (ADR 0019). It reads the page live, so it
-// gets longer than a page of our own.
-export const crawloraRoute = (apiKey: string): Route => ({
-    base: 'https://api.crawlora.net',
-    page: (ref) => ({
-        path: '/api/v1/mtggoldfish/deck',
-        params: { id: ref, type: 'paper' }
-    }),
-    headers: { 'x-api-key': apiKey },
-    parse: parseCrawloraMtggoldfish,
-    timeoutMs: 60_000,
-    key: 'CRAWLORA_API_KEY'
-});
 
 // A refresh that failed, with the reason the owner sees (MyList.lastError).
 export class ListRefreshFailure extends Error {
@@ -62,24 +46,22 @@ export class ListRefreshFailure extends Error {
 }
 
 export type ListReaderOptions = {
-    // reads MTGGoldfish through Crawlora (CRAWLORA_API_KEY); without it, from MTGGoldfish's proxy printer
-    crawloraKey?: string;
+    // MTGGoldfish keeps its deck pages, the proxy printer included, behind a Cloudflare challenge, so with
+    // CRAWLORA_API_KEY its lists are read through Crawlora (ADR 0019); without it, from the proxy printer
+    crawlora?: CrawloraClient;
     clients?: Partial<Record<ListSource, ShopClient>>; // in place of the routes' own, for tests
 };
 
 // Reads a list from its source: one page, through the source's own ShopClient (its rate limit, timeout and circuit
 // breaker), parsed by the source's parser.
 export class ListReader {
-    private readonly routes: Record<ListSource, Route>;
     private readonly clients: Record<ListSource, ShopClient>;
+    private readonly crawlora: CrawloraClient | undefined;
 
-    constructor({ crawloraKey, clients = {} }: ListReaderOptions = {}) {
-        this.routes = {
-            ...ROUTES,
-            ...(crawloraKey && { mtggoldfish: crawloraRoute(crawloraKey) })
-        };
+    constructor({ crawlora, clients = {} }: ListReaderOptions = {}) {
+        this.crawlora = crawlora;
         const client = (source: ListSource) =>
-            clients[source] ?? routeClient(this.routes[source]);
+            clients[source] ?? routeClient(ROUTES[source]);
         this.clients = {
             mtggoldfish: client('mtggoldfish'),
             manabox: client('manabox'),
@@ -88,31 +70,32 @@ export class ListReader {
     }
 
     async read(link: ListLink, signal?: AbortSignal): Promise<ParsedList> {
+        const crawlora =
+            link.source === 'mtggoldfish' ? this.crawlora : undefined;
         const client = this.clients[link.source];
-        const route = this.routes[link.source];
+        const route = ROUTES[link.source];
         const { path, params } = route.page(link.ref);
-        const url = client.url(path, params);
+        const url = crawlora
+            ? crawlora.deckUrl(link.ref)
+            : client.url(path, params);
+        const parse = crawlora ? parseCrawloraMtggoldfish : route.parse;
         let body: string;
         try {
-            body = await client.fetchHtml(url, {
-                signal,
-                headers: route.headers
-            });
+            body = crawlora
+                ? await crawlora.mtggoldfishDeck(link.ref, signal)
+                : await client.fetchHtml(url, {
+                      signal,
+                      headers: route.headers
+                  });
         } catch (err) {
+            // Crawlora's spent quota is unavailable too: the refresher tries again later
             const status = err instanceof HttpError ? err.status : undefined;
-            // a key the service doesn't take fails every list until someone replaces it
-            if (route.key && (status === 401 || status === 403))
-                logger.error('list source refused the API key', {
-                    source: link.source,
-                    key: route.key,
-                    status
-                });
             throw new ListRefreshFailure(
                 status === 404 ? 'not-found' : 'unavailable',
                 { cause: err }
             );
         }
-        const list = route.parse(body);
+        const list = parse(body);
         // what a source redesign looks like: the page came, the list wasn't where the parser looks
         if (!list) {
             logger.warn('list parser found nothing', {
@@ -130,6 +113,6 @@ export class ListReader {
 function routeClient(route: Route) {
     return new ShopClient(route.base, {
         intervalMs: SOURCE_INTERVAL_MS,
-        timeoutMs: route.timeoutMs ?? SOURCE_TIMEOUT_MS
+        timeoutMs: SOURCE_TIMEOUT_MS
     });
 }
