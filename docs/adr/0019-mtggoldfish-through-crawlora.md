@@ -26,7 +26,7 @@ The owner chose to read MTGGoldfish through Crawlora rather than drop MTGGoldfis
 
 `card_id` is MTGGoldfish's own name for the printing (`Name <treatment> [SET] (F)`), the proxy printer's line. `parseCrawloraMtggoldfish` rebuilds each row as that line and reads it with the proxy printer's `goldfishRow`, so treatments, promo groups (`[PRM-…]`) and finishes mean what they did (ADR 0008). A `card_id` that doesn't start with the card's name gives way to `name [set_code]`, without treatment or finish. `number` isn't read: we haven't checked it's Scryfall's collector number.
 
-This rests on the API's schema; the fixture (`crawlora-mtggoldfish-deck.json`, from `scripts/update-fixtures.ts` with a key) is to confirm it against a real answer.
+Checked against a real answer for deck 6906342: its 150 rows, foils (`(F)`), etched foils (`(FE)`), treatments and promo groups included, are the same as the proxy printer's for the deck. The parser test holds both fixtures to that (`crawlora-mtggoldfish-deck.json`, `mtggoldfish-proxies.html`). The answer was read live (`fetched_at` a minute old), not from a cache.
 
 ### 4. Pace, timeout and a refused key
 

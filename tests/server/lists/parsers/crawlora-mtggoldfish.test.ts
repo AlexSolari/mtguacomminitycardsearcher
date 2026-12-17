@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { MAX_QUANTITY } from '@/server/lists/list-card';
 import { parseCrawloraMtggoldfish } from '@/server/lists/parsers/crawlora-mtggoldfish';
+import { parseMtggoldfish } from '@/server/lists/parsers/mtggoldfish';
+import { html } from '../../parser-fixtures';
 
 type Card = { card_id?: unknown; name?: unknown; set_code?: unknown };
 const answer = (
@@ -13,6 +15,25 @@ const row = (quantity: unknown, card: Card, section = 'main') => ({
 });
 
 describe('crawlora-mtggoldfish', () => {
+    test("deck answer: the same rows as the proxy printer's page of the deck", async () => {
+        const list = parseCrawloraMtggoldfish(
+            await html('crawlora-mtggoldfish-deck.json')
+        );
+        expect(list).not.toBeNull();
+        expect(list!.cards.length).toBeGreaterThan(10);
+        expect(list!.cards.some((c) => c.finish === 'foil')).toBe(true);
+        expect(list!.cards.some((c) => c.finish === 'etched')).toBe(true);
+        expect(list!.cards.some((c) => c.promo)).toBe(true);
+        expect(list).toMatchSnapshot();
+        // both fixtures are deck 6906342, in another order; refreshed apart, they may differ, and this says so
+        const proxies = parseMtggoldfish(
+            await html('mtggoldfish-proxies.html')
+        );
+        const sorted = (cards: object[]) =>
+            cards.map((c) => JSON.stringify(c)).sort();
+        expect(sorted(list!.cards)).toEqual(sorted(proxies!.cards));
+    });
+
     test('an answer as Crawlora sends it: the fields it adds are ignored', () => {
         const body = JSON.stringify({
             code: 200,
