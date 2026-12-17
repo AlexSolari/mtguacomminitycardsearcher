@@ -17,7 +17,7 @@ const PAUSE_MS = 1_000;
 // What Scryfall is asked for a row, as precisely as the list names the printing:
 //   {id}          ManaBox rows (their Scryfall id): the exact printing
 //   {name, set}   MTGGoldfish rows with [SET]: that set's printing, which may not be the row's variant
-//   {name}        rows without a set (or one Scryfall doesn't know): Scryfall's default printing
+//   {name}        rows without a set (or one Scryfall doesn't know, or can't be one): Scryfall's default printing
 //   promo         MTGGoldfish promos ([PRM-…], no set): every printing searched, the one its words name (pickPromo)
 // The first three go to /cards/collection in batches; a promo is a /cards/search of its own.
 // `key` is the PriceCache key for the answer.
@@ -85,6 +85,10 @@ const PRICE_OF: Record<Finish, keyof CardPrice> = {
 // for {"name":"Fire // Ice"}), so it's asked for the front face. The answer's printing still names the whole card.
 const faceName = (name: string) => name.split(' // ')[0]!;
 
+// Scryfall refuses a whole /cards/collection request (400) for a set code outside 3–6 characters, so a code that can't
+// be one (MTGGoldfish's "7E", Seventh Edition, is Scryfall's "7ed") isn't sent: the row is asked for by name.
+const SCRYFALL_SET = /^[a-z0-9]{3,6}$/;
+
 const byName = (name: string): Ask => ({
     key: `name:${normalize(name)}`,
     identifier: { name: faceName(name) },
@@ -110,7 +114,7 @@ function askFor(card: ListCard): Ask {
             identifier: { id: card.scryfallId },
             exact: true
         };
-    if (card.set)
+    if (card.set && SCRYFALL_SET.test(card.set))
         return {
             key: `set:${card.set}/${normalize(card.name)}`,
             identifier: { name: faceName(card.name), set: card.set },

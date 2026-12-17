@@ -110,6 +110,22 @@ describe('mtggoldfish', () => {
         });
     });
 
+    test("MTGO set codes and Goldfish's own become Scryfall's; other codes stay as they are", () => {
+        expect(
+            parseMtggoldfish(
+                page(
+                    [
+                        '1 Caltrops [7E]',
+                        '1 Scroll Rack [PLIST]',
+                        '1 Ritual of Restoration [UZ] (F)',
+                        '1 Sol Ring [CONSTRUCTOR]',
+                        '1 Mind Stone [PRM]'
+                    ].join('\n')
+                )
+            )!.cards.map((c) => c.set)
+        ).toEqual(['7ed', 'plst', 'usg', 'constructor', 'prm']);
+    });
+
     test('every section counts: the same printing adds up, other printings stay apart', () => {
         expect(
             parseMtggoldfish(

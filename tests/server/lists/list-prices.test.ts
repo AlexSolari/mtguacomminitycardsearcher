@@ -256,6 +256,22 @@ describe('ListPrices', () => {
         ]);
     });
 
+    test("a set code Scryfall would refuse the request for (MTGGoldfish's 7E) isn't sent: the row is asked for by name", async () => {
+        const { client, requests } = scryfall();
+        const priced = await prices(client).price(
+            [
+                row({ name: 'Sol Ring', set: '7e' }),
+                row({ name: 'Sol Ring', set: 'c21' })
+            ],
+            0
+        );
+        expect(priced.map((c) => c.approxPrice)).toEqual([true, false]);
+        expect(priced[0]!.usd).toBe(1.2);
+        expect(requests).toEqual([
+            [{ name: 'Sol Ring' }, { name: 'Sol Ring', set: 'c21' }]
+        ]);
+    });
+
     test('a ManaBox row without a price is asked for by its Scryfall id: the exact printing', async () => {
         const { client, requests } = scryfall();
         const [card] = await prices(client).price(

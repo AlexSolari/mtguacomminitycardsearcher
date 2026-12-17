@@ -33,6 +33,38 @@ const FINISHES: Record<string, Finish> = { F: 'foil', FE: 'etched' };
 // the set's printing (ADR 0008).
 const GOLDFISH_ID =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// MTGGoldfish spells some sets by their MTGO code ("Caltrops [7E]"), which Scryfall doesn't take, so they'd be priced
+// by name alone: each to Scryfall's code. From Scryfall's /sets (`mtgo_code` → `code`), leaving out the two whose MTGO
+// code is another set's Scryfall code (EVG, MED); PLIST, The List, is Goldfish's own.
+const SCRYFALL_SETS: Record<string, string> = {
+    '7e': '7ed',
+    ap: 'apc',
+    dar: 'dom',
+    ex: 'exo',
+    in: 'inv',
+    mi: 'mir',
+    mm: 'mmq',
+    ms2: 'mps',
+    ms3: 'mp2',
+    ms4: 'med',
+    ne: 'nem',
+    od: 'ody',
+    pc1: 'hop',
+    plist: 'plst',
+    pr: 'pcy',
+    ps: 'pls',
+    st: 'sth',
+    te: 'tmp',
+    ud: 'uds',
+    ul: 'ulg',
+    uz: 'usg',
+    vi: 'vis',
+    wl: 'wth'
+};
+const scryfallSet = (set: string) => {
+    const code = set.toLowerCase();
+    return Object.hasOwn(SCRYFALL_SETS, code) ? SCRYFALL_SETS[code]! : code;
+};
 
 export function parseMtggoldfish(html: string): ParsedList | null {
     const field = html.match(DECK_FIELD);
@@ -60,7 +92,7 @@ export function goldfishRow(text: string): ListCard | null {
         quantity,
         finish: FINISHES[line[5] ?? ''] ?? 'nonfoil',
         // a promo group isn't a set: the printing is looked for by the group and the <…> (list-prices.ts)
-        ...(set && !promo && { set: set.toLowerCase() }),
+        ...(set && !promo && { set: scryfallSet(set) }),
         ...(promo && { promo }),
         ...((variant || promo) && { variant: variant ?? 'promo' })
     };

@@ -204,6 +204,7 @@ A signed-in user lists cards on `/watches` (a search's 🔔 links there with `?a
     - Tests must give the resolver fakes for both clients (its first and third arguments), or it calls the real API.
     - The collection client is created in `src/index.ts` (`scryfallClient()`, `src/server/scryfall/scryfall-client.ts`) and shared with the traders' list prices (`ListPrices`), which pause between their own requests so lookups don't queue behind them. Don't give either its own client: two queues would double the rate.
     - `/cards/collection` finds a double-faced or split card by one face's name, never by the whole "A // B" (`{"name":"Fire // Ice"}` comes back in `not_found`). Ask by the front face.
+    - `/cards/collection` refuses the whole request (400) for one set code outside 3–6 characters, so `ListPrices` sends only codes that fit (`SCRYFALL_SET`) and asks for the rest by name; a refused request fails the list's refresh. MTGGoldfish writes old sets by their MTGO code (`7E`, `UZ`) and The List as `PLIST`: its parser turns them into Scryfall's (`SCRYFALL_SETS` in `parsers/mtggoldfish.ts`).
 - **Nerdik's batch API matches only a card's full name:** "Bonecrusher Giant // Stomp" finds it, "Bonecrusher Giant" finds nothing.
   The name resolver gives shops the front face, so searchers also get `fullName` (Scryfall's name for the whole card) as the third argument of `search()`; `NerdikCardSearcher` searches by it.
   `CachedCardSearcher` keys on both names.
