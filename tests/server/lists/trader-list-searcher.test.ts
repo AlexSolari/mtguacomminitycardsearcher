@@ -209,6 +209,7 @@ describe('channel offers', () => {
                     foil: true,
                     language: 'ja',
                     note: 'Fresh',
+                    image: 'https://cards.scryfall.io/normal/front/stormwing.jpg',
                     postedAt: 1_797_000_000_000,
                     editedAt: null
                 }
@@ -224,7 +225,7 @@ describe('channel offers', () => {
                 shop: 'traders',
                 name: 'Stormwing Entity',
                 url: 'https://t.me/mtg_tradepost/3423',
-                image: null,
+                image: 'https://cards.scryfall.io/normal/front/stormwing.jpg',
                 price: null,
                 askingUah: 15,
                 stock: 4,
@@ -236,7 +237,7 @@ describe('channel offers', () => {
                     list: 'https://t.me/mtg_tradepost/3423',
                     listTitle: null,
                     updatedAt: 1_797_000_000_000,
-                    printing: 'Fresh',
+                    printing: null,
                     fromChannel: {
                         channel: 'MTG Tradepost',
                         post: 'https://t.me/mtg_tradepost/3423'
@@ -252,11 +253,11 @@ describe('channel offers', () => {
             channelTitle: 'C',
             postUrl: 'https://t.me/c/1',
             card: 'Opt',
+            image: null,
             quantity: 1,
             priceUah: 5,
             foil: false,
             language: null,
-            note: null,
             postedAt: 1,
             editedAt: 9
         });

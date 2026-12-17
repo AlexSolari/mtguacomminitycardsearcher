@@ -106,7 +106,9 @@ describe('CardSection', () => {
         ).toBeGreaterThan(0);
         expect(view.getAllByText('MTG Tradepost').length).toBeGreaterThan(0);
         expect(view.queryByText('@mtg_tradepost')).toBeNull();
-        expect(view.getAllByText(/Fresh unban/).length).toBeGreaterThan(0);
+        // the post's note isn't shown, only its date
+        expect(view.queryByText(/Fresh unban/)).toBeNull();
+        expect(view.getAllByText(/допис 17 груд\./).length).toBeGreaterThan(0);
         expect(
             view
                 .getAllByRole('link')

@@ -164,10 +164,11 @@ if (!crawloraKey)
     });
 const importList = listImportHandler(listReader);
 // Reads approved lists at night (each at its slot), and at once when a moderator approves or refreshes one.
+const listPrices = new ListPrices(scryfallCollection, new PriceCache(db));
 const refresher = new ListRefresher(
     listStore,
     listReader,
-    new ListPrices(scryfallCollection, new PriceCache(db)),
+    listPrices,
     cardNames.index
 );
 refresher.start();
@@ -194,6 +195,7 @@ if (chatListsKey)
         {
             store: channelStore,
             names,
+            images: listPrices,
             onNewChannels: (channels) =>
                 logger.info('sale channel waiting for review', { channels })
         }

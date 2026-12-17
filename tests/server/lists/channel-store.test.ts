@@ -23,6 +23,7 @@ const offer = (
     foil: false,
     language: null,
     note: null,
+    image: null,
     postedAt: 1_797_000_000_000,
     editedAt: null,
     ...extra
@@ -83,7 +84,6 @@ describe('ChannelStore', () => {
         expect(store.offers('Sol Ring')[1]).toMatchObject({
             foil: true,
             language: 'ja',
-            note: 'Fresh',
             channel: 'mtg_tradepost',
             channelTitle: 'MTG Tradepost'
         });

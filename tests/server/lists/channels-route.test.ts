@@ -37,6 +37,7 @@ describe('channel moderation routes', () => {
                     foil: false,
                     language: null,
                     note: null,
+                    image: null,
                     postedAt: 1,
                     editedAt: null
                 }

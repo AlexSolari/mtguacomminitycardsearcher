@@ -224,6 +224,10 @@ export const MIGRATIONS = [
         posted_at INTEGER NOT NULL
     ) STRICT;
     CREATE INDEX channel_unclear_channel ON channel_unclear (channel, posted_at);
+    `,
+    // The card's image, from Scryfall's default printing: a post has no scan of the card we can show.
+    `
+    ALTER TABLE channel_offers ADD COLUMN image TEXT;
     `
 ];
 

@@ -299,6 +299,85 @@ describe('ChatListLoader with channels', () => {
         expect(logged('channel offers failed')).toBeDefined();
     });
 
+    describe('images', () => {
+        const loaderWith = (images: {
+            price: (
+                cards: { name: string }[]
+            ) => Promise<{ name: string; image?: string }[]>;
+        }) =>
+            new ChatListLoader(
+                new ListStore(db),
+                'key',
+                () => {},
+                fakeApiClient(new URL(CHAT_LISTS_URL).origin, {
+                    fetchJson: async () => feed()
+                }),
+                {
+                    store: channels,
+                    names: {
+                        resolve: async (name: string) => resolved(name),
+                        resolveAll: (list: string[]) =>
+                            list.map(async (name) => resolved(name))
+                    },
+                    images: images as never
+                }
+            );
+
+        test('each distinct card is asked for once, and its offers get Scryfall’s image', async () => {
+            feed = () => ({
+                lists: [],
+                offers: [
+                    OFFER,
+                    { ...OFFER, postUrl: 'https://t.me/mtg_tradepost/3424' }
+                ],
+                unclear: []
+            });
+            const asked: string[][] = [];
+            await loaderWith({
+                price: async (cards) => {
+                    asked.push(cards.map((c) => c.name));
+                    return cards.map((c) => ({
+                        ...c,
+                        image: `https://cards.scryfall.io/${c.name}.jpg`
+                    }));
+                }
+            }).load();
+            expect(asked).toEqual([['Stormwing Entity']]);
+            channels.review('mtg_tradepost', 'approved');
+            expect(
+                channels.offers('Stormwing Entity').map((o) => o.image)
+            ).toEqual([
+                'https://cards.scryfall.io/Stormwing Entity.jpg',
+                'https://cards.scryfall.io/Stormwing Entity.jpg'
+            ]);
+        });
+
+        test('a card Scryfall has no image for, or no answer, still gets its offer, without one', async () => {
+            await loaderWith({ price: async (cards) => cards }).load();
+            channels.review('mtg_tradepost', 'approved');
+            expect(channels.offers('Stormwing Entity')[0]!.image).toBeNull();
+
+            await loaderWith({
+                price: async () => {
+                    throw new Error('unavailable');
+                }
+            }).load();
+            expect(channels.offers('Stormwing Entity')).toHaveLength(1);
+            expect(
+                logged('channel offers loaded without images')
+            ).toBeDefined();
+        });
+
+        test('nothing to look up, no request', async () => {
+            feed = () => ({ lists: [], offers: [], unclear: [UNCLEAR] });
+            let calls = 0;
+            await loaderWith({
+                price: async (cards) => (calls++, cards)
+            }).load();
+            expect(calls).toBe(0);
+        });
+    });
+
     test('without channels configured the feed’s offers are ignored', async () => {
         const plain = new ChatListLoader(
             new ListStore(db),

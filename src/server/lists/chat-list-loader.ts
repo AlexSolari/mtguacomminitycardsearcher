@@ -8,6 +8,7 @@ import type {
     ChannelStore,
     ChannelUnclearEntry
 } from '@/server/lists/channel-store';
+import type { ListPrices } from '@/server/lists/list-prices';
 import type { NameResolver } from '@/server/scryfall/name-resolver';
 import { parseListLink } from '@/server/lists/list-link';
 import { MAX_LISTS_PER_USER } from '@/server/lists/lists-route';
@@ -113,7 +114,10 @@ function channelOf(postUrl: unknown, channel: unknown): string | null {
     return fromPost === channel.toLowerCase() ? fromPost : null;
 }
 
-export type RawChannelOffer = Omit<ChannelOfferEntry, 'card' | 'fullName'>;
+export type RawChannelOffer = Omit<
+    ChannelOfferEntry,
+    'card' | 'fullName' | 'image'
+>;
 
 // One offer of the feed, checked; null when anything in it is missing or malformed.
 export function channelOfferEntry(value: unknown): RawChannelOffer | null {
@@ -195,6 +199,8 @@ export function channelUnclearEntry(
 export type ChannelFeed = {
     store: Pick<ChannelStore, 'replaceAll'>;
     names: Required<NameResolver>;
+    // gives the cards their Scryfall images (the lists' prices, which cache a day); without it, offers have none
+    images?: Pick<ListPrices, 'price'>;
     // told the usernames of channels seen for the first time, which wait for a moderator
     onNewChannels?: (channels: string[]) => void;
 };
@@ -336,7 +342,12 @@ export class ChatListLoader {
             valid.forEach((o, i) => {
                 const r = resolved[i]!;
                 if (r.foundBy)
-                    placed.push({ ...o, card: r.name, fullName: r.fullName });
+                    placed.push({
+                        ...o,
+                        card: r.name,
+                        fullName: r.fullName,
+                        image: null
+                    });
                 else
                     unplaced.push({
                         channel: o.channel,
@@ -347,6 +358,8 @@ export class ChatListLoader {
                         postedAt: o.postedAt
                     });
             });
+            const images = await this.imagesOf(placed);
+            for (const o of placed) o.image = images.get(o.card) ?? null;
             const { newChannels } = this.channels.store.replaceAll(placed, [
                 ...unclearPosts,
                 ...unplaced
@@ -364,6 +377,30 @@ export class ChatListLoader {
         } catch (err) {
             logger.warn('channel offers failed', { error: err });
         }
+    }
+
+    // Scryfall's image of each distinct card. A failure leaves the offers without images, not out of search: the next
+    // load tries again.
+    private async imagesOf(placed: ChannelOfferEntry[]) {
+        const images = new Map<string, string>();
+        if (!this.channels?.images || placed.length === 0) return images;
+        const cards = [...new Set(placed.map((o) => o.card))];
+        try {
+            const priced = await this.channels.images.price(
+                cards.map((name) => ({
+                    name,
+                    quantity: 1,
+                    finish: 'nonfoil' as const
+                }))
+            );
+            for (const card of priced)
+                if (card.image) images.set(card.name, card.image);
+        } catch (err) {
+            logger.warn('channel offers loaded without images', {
+                error: err
+            });
+        }
+        return images;
     }
 
     private failed(message: string, fields: Record<string, unknown>) {

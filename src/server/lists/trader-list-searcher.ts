@@ -32,7 +32,7 @@ export function channelOffer(o: ChannelOffer): CardResult {
         shop: 'traders',
         name: o.card,
         url: o.postUrl,
-        image: null,
+        image: o.image,
         price: null,
         askingUah: o.priceUah,
         stock: o.quantity,
@@ -44,7 +44,7 @@ export function channelOffer(o: ChannelOffer): CardResult {
             list: o.postUrl,
             listTitle: null,
             updatedAt: o.editedAt ?? o.postedAt,
-            printing: o.note,
+            printing: null,
             fromChannel: { channel: o.channelTitle, post: o.postUrl }
         }
     };

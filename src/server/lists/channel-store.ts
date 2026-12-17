@@ -24,6 +24,7 @@ export type ChannelOfferEntry = {
     foil: boolean;
     language: string | null;
     note: string | null;
+    image: string | null; // Scryfall's image of the card
     postedAt: number;
     editedAt: number | null;
 };
@@ -43,11 +44,11 @@ export type ChannelOffer = {
     channelTitle: string;
     postUrl: string;
     card: string;
+    image: string | null;
     quantity: number;
     priceUah: number;
     foil: boolean;
     language: string | null;
-    note: string | null;
     postedAt: number;
     editedAt: number | null;
 };
@@ -105,8 +106,8 @@ export class ChannelStore {
             this.db.run('DELETE FROM channel_unclear');
             const addOffer = this.db.query(
                 `INSERT INTO channel_offers (channel, post_url, name, card, name_key, full_key, quantity, price_uah,
-                                             foil, language, note, posted_at, edited_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+                                             foil, language, note, posted_at, edited_at, image)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
             );
             for (const o of offers) {
                 if (known.get(o.channel) === 'rejected') continue;
@@ -123,7 +124,8 @@ export class ChannelStore {
                     o.language,
                     o.note,
                     o.postedAt,
-                    o.editedAt
+                    o.editedAt,
+                    o.image
                 );
             }
             const addUnclear = this.db.query(
@@ -152,8 +154,8 @@ export class ChannelStore {
                 Omit<ChannelOffer, 'foil'> & { foil: number },
                 [string, string, string, string]
             >(
-                `SELECT o.channel, c.title AS channelTitle, o.post_url AS postUrl, o.card, o.quantity,
-                        o.price_uah AS priceUah, o.foil, o.language, o.note, o.posted_at AS postedAt,
+                `SELECT o.channel, c.title AS channelTitle, o.post_url AS postUrl, o.card, o.image, o.quantity,
+                        o.price_uah AS priceUah, o.foil, o.language, o.posted_at AS postedAt,
                         o.edited_at AS editedAt
                  FROM channel_offers o JOIN channels c ON c.username = o.channel
                  WHERE (o.name_key IN (?, ?) OR o.full_key IN (?, ?)) AND c.status = 'approved'
