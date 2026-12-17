@@ -77,8 +77,8 @@ export const MAX_USD_RATE = 1000;
 // (or null).
 export type RateError = 'invalid-rate';
 
-// A moderator's search (GET /api/admin/lists?q=, /api/admin/sellers): at most this many lists or sellers. A search
-// that fills it may have more.
+// A moderator's search of users (GET /api/admin/sellers, /api/admin/watches): at most this many. A search that fills
+// it may have more. Lists are searched within a tab, uncapped.
 export const MAX_SEARCH_RESULTS = 50;
 
 // The longest `next` sign-in takes (/api/auth/login?next=, see returnPage); longer, it returns to /lists. /watches

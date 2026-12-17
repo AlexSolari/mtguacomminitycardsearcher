@@ -86,8 +86,11 @@ export const importList = (link: string) =>
 export const sendTestMessage = () =>
     api<void>('/api/watches/test', { body: {} });
 
-export const fetchQueue = (status: ListStatus) =>
-    api<ModeratedList[]>(`/api/admin/lists?status=${status}`);
+// the lists in a state; with a query, those it finds by seller, title or link
+export const fetchQueue = (status: ListStatus, query = '') =>
+    api<ModeratedList[]>(
+        `/api/admin/lists?${new URLSearchParams(query ? { status, q: query } : { status })}`
+    );
 // every seller, or those matching by name or @username
 export const fetchSellers = (query: string) =>
     api<ModeratedSeller[]>(
@@ -108,10 +111,6 @@ export const fetchStats = (days: StatsPeriod) =>
 export const fetchStatsRows = (table: StatsTable, days: StatsPeriod) =>
     api<StatsRows>(`/api/stats/${table}?days=${days}`);
 
-export const searchLists = (query: string) =>
-    api<ModeratedList[]>(
-        `/api/admin/lists?${new URLSearchParams({ q: query })}`
-    );
 export const reviewList = (id: number, status: 'approved' | 'rejected') =>
     api<void>(`/api/admin/lists/${id}`, { body: { status } });
 // `ids` of approved lists, or every approved list

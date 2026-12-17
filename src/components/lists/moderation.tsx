@@ -1,23 +1,32 @@
-import { useEffect, useState } from 'react';
-import { RefreshCw, Search } from 'lucide-react';
-import { MAX_SEARCH_RESULTS, type ListStatus } from '@/shared/account';
+import { useEffect, useMemo, useState } from 'react';
+import { CheckSquare, RefreshCw, Search } from 'lucide-react';
+import {
+    MAX_SEARCH_RESULTS,
+    type ListStatus,
+    type ModeratedSeller
+} from '@/shared/account';
 import {
     ModeratedListItem,
     type Act
 } from '@/components/lists/moderated-list-item';
 import { SellerItem } from '@/components/lists/seller-item';
+import { ApprovedFilters } from '@/components/lists/approved-filters';
 import { ModeratedWatches } from '@/components/watches/moderated-watches';
 import { Loading, Notice } from '@/components/layout/page-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useLoader } from '@/hooks/use-loader';
 import { LISTS, plural } from '@/shared/i18n';
+import { fetchQueue, fetchSellers, refreshLists } from '@/lib/account-api';
 import {
-    fetchQueue,
-    fetchSellers,
-    refreshLists,
-    searchLists
-} from '@/lib/account-api';
+    filterLists,
+    sortLists,
+    toggleFilter,
+    viewFromUrl,
+    viewParams,
+    type ListFilter,
+    type ListSort
+} from '@/lib/moderation-filters';
 import { withParam } from '@/lib/navigation';
 import { toggled } from '@/lib/sets';
 import { reloadIfSignedOut, SERVER_ERROR } from '@/lib/api-error';
@@ -39,17 +48,32 @@ const tabInUrl = (): Tab => {
     const tab = new URLSearchParams(location.search).get(TAB_PARAM);
     return TABS.find((t) => t.tab === tab)?.tab ?? TABS[0]!.tab;
 };
-// replaced rather than pushed: the tabs are filters over one page, so back leaves the page
-function putTabInUrl(tab: Tab) {
-    const value = tab === TABS[0]!.tab ? null : tab;
+// The tab, and on the approved tab its filters and sort (moderation-filters.ts), are replaced rather than pushed:
+// they're filters over one page, so back leaves the page.
+function putViewInUrl(
+    tab: Tab,
+    filters: ReadonlySet<ListFilter>,
+    sort: ListSort
+) {
+    const params = {
+        [TAB_PARAM]: tab === TABS[0]!.tab ? null : tab,
+        ...viewParams(tab === 'approved' ? filters : new Set(), sort)
+    };
+    const search = Object.entries(params).reduce(
+        (search, [key, value]) => withParam(search, key, value),
+        location.search
+    );
     history.replaceState(
         history.state,
         '',
-        location.pathname +
-            withParam(location.search, TAB_PARAM, value) +
-            location.hash
+        location.pathname + search + location.hash
     );
 }
+// the filters and sort in the address count only on the approved tab
+const viewInUrl = () =>
+    tabInUrl() === 'approved'
+        ? viewFromUrl(location.search)
+        : { filters: new Set<ListFilter>(), sort: 'oldest' as const };
 
 // The tabs of lists; the others (users, watches) load their own
 const isListTab = (t: Tab): t is ListStatus =>
@@ -59,13 +83,24 @@ const SEARCH_PLACEHOLDERS: Partial<Record<Tab, [string, string]>> = {
     watches: ['Пошук: @користувач, ім’я або карта', 'Пошук стежень']
 };
 
-// The moderators' page (/admin, see AdminPage): the lists by state or found by the search, the users, and who
-// watches which cards.
+// The moderators' page (/admin, see AdminPage): the lists in each state, narrowed by the search (and on the
+// approved tab, by filters), the users, and who watches which cards.
 export function Moderation() {
     const [tab, setTabState] = useState<Tab>(tabInUrl);
-    const setTab = (next: Tab) => {
+    const [view, setViewState] = useState(viewInUrl);
+    const setView = (
+        next: Tab,
+        filters: ReadonlySet<ListFilter>,
+        sort: ListSort
+    ) => {
+        // leaving the approved tab drops its filters, so coming back shows every list
+        const kept =
+            next === 'approved'
+                ? { filters: new Set(filters), sort }
+                : { filters: new Set<ListFilter>(), sort: 'oldest' as const };
         setTabState(next);
-        putTabInUrl(next);
+        setViewState(kept);
+        putViewInUrl(next, kept.filters, kept.sort);
     };
     const [error, setError] = useState<string | null>(null);
     const [done, setDone] = useState<string | null>(null);
@@ -90,12 +125,21 @@ export function Moderation() {
 
     // the sellers' and watches' tabs load their own
     const lists = useLoader(
-        isListTab(tab)
-            ? () => (query ? searchLists(query) : fetchQueue(tab))
-            : null,
+        isListTab(tab) ? () => fetchQueue(tab, query) : null,
         [tab, query, reloads],
         fail
     );
+    const shown = useMemo(
+        () =>
+            lists && tab === 'approved'
+                ? sortLists(filterLists(lists, view.filters), view.sort)
+                : lists,
+        [lists, tab, view]
+    );
+    // only the ticked lists still shown: a filter hides the others from the refresh too
+    const ticked = shown?.filter((l) => selected.has(l.id)) ?? [];
+    const allTicked = !!shown?.length && ticked.length === shown.length;
+    const filtering = view.filters.size > 0;
     // a new load: an earlier one's error (or a failed action's) no longer applies, nor do the ticks
     useEffect(() => {
         setError(null);
@@ -116,24 +160,29 @@ export function Moderation() {
         }
     };
 
+    // the search carries over between the tabs of lists, which it searches alike; the others search for other things
     const showTab = (next: Tab) => {
-        setTab(next);
+        setView(next, new Set(), 'oldest');
+        if (isListTab(tab) && isListTab(next)) return;
         setText('');
         setQuery('');
     };
-    // a seller's lists: a search for their @username, which matches usernames from the start
-    const showListsOf = (username: string) => {
-        setTab('pending');
-        setText(`@${username}`);
-        setQuery(`@${username}`);
+    // a seller's lists: a search for their @username, which matches usernames from the start, on the first tab they
+    // have lists on
+    const showListsOf = (seller: ModeratedSeller) => {
+        const states: ListStatus[] = ['pending', 'approved', 'rejected'];
+        setView(
+            states.find((s) => seller.lists[s] > 0) ?? 'pending',
+            new Set(),
+            'oldest'
+        );
+        setText(`@${seller.username}`);
+        setQuery(`@${seller.username}`);
     };
-    // the list tabs aren't highlighted while the search shows lists from all of them
-    const current = (t: Tab) => tab === t && (!isListTab(t) || !query);
     const [placeholder, searchLabel] = SEARCH_PLACEHOLDERS[tab] ?? [
         'Пошук: @продавець, ім’я, назва або посилання на список',
         'Пошук списків'
     ];
-    const approved = lists?.some((l) => l.status === 'approved') ?? false;
 
     return (
         <>
@@ -158,8 +207,8 @@ export function Moderation() {
                 {TABS.map((t) => (
                     <Button
                         key={t.tab}
-                        aria-pressed={current(t.tab)}
-                        variant={current(t.tab) ? 'default' : 'outline'}
+                        aria-pressed={tab === t.tab}
+                        variant={tab === t.tab ? 'default' : 'outline'}
                         size='sm'
                         onClick={() => showTab(t.tab)}
                     >
@@ -189,50 +238,92 @@ export function Moderation() {
                 />
             ) : (
                 <>
-                    {approved && (query || tab === 'approved') && (
-                        <div className='flex flex-wrap gap-2'>
-                            <Button
-                                size='sm'
-                                variant='outline'
-                                disabled={busy || selected.size === 0}
-                                onClick={() =>
-                                    act(() => refresh([...selected]))
+                    {tab === 'approved' && lists && lists.length > 0 && (
+                        <>
+                            <ApprovedFilters
+                                lists={lists}
+                                shown={shown?.length ?? 0}
+                                filters={view.filters}
+                                onToggle={(f) =>
+                                    setView(
+                                        tab,
+                                        toggleFilter(view.filters, f),
+                                        view.sort
+                                    )
                                 }
-                            >
-                                <RefreshCw />
-                                Оновити вибрані
-                                {selected.size > 0 && ` (${selected.size})`}
-                            </Button>
-                            {!query && (
+                                onClear={() =>
+                                    setView(tab, new Set(), view.sort)
+                                }
+                                sort={view.sort}
+                                onSort={(sort) =>
+                                    setView(tab, view.filters, sort)
+                                }
+                            />
+                            <div className='flex flex-wrap gap-2'>
                                 <Button
                                     size='sm'
                                     variant='outline'
-                                    disabled={busy}
-                                    onClick={() => act(() => refresh('all'))}
+                                    disabled={busy || ticked.length === 0}
+                                    onClick={() =>
+                                        act(() =>
+                                            refresh(ticked.map((l) => l.id))
+                                        )
+                                    }
                                 >
                                     <RefreshCw />
-                                    Оновити всі
+                                    Оновити вибрані
+                                    {ticked.length > 0 && ` (${ticked.length})`}
                                 </Button>
-                            )}
-                        </div>
+                                <Button
+                                    size='sm'
+                                    variant='outline'
+                                    disabled={!shown?.length}
+                                    onClick={() =>
+                                        setSelected(
+                                            new Set(
+                                                allTicked
+                                                    ? []
+                                                    : shown!.map((l) => l.id)
+                                            )
+                                        )
+                                    }
+                                >
+                                    <CheckSquare />
+                                    {allTicked
+                                        ? 'Зняти вибір'
+                                        : 'Вибрати всі показані'}
+                                </Button>
+                                {!query && !filtering && (
+                                    <Button
+                                        size='sm'
+                                        variant='outline'
+                                        disabled={busy}
+                                        onClick={() =>
+                                            act(() => refresh('all'))
+                                        }
+                                    >
+                                        <RefreshCw />
+                                        Оновити всі
+                                    </Button>
+                                )}
+                            </div>
+                        </>
                     )}
 
-                    {query && lists && lists.length >= MAX_SEARCH_RESULTS && (
-                        <p className='text-sm text-muted-foreground'>
-                            Показано перші {MAX_SEARCH_RESULTS}: уточніть запит.
-                        </p>
-                    )}
-
-                    {lists === undefined ? (
+                    {shown === undefined ? (
                         <Loading />
-                    ) : lists && lists.length === 0 ? (
+                    ) : shown && shown.length === 0 ? (
                         <p className='text-muted-foreground'>
-                            {query ? 'Нічого не знайдено.' : 'Тут порожньо.'}
+                            {lists?.length
+                                ? 'Жоден список не підходить під фільтри.'
+                                : query
+                                  ? 'Нічого не знайдено.'
+                                  : 'Тут порожньо.'}
                         </p>
                     ) : (
-                        lists && (
+                        shown && (
                             <ul className='grid gap-2'>
-                                {lists.map((list) => (
+                                {shown.map((list) => (
                                     <ModeratedListItem
                                         key={list.id}
                                         list={list}
@@ -268,7 +359,7 @@ function Sellers({
     busy: boolean;
     reloads: number;
     act: Act;
-    onShowLists: (username: string) => void;
+    onShowLists: (seller: ModeratedSeller) => void;
 }) {
     const sellers = useLoader(
         () => fetchSellers(query),
@@ -298,7 +389,7 @@ function Sellers({
                         seller={seller}
                         busy={busy}
                         act={act}
-                        onShowLists={() => onShowLists(seller.username)}
+                        onShowLists={() => onShowLists(seller)}
                     />
                 ))}
             </ul>

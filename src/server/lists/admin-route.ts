@@ -21,8 +21,8 @@ import { readJson, SMALL_BODY_BYTES } from '@/server/http/read-body';
 import { userMatcher } from '@/server/auth/user-matcher';
 
 // Moderation of traders' lists and of the traders themselves:
-//   GET    /api/admin/lists?status=…     → ModeratedList[] (pending by default)
-//   GET    /api/admin/lists?q=…          → ModeratedList[]: lists in any state, by seller, title or link
+//   GET    /api/admin/lists?status=…&q=… → ModeratedList[]: the lists in a state (pending by default), oldest first;
+//                                          with a query, those it finds by seller, title or link
 //   GET    /api/admin/sellers?q=…        → ModeratedSeller[]: every user, or those matching by name or @username
 //   POST   /api/admin/lists/:id {status} → 204; approving reads the list at once (`onDue`)
 //   POST   /api/admin/refresh {ids}|{all: true} → {refreshed: number[]}: approved lists read again now (`onDue`)
@@ -32,8 +32,8 @@ import { userMatcher } from '@/server/auth/user-matcher';
 
 const STATUSES = new Set<ListStatus>(['pending', 'approved', 'rejected']);
 
-// A moderator's search gives at most MAX_SEARCH_RESULTS lists (newest first) or sellers (most recently signed in
-// first).
+// A moderator's search gives at most MAX_SEARCH_RESULTS sellers (most recently signed in first). A search of lists
+// has no cap: it's within one state, whose lists come whole without one.
 
 const lower = (text: string) => text.toLocaleLowerCase('uk');
 
@@ -100,22 +100,15 @@ export function adminHandlers(
 
     return {
         queue: signedIn((_user, req) => {
-            const query = searchQuery(req);
-            if (query) {
-                const body: ModeratedList[] = lists
-                    .withStatus()
-                    .filter(listMatcher(query))
-                    .slice(0, MAX_SEARCH_RESULTS)
-                    .map(moderatedList);
-                return Response.json(body, { headers: noStore });
-            }
             const status =
                 new URL(req.url).searchParams.get('status') ?? 'pending';
             if (!STATUSES.has(status as ListStatus))
                 return error('Unknown status', 400);
-            const body: ModeratedList[] = lists
-                .withStatus(status as ListStatus)
-                .map(moderatedList);
+            const query = searchQuery(req);
+            const found = lists.withStatus(status as ListStatus);
+            const body: ModeratedList[] = (
+                query ? found.filter(listMatcher(query)) : found
+            ).map(moderatedList);
             return Response.json(body, { headers: noStore });
         }, true),
 

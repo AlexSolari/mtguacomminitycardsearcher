@@ -10,7 +10,11 @@ import {
 } from 'bun:test';
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { Moderation } from '@/components/lists/moderation';
-import type { ListStatus, ModeratedList } from '@/shared/account';
+import type {
+    ListStatus,
+    ModeratedList,
+    ModeratedSeller
+} from '@/shared/account';
 import { fakeFetch, json, type FetchCall } from '../../fake-fetch';
 
 useDom();
@@ -26,7 +30,8 @@ afterEach(() => confirmBan.mockRestore());
 const list = (
     id: number,
     status: ListStatus,
-    owner = { id: 7, username: 'trader', banned: false }
+    owner = { id: 7, username: 'trader', banned: false },
+    over: Partial<ModeratedList> = {}
 ): ModeratedList => ({
     id,
     source: 'moxfield',
@@ -40,6 +45,7 @@ const list = (
     usdRate: null,
     post: null,
     reviewedAt: null,
+    ...over,
     owner: { ...owner, displayName: 'Trader', joined: true, usdRate: null }
 });
 
@@ -49,15 +55,35 @@ const QUEUES: Record<ListStatus, ModeratedList[]> = {
     rejected: []
 };
 
-// The admin API: each queue from QUEUES, a search finds `found`, and every action succeeds (`refreshed` lists the
-// ids a refresh queued).
-function server({ found = [] as ModeratedList[], refreshed = [2, 3] } = {}) {
+const seller: ModeratedSeller = {
+    id: 7,
+    username: 'trader',
+    displayName: 'Trader',
+    banned: false,
+    admin: false,
+    usdRate: null,
+    createdAt: 0,
+    lastLoginAt: 0,
+    joined: true,
+    lists: { pending: 0, approved: 2, rejected: 0 },
+    watches: 0
+};
+
+// The admin API: each queue from `queues`, a search finds `found` (whatever the state), the users are `seller`, and
+// every action succeeds (`refreshed` lists the ids a refresh queued).
+function server({
+    found = [] as ModeratedList[],
+    refreshed = [2, 3],
+    queues = QUEUES
+} = {}) {
     fetches.respond(({ method, url, body }: FetchCall) => {
         const { pathname, searchParams } = new URL(url, 'http://localhost');
         if (method === 'GET' && pathname === '/api/admin/lists') {
-            const status = searchParams.get('status') as ListStatus | null;
-            return json(status ? QUEUES[status] : found);
+            const status = searchParams.get('status') as ListStatus;
+            return json(searchParams.has('q') ? found : queues[status]);
         }
+        if (method === 'GET' && pathname === '/api/admin/sellers')
+            return json([seller]);
         if (method === 'POST' && pathname === '/api/admin/refresh')
             return json({
                 refreshed: (body as { ids?: number[] }).ids ?? refreshed
@@ -105,8 +131,8 @@ describe('Moderation', () => {
         await view.findByText('List 1');
     });
 
-    test('a search finds lists across the tabs instead of the queue', async () => {
-        server({ found: [list(9, 'rejected')] });
+    test("a search narrows the tab's lists, and carries over to the other tabs of lists", async () => {
+        server({ found: [list(9, 'pending')] });
         const view = render(<Moderation />);
         await view.findByText('List 1');
 
@@ -114,10 +140,42 @@ describe('Moderation', () => {
             target: { value: '  @trader ' }
         });
         await view.findByText('List 9');
-        expect(gets().at(-1)).toBe('/api/admin/lists?q=%40trader');
+        expect(gets().at(-1)).toBe(
+            '/api/admin/lists?status=pending&q=%40trader'
+        );
         expect(view.queryByText('List 1')).toBeNull();
-        // no tab is the one shown
-        expect(view.queryAllByRole('button', { pressed: true })).toEqual([]);
+        expect(pressed(view)).toEqual(['На перевірці']);
+
+        fireEvent.click(view.getByRole('button', { name: 'Відхилені' }));
+        await waitFor(() =>
+            expect(gets().at(-1)).toBe(
+                '/api/admin/lists?status=rejected&q=%40trader'
+            )
+        );
+        expect(
+            (view.getByLabelText('Пошук списків') as HTMLInputElement).value
+        ).toBe('  @trader ');
+
+        // the users' search is another search
+        fireEvent.click(view.getByRole('button', { name: 'Користувачі' }));
+        expect(
+            (view.getByLabelText('Пошук користувачів') as HTMLInputElement)
+                .value
+        ).toBe('');
+    });
+
+    test("a user's lists open on the first tab they have lists on, searched by their @username", async () => {
+        server({ found: [list(2, 'approved')] });
+        history.replaceState(null, '', '/admin?tab=sellers');
+        const view = render(<Moderation />);
+        fireEvent.click(
+            await view.findByRole('button', { name: 'Показати списки' })
+        );
+        await view.findByText('List 2');
+        expect(pressed(view)).toEqual(['Схвалені']);
+        expect(gets().at(-1)).toBe(
+            '/api/admin/lists?status=approved&q=%40trader'
+        );
     });
 
     test('a search waits for the typing to stop', async () => {
@@ -128,11 +186,11 @@ describe('Moderation', () => {
         for (const text of ['s', 'so', 'sol'])
             fireEvent.change(field, { target: { value: text } });
         await waitFor(() =>
-            expect(gets().at(-1)).toBe('/api/admin/lists?q=sol')
+            expect(gets().at(-1)).toBe('/api/admin/lists?status=pending&q=sol')
         );
         expect(gets()).toEqual([
             '/api/admin/lists?status=pending',
-            '/api/admin/lists?q=sol'
+            '/api/admin/lists?status=pending&q=sol'
         ]);
         await view.findByText('Нічого не знайдено.');
     });
@@ -184,6 +242,143 @@ describe('Moderation', () => {
         );
         expect(posts()).toEqual([['/api/admin/refresh', { all: true }]]);
         await view.findByText(/Немає списків, які можна оновити/);
+    });
+
+    describe("the approved tab's filters", () => {
+        const approved = [
+            list(2, 'approved', undefined, { fetchedAt: 100, cardCount: 5 }),
+            list(3, 'approved', undefined, {
+                lastError: 'not-found',
+                fetchedAt: 50,
+                cardCount: 30
+            }),
+            list(4, 'approved', undefined, {
+                lastError: 'unavailable',
+                source: 'manabox'
+            })
+        ];
+        const shownTitles = (view: ReturnType<typeof render>) =>
+            view
+                .getAllByRole('link', { name: /^List / })
+                .map((a) => a.textContent);
+        const chip = (view: ReturnType<typeof render>, name: RegExp) =>
+            view.getByRole('button', { name });
+
+        test('narrow the lists, with how many each fits, and stay in the address', async () => {
+            server({ queues: { ...QUEUES, approved } });
+            history.replaceState(null, '', '/admin?tab=approved');
+            const view = render(<Moderation />);
+            await view.findByText('List 2');
+
+            // a filter that fits nothing isn't offered; the error kinds only under "error"
+            expect(chip(view, /Помилка оновлення/).textContent).toBe(
+                'Помилка оновлення2'
+            );
+            expect(view.queryByRole('button', { name: /Порожні/ })).toBeNull();
+            expect(
+                view.queryByRole('button', { name: /Немає за посиланням/ })
+            ).toBeNull();
+
+            fireEvent.click(chip(view, /Помилка оновлення/));
+            expect(shownTitles(view)).toEqual(['List 3', 'List 4']);
+            expect(view.getByText('Показано 2 з 3')).toBeTruthy();
+            fireEvent.click(chip(view, /Немає за посиланням/));
+            expect(shownTitles(view)).toEqual(['List 3']);
+            expect(location.search).toBe(
+                '?tab=approved&f=error%2Cerror-not-found'
+            );
+            // refreshing every list isn't offered over a narrowed view
+            expect(
+                view.queryByRole('button', { name: 'Оновити всі' })
+            ).toBeNull();
+
+            fireEvent.change(view.getByLabelText('Сортувати:'), {
+                target: { value: 'largest' }
+            });
+            expect(location.search).toBe(
+                '?tab=approved&f=error%2Cerror-not-found&sort=largest'
+            );
+
+            fireEvent.click(
+                view.getByRole('button', { name: 'Скинути фільтри' })
+            );
+            expect(shownTitles(view)).toEqual(['List 3', 'List 2', 'List 4']);
+            expect(location.search).toBe('?tab=approved&sort=largest');
+
+            // another tab drops them
+            fireEvent.click(view.getByRole('button', { name: 'На перевірці' }));
+            expect(location.search).toBe('');
+        });
+
+        test('open as the address says', async () => {
+            server({ queues: { ...QUEUES, approved } });
+            history.replaceState(
+                null,
+                '',
+                '/admin?tab=approved&f=manabox&sort=stale'
+            );
+            const view = render(<Moderation />);
+            await view.findByText('List 4');
+            expect(shownTitles(view)).toEqual(['List 4']);
+            expect(
+                (view.getByLabelText('Сортувати:') as HTMLSelectElement).value
+            ).toBe('stale');
+        });
+
+        test('"select all shown" ticks only the lists the filters leave, and only those are refreshed', async () => {
+            server({ queues: { ...QUEUES, approved } });
+            history.replaceState(null, '', '/admin?tab=approved');
+            const view = render(<Moderation />);
+            await view.findByText('List 2');
+
+            // a tick on a list a filter then hides doesn't count
+            fireEvent.click(
+                view.getAllByRole('checkbox', {
+                    name: 'Вибрати для оновлення'
+                })[0]!
+            );
+            fireEvent.click(chip(view, /Помилка оновлення/));
+            expect(
+                view.getByRole('button', { name: /Оновити вибрані/ })
+                    .textContent
+            ).toBe('Оновити вибрані');
+
+            fireEvent.click(
+                view.getByRole('button', { name: 'Вибрати всі показані' })
+            );
+            const refreshTicked = view.getByRole('button', {
+                name: /Оновити вибрані/
+            });
+            expect(refreshTicked.textContent).toBe('Оновити вибрані (2)');
+            await act(async () => fireEvent.click(refreshTicked));
+            expect(posts()).toEqual([['/api/admin/refresh', { ids: [3, 4] }]]);
+        });
+
+        test('"select all shown" clears the ticks when all are ticked', async () => {
+            server();
+            history.replaceState(null, '', '/admin?tab=approved');
+            const view = render(<Moderation />);
+            await view.findByText('List 2');
+            fireEvent.click(
+                view.getByRole('button', { name: 'Вибрати всі показані' })
+            );
+            fireEvent.click(view.getByRole('button', { name: 'Зняти вибір' }));
+            const boxes = view.getAllByRole('checkbox', {
+                name: 'Вибрати для оновлення'
+            }) as HTMLInputElement[];
+            expect(boxes.map((b) => b.checked)).toEqual([false, false]);
+        });
+
+        test('say when the filters leave nothing', async () => {
+            server({ queues: { ...QUEUES, approved } });
+            history.replaceState(null, '', '/admin?tab=approved&f=chat');
+            const view = render(<Moderation />);
+            await view.findByText('Жоден список не підходить під фільтри.');
+            // still offered, being on
+            expect(chip(view, /З чату/).getAttribute('aria-pressed')).toBe(
+                'true'
+            );
+        });
     });
 
     test('a ban asks first, and is not sent when the moderator says no', async () => {

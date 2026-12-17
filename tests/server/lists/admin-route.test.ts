@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
-import type { ModeratedList, ModeratedSeller } from '@/shared/account';
+import type {
+    ListStatus,
+    ModeratedList,
+    ModeratedSeller
+} from '@/shared/account';
 import { ListStore } from '@/server/lists/list-store';
 import { UserStore, type User } from '@/server/auth/user-store';
 import { adminHandlers } from '@/server/lists/admin-route';
@@ -94,10 +98,17 @@ describe('admin routes', () => {
         expect(logs[0]?.moderator).toBe(mod.id);
     });
 
-    test('a moderator searches lists in any state by seller, name, title or link', async () => {
-        const search = async (q: string, user = mod) => {
+    test("a moderator searches a state's lists by seller, name, title or link", async () => {
+        const search = async (
+            q: string,
+            status: ListStatus = 'pending',
+            user = mod
+        ) => {
             const res = await routes.queue(
-                request(`/api/admin/lists?${new URLSearchParams({ q })}`, user)
+                request(
+                    `/api/admin/lists?${new URLSearchParams({ status, q })}`,
+                    user
+                )
             );
             expect(res.status).toBe(200);
             return ((await res.json()) as ModeratedList[]).map((l) => l.id);
@@ -117,28 +128,32 @@ describe('admin routes', () => {
         lists.saveCards(a.id, { title: 'Modern Burn', cards: [] }, 1000, 2000);
 
         // seller: @username, a piece of it, or the Telegram name, any case (Cyrillic too)
-        expect(await search('@bob')).toEqual([b.id]);
+        expect(await search('@bob', 'rejected')).toEqual([b.id]);
         // "@" is the start of a username: what "Показати списки" sends
-        expect(await search('@ali')).toEqual([a.id]);
-        expect(await search('@lice')).toEqual([]);
-        expect(await search('lice')).toEqual([a.id]);
-        expect(await search('ALI')).toEqual([a.id]);
+        expect(await search('@ali', 'approved')).toEqual([a.id]);
+        expect(await search('@lice', 'approved')).toEqual([]);
+        expect(await search('lice', 'approved')).toEqual([a.id]);
+        expect(await search('ALI', 'approved')).toEqual([a.id]);
         expect(await search('олена')).toEqual([c.id]);
-        expect(await search('burn')).toEqual([a.id]);
+        expect(await search('burn', 'approved')).toEqual([a.id]);
         // its link, pasted however the source spells it, or a piece of it
         expect(
-            await search('https://www.mtggoldfish.com/deck/download/6906342')
+            await search(
+                'https://www.mtggoldfish.com/deck/download/6906342',
+                'approved'
+            )
         ).toEqual([a.id]);
         expect(
             await search(
                 'https://moxfield.com/decks/q8YrkjxqgUSG0GQ3m9aQMQ/primer'
             )
         ).toEqual([c.id]);
-        expect(await search('manabox.app')).toEqual([b.id]);
-        // newest first, whatever the state
-        expect(await search('.')).toEqual([c.id, b.id, a.id]);
+        expect(await search('manabox.app', 'rejected')).toEqual([b.id]);
+        // only the state asked for
+        expect(await search('@bob')).toEqual([]);
+        expect(await search('burn', 'rejected')).toEqual([]);
         expect(await search('nobody')).toEqual([]);
-        // a blank search is the queue
+        // a blank search is the state's lists
         expect(await search('  ')).toEqual([c.id]);
         expect(
             (await routes.queue(request('/api/admin/lists?q=x', alice))).status
@@ -212,7 +227,7 @@ describe('admin routes', () => {
         expect(await res.json()).toHaveLength(MAX_SEARCH_RESULTS);
     });
 
-    test(`a search shows at most ${MAX_SEARCH_RESULTS} lists`, async () => {
+    test(`a search of lists isn't cut at ${MAX_SEARCH_RESULTS}, and keeps the state's order`, async () => {
         for (let i = 0; i < MAX_SEARCH_RESULTS + 1; i++)
             lists.submit(
                 alice.id,
@@ -222,7 +237,9 @@ describe('admin routes', () => {
         const res = await routes.queue(
             request('/api/admin/lists?q=mtggoldfish', mod)
         );
-        expect(await res.json()).toHaveLength(MAX_SEARCH_RESULTS);
+        const found = (await res.json()) as ModeratedList[];
+        expect(found).toHaveLength(MAX_SEARCH_RESULTS + 1);
+        expect(found[0]!.url).toEndWith('/1');
     });
 
     test('a review needs a known list and status', async () => {
@@ -233,6 +250,13 @@ describe('admin routes', () => {
         expect(
             (await routes.queue(request('/api/admin/lists?status=all', mod)))
                 .status
+        ).toBe(400);
+        expect(
+            (
+                await routes.queue(
+                    request('/api/admin/lists?status=all&q=x', mod)
+                )
+            ).status
         ).toBe(400);
         expect(due).toEqual([]);
     });
