@@ -44,7 +44,7 @@ export function statsHandlers(
                 days,
                 ...stats.totals(since),
                 popular: stats.popular(since, STATS_ROWS),
-                trend: stats.trend(since, days, TREND_CARDS, now()),
+                trend: stats.trend(days, TREND_CARDS, now()),
                 unstocked: stats.unstocked(since, STATS_ROWS),
                 daily: stats.daily(days, now()),
                 counts: stats.counts(since)

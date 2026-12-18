@@ -3,7 +3,8 @@ import {
     TREND_CARDS,
     type CardStat,
     type CardTrend,
-    type DayStat
+    type DayStat,
+    type TrendMeasure
 } from '@/shared/stats';
 import type { OfferClick, SearchResult } from '@/shared/search-result';
 import { isArtSeries, isExactMatch, normalize } from '@/shared/matching';
@@ -175,43 +176,74 @@ export class StatsStore {
         return [...byDay.values()];
     }
 
-    // The `limit` most searched cards since `since` (popular's order), each with its searches and the offers opened
-    // for it on each of the `days` Kyiv days ending today, as `daily` counts them
-    trend(
-        since: number,
-        days: number,
-        limit = TREND_CARDS,
-        at = this.now()
-    ): CardTrend[] {
+    // Every card in the top `limit` of some of the `days` Kyiv days ending today, by that day's searches or by its
+    // clicks, each with both on every day, as `daily` counts them (ADR 0021). The most searched in the days first, then
+    // the most clicked, then by name; a day's ties go the same way, so a cut through a tie is the same on every load.
+    trend(days: number, limit = TREND_CARDS, at = this.now()): CardTrend[] {
         const list = daysEnding(kyivDay(at), days);
         const index = new Map(list.map((day, i) => [day, i]));
-        const cards = new Map(
-            this.popular(since, limit).map((c) => [
-                normalize(c.card),
-                {
-                    card: c.card,
-                    searches: list.map(() => 0),
-                    clicks: list.map(() => 0)
-                }
-            ])
-        );
-        if (cards.size === 0) return [];
-        const keys = JSON.stringify([...cards.keys()]);
-        const IN_KEYS = 'AND name_key IN (SELECT value FROM json_each($keys))';
+        const cards = new Map<string, CardTrend>();
         const count = (table: 'searches' | 'clicks', where: string) => {
             for (const { key, hour, n } of this.hourly(
                 table,
                 list[0]!,
                 where,
-                { keys },
+                {},
                 'name_key'
-            ))
-                cards.get(key)![table][index.get(kyivDay(hour * HOUR_MS))!]! +=
-                    n;
+            )) {
+                let card = cards.get(key);
+                if (!card) {
+                    card = {
+                        card: key,
+                        searches: list.map(() => 0),
+                        clicks: list.map(() => 0),
+                        top: []
+                    };
+                    cards.set(key, card);
+                }
+                card[table][index.get(kyivDay(hour * HOUR_MS))!]! += n;
+            }
         };
-        count('searches', `AND known = 1 ${IN_KEYS}`);
-        count('clicks', IN_KEYS);
-        return [...cards.values()];
+        count('searches', 'AND known = 1');
+        count('clicks', '');
+        if (cards.size === 0) return [];
+
+        // a card's name as its latest search in the days wrote it, else its latest click
+        const from = Date.parse(`${list[0]}T00:00:00Z`) - 36 * HOUR_MS;
+        for (const table of ['clicks', 'searches'] as const) {
+            const name = table === 'searches' ? 'name' : 'card';
+            const known = table === 'searches' ? 'AND known = 1' : '';
+            for (const row of this.db
+                .query<{ key: string; name: string }, { from: number }>(
+                    `SELECT name_key AS key, ${name} AS name, max(at) FROM ${table}
+                     WHERE at >= $from ${known} GROUP BY name_key`
+                )
+                .all({ from }))
+                if (cards.has(row.key)) cards.get(row.key)!.card = row.name;
+        }
+
+        const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+        const total = (c: CardTrend, m: TrendMeasure) => sum(c[m]);
+        const ordered = [...cards.values()].sort(
+            (a, b) =>
+                total(b, 'searches') - total(a, 'searches') ||
+                total(b, 'clicks') - total(a, 'clicks') ||
+                (a.card < b.card ? -1 : a.card > b.card ? 1 : 0)
+        );
+        for (const m of ['searches', 'clicks'] as const) {
+            // the chart orders a measure's cards by its total, ties in the order above (stable sort)
+            const byTotal = [...ordered].sort(
+                (a, b) => total(b, m) - total(a, m)
+            );
+            list.forEach((_, day) => {
+                for (const c of byTotal
+                    .filter((c) => c[m][day]! > 0)
+                    .sort((a, b) => b[m][day]! - a[m][day]!)
+                    .slice(0, limit))
+                    if (!c.top.includes(m)) c.top.push(m);
+            });
+        }
+        return ordered.filter((c) => c.top.length > 0);
     }
 
     // Rows counted per UTC hour from `firstDay`'s Kyiv midnight on, for folding into Kyiv days: SQLite has no time

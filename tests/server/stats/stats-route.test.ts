@@ -84,7 +84,7 @@ describe('statsHandlers', () => {
         expect(year.daily).toHaveLength(365);
     });
 
-    test("the trend is the period's TREND_CARDS most searched cards, by day like the daily counts", async () => {
+    test("the trend is each day's TREND_CARDS most searched cards, by day like the daily counts", async () => {
         const week = async () =>
             (await (await get('?days=7')).json()) as SearchStats;
         expect((await week()).trend).toEqual([]);
@@ -108,20 +108,25 @@ describe('statsHandlers', () => {
             {
                 card: 'Daze',
                 searches: [0, 0, 0, 0, 0, 2, 0],
-                clicks: [0, 0, 0, 0, 0, 0, 0]
+                clicks: [0, 0, 0, 0, 0, 0, 0],
+                top: ['searches']
             },
             {
                 card: 'Opt',
                 searches: [0, 0, 0, 0, 0, 0, 1],
-                clicks: [0, 0, 0, 0, 0, 0, 0]
+                clicks: [0, 0, 0, 0, 0, 0, 0],
+                top: ['searches']
             }
         ]);
 
-        for (let i = 0; i < TREND_CARDS; i++)
-            stats.recordSearch('a', result(`Card ${i}`), true);
+        // today has one card too many: Opt loses the tie by name, and yesterday keeps Daze
+        const cards = Array.from(
+            { length: TREND_CARDS },
+            (_, i) => `Card ${i}`
+        );
+        for (const card of cards) stats.recordSearch('a', result(card), true);
         body = await week();
-        expect(body.trend).toHaveLength(TREND_CARDS);
-        expect(body.trend[0]!.card).toBe('Daze');
+        expect(body.trend.map((t) => t.card)).toEqual(['Daze', ...cards]);
     });
 
     test('a table holds the top STATS_ROWS cards, with its full count; /:table gives them all', async () => {

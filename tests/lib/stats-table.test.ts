@@ -141,11 +141,12 @@ test("trendXlsx: a row per day, oldest first, and a column per card of the chart
                 { day: '2026-12-13', searches: 4, clicks: 1 }
             ],
             [
-                { card: 'Sol Ring', searches: [2, 3], clicks: [0, 5] },
+                { card: 'Sol Ring', searches: [2, 3], clicks: [0, 5], top: [] },
                 {
                     card: 'A very long card name, longer than thirty',
                     searches: [1],
-                    clicks: []
+                    clicks: [],
+                    top: []
                 }
             ],
             'searches'
@@ -179,7 +180,7 @@ test('trendXlsx with clicks has the clicks', () => {
                 { day: '2026-12-12', searches: 3, clicks: 0 },
                 { day: '2026-12-13', searches: 4, clicks: 1 }
             ],
-            [{ card: 'Sol Ring', searches: [2, 3], clicks: [0, 5] }],
+            [{ card: 'Sol Ring', searches: [2, 3], clicks: [0, 5], top: [] }],
             'clicks'
         )
     ).get('xl/worksheets/sheet1.xml')!;

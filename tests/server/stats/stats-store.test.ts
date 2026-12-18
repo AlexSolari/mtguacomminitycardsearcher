@@ -6,7 +6,7 @@ import type {
     SearchResult
 } from '@/shared/search-result';
 import { KEEP_DAYS, StatsStore, summarize } from '@/server/stats/stats-store';
-import { TREND_CARDS } from '@/shared/stats';
+import { TREND_CARDS, type TrendMeasure } from '@/shared/stats';
 import { openTestDatabase } from '../test-database';
 
 const DAY = 24 * 60 * 60_000;
@@ -316,49 +316,82 @@ describe('StatsStore', () => {
         ]);
     });
 
-    test("trend is the period's most searched cards, each with its searches and clicks on each Kyiv day", () => {
+    test("trend is every card in some Kyiv day's top by searches or by clicks, with both on every day", () => {
         const search = (at: number, visitor: string, card: string) => {
             now = at;
             stats.recordSearch(visitor, found(card), card !== 'Sol Rnig');
         };
         const today = Date.UTC(2026, 11, 14, 8);
         const since = today - 3 * DAY;
-        expect(stats.trend(since, 3, 10, today)).toEqual([]);
+        expect(stats.trend(3, 2, today)).toEqual([]);
 
+        // the 12th: three cards tied at one search each
+        search(Date.UTC(2026, 11, 12, 10), 'a', 'Daze');
+        search(Date.UTC(2026, 11, 12, 10), 'b', 'Opt');
+        search(Date.UTC(2026, 11, 12, 10), 'c', 'Lightning Bolt');
+        // the 13th
         search(Date.UTC(2026, 11, 13, 10), 'a', 'Sol Ring');
         search(Date.UTC(2026, 11, 13, 10), 'b', 'Sol Ring');
+        search(Date.UTC(2026, 11, 13, 10), 'a', 'Opt');
+        search(Date.UTC(2026, 11, 13, 10), 'a', 'Sol Rnig'); // not a card
         // the 14th in Kyiv
         search(Date.UTC(2026, 11, 13, 22, 30), 'c', 'Sol Ring');
         search(Date.UTC(2026, 11, 14, 7), 'd', 'Sol Ring');
-        search(Date.UTC(2026, 11, 12, 10), 'a', 'Daze');
         search(Date.UTC(2026, 11, 14, 7), 'b', 'Daze');
-        // in the period, so it counts toward the ranking, but before its first Kyiv day
+        // before the first day: on no day, so in no day's top
         search(Date.UTC(2026, 11, 11, 12), 'z', 'Daze');
-        // before the period
-        search(Date.UTC(2026, 11, 10, 12), 'a', 'Opt');
-        search(Date.UTC(2026, 11, 13, 10), 'a', 'Sol Rnig'); // not a card
+        search(Date.UTC(2026, 11, 11, 12), 'z', 'Counterspell');
         const click = (at: number, card: string) => {
             now = at;
             stats.recordClick({ ...CLICK, card });
         };
         click(Date.UTC(2026, 11, 14, 7), 'Sol Ring');
-        click(Date.UTC(2026, 11, 14, 7), 'SOL RING'); // the same card
+        click(Date.UTC(2026, 11, 14, 7), 'SOL RING'); // the same card, named as its searches wrote it
         click(Date.UTC(2026, 11, 12, 10), 'Daze');
         click(Date.UTC(2026, 11, 11, 12), 'Daze'); // before the first day
-        click(Date.UTC(2026, 11, 13, 10), 'Opt'); // not among the cards
+        click(Date.UTC(2026, 11, 13, 10), 'Opt');
+        // never searched, so named as clicked
+        click(Date.UTC(2026, 11, 13, 10), 'Ancestral Recall');
 
-        expect(stats.trend(since, 3, 10, today)).toEqual([
-            { card: 'Sol Ring', searches: [0, 2, 2], clicks: [0, 0, 2] },
-            { card: 'Daze', searches: [1, 0, 1], clicks: [1, 0, 0] }
+        // the most searched first, then the most clicked, then by name; Lightning Bolt ties for the 12th's top 2
+        // but loses, and Daze takes the tie from Opt by name
+        const sol = {
+            card: 'Sol Ring',
+            searches: [0, 2, 2],
+            clicks: [0, 0, 2]
+        };
+        const daze = { card: 'Daze', searches: [1, 0, 1], clicks: [1, 0, 0] };
+        const opt = { card: 'Opt', searches: [1, 1, 0], clicks: [0, 1, 0] };
+        const recall = {
+            card: 'Ancestral Recall',
+            searches: [0, 0, 0],
+            clicks: [0, 1, 0],
+            top: ['clicks'] as TrendMeasure[]
+        };
+        const both: TrendMeasure[] = ['searches', 'clicks'];
+        expect(stats.trend(3, 2, today)).toEqual([
+            { ...sol, top: both },
+            { ...daze, top: both },
+            { ...opt, top: both },
+            recall
         ]);
-        expect(stats.trend(since, 3, 1, today)).toEqual([
-            { card: 'Sol Ring', searches: [0, 2, 2], clicks: [0, 0, 2] }
+        // one a day: Daze takes the 12th by searches, and Opt the 13th's clicks from Ancestral Recall
+        expect(stats.trend(3, 1, today)).toEqual([
+            { ...sol, top: both },
+            { ...daze, top: both },
+            { ...opt, top: ['clicks'] as TrendMeasure[] }
         ]);
-        // by default, TREND_CARDS cards to the store's clock
+        // by default, each day's TREND_CARDS to the store's clock
         now = today;
-        expect(stats.trend(since, 3)).toHaveLength(2);
+        expect(stats.trend(3).map((t) => t.card)).toEqual([
+            'Sol Ring',
+            'Daze',
+            'Opt',
+            'Lightning Bolt',
+            'Ancestral Recall'
+        ]);
         expect(TREND_CARDS).toBe(10);
-        expect(stats.counts(since)).toEqual({ popular: 2, unstocked: 2 });
+        expect(stats.counts(since)).toEqual({ popular: 5, unstocked: 5 });
     });
 
     test('by default, rows are timed by the clock', () => {

@@ -30,10 +30,21 @@ const STATS: Stats = {
         stat('Sol Ring', { searches: 7, clicks: 5, shops: 4, minPrice: 95 }),
         stat('Daze', { searches: 3, traders: true, failed: true })
     ],
-    // a figure per day of `daily`
+    // a figure per day of `daily`; Opt made a day's top by clicks only
     trend: [
-        { card: 'Sol Ring', searches: [2, 4, 1], clicks: [1, 0, 0] },
-        { card: 'Daze', searches: [1, 2, 0], clicks: [0, 1, 3] }
+        {
+            card: 'Sol Ring',
+            searches: [2, 4, 1],
+            clicks: [1, 0, 0],
+            top: ['searches', 'clicks']
+        },
+        {
+            card: 'Daze',
+            searches: [1, 2, 0],
+            clicks: [0, 1, 3],
+            top: ['searches', 'clicks']
+        },
+        { card: 'Opt', searches: [0, 0, 0], clicks: [0, 0, 1], top: ['clicks'] }
     ],
     unstocked: [stat('Daze', { searches: 3, traders: true, failed: true })],
     daily: [
@@ -174,7 +185,7 @@ describe('SearchStats', () => {
         ).toEqual(['1/0', '7/2', '4/1']);
     });
 
-    test("the top cards' searches per day: a line each, one picked in the legend, a crosshair over every card", async () => {
+    test("each day's top cards' searches per day: a line each, one picked in the legend, a crosshair over the day's top", async () => {
         fetches.respond(() => json(STATS));
         const view = render(<SearchStats onError={() => false} />);
         await view.findByText(/12 пошуків/);
@@ -204,7 +215,8 @@ describe('SearchStats', () => {
         expect(plot.getAttribute('aria-label')).toContain('Виділено Sol Ring');
         fireEvent.blur(legend(/^Sol Ring/));
 
-        // the crosshair lists every card that day, most searched first; ↑/↓ pick another card
+        // the crosshair lists the day's top cards, most searched first, then the picked card if it isn't among them
+        // (Daze, with none today); ↑/↓ pick another card
         fireEvent.focus(plot);
         expect(view.getByRole('status').textContent).toBe(
             'сьогодні1Sol Ring0Daze'
@@ -238,7 +250,7 @@ describe('SearchStats', () => {
         expect(trend.queryByRole('table')).toBeNull();
     });
 
-    test('the top cards switch between searches and clicks; the Excel follows', async () => {
+    test("the lines switch between each day's top cards by searches and by clicks; the Excel follows", async () => {
         const downloads = captureDownloads();
         try {
             fetches.respond(() => json(STATS));
@@ -252,25 +264,41 @@ describe('SearchStats', () => {
                 ).getByRole('button', { name });
             expect(measure('Пошуки').getAttribute('aria-pressed')).toBe('true');
             expect(plot.getAttribute('aria-label')).toMatch(
-                /^2 найпопулярніших карт за днями, пошуки,/
+                /^Топ-10 карт кожного дня, 2 карти, пошуки,/
             );
+            expect(trend.queryByRole('button', { name: /^Opt/ })).toBeNull();
 
             fireEvent.click(measure('Переходи'));
             expect(measure('Переходи').getAttribute('aria-pressed')).toBe(
                 'true'
             );
-            // the same cards, in the same order, with their clicks
+            // the cards in some day's top by clicks, the most clicked first and picked
             expect(plot.getAttribute('aria-label')).toMatch(
-                /^2 найпопулярніших карт за днями, переходи до магазинів,.*Виділено Sol Ring: 1 перехід\.$/
+                /^Топ-10 карт кожного дня, 3 карти, переходи до магазинів,.*Виділено Daze: 4 переходи\.$/
             );
             expect(
                 trend.getByRole('group', { name: 'Виділити карту' }).textContent
-            ).toBe('Sol Ring1Daze4');
+            ).toBe('Daze4Sol Ring1Opt1');
             fireEvent.focus(plot);
             expect(view.getByRole('status').textContent).toBe(
-                'сьогодні3Daze0Sol Ring'
+                'сьогодні3Daze1Opt'
             );
             fireEvent.blur(plot);
+            // a picked card out of the day's top follows it in the tooltip
+            fireEvent.click(trend.getByRole('button', { name: /^Sol Ring/ }));
+            fireEvent.focus(plot);
+            expect(view.getByRole('status').textContent).toBe(
+                'сьогодні3Daze1Opt0Sol Ring'
+            );
+            fireEvent.blur(plot);
+            // the picked card stays picked by name across the toggle
+            fireEvent.click(measure('Пошуки'));
+            expect(
+                trend
+                    .getByRole('button', { name: /^Sol Ring/ })
+                    .getAttribute('aria-pressed')
+            ).toBe('true');
+            fireEvent.click(measure('Переходи'));
 
             fireEvent.click(trend.getByRole('button', { name: 'Excel' }));
             expect(downloads.names[0]).toMatch(/^stats-trend-clicks-30d-/);
@@ -312,6 +340,72 @@ describe('SearchStats', () => {
         );
         expect(trend.queryByRole('button', { name: 'Excel' })).toBeNull();
         expect(trend.queryByRole('img')).toBeNull();
+    });
+
+    test('a period without clicks has no lines of clicks, and nothing to download', async () => {
+        fetches.respond(() =>
+            json({
+                ...STATS,
+                trend: STATS.trend
+                    .filter((t) => t.top.includes('searches'))
+                    .map((t) => ({ ...t, top: ['searches'] }))
+            })
+        );
+        const view = render(<SearchStats onError={() => false} />);
+        await view.findByText(/12 пошуків/);
+        const trend = within(table(view, 'Топ-10 карт за днями'));
+        fireEvent.click(trend.getByRole('button', { name: 'Переходи' }));
+        expect(trend.getByText('Немає переходів за цей період.')).toBeTruthy();
+        expect(trend.queryByRole('img')).toBeNull();
+        expect(trend.queryByRole('button', { name: 'Excel' })).toBeNull();
+        fireEvent.click(trend.getByRole('button', { name: 'Пошуки' }));
+        expect(trend.getByRole('img')).toBeTruthy();
+    });
+
+    test('the legend shows the 20 most searched cards until asked for the rest; picking a later one opens it', async () => {
+        const cards = Array.from({ length: 25 }, (_, i) => `Card ${i + 1}`);
+        fetches.respond(() =>
+            json({
+                ...STATS,
+                trend: cards.map((card, i) => ({
+                    card,
+                    searches: [0, 0, 25 - i],
+                    clicks: [0, 0, 0],
+                    top: ['searches']
+                }))
+            })
+        );
+        const view = render(<SearchStats onError={() => false} />);
+        await view.findByText(/12 пошуків/);
+        const trend = within(table(view, 'Топ-10 карт за днями'));
+        const group = within(
+            trend.getByRole('group', { name: 'Виділити карту' })
+        );
+        const chips = () =>
+            group
+                .getAllByRole('button')
+                .filter((b) => b.hasAttribute('aria-pressed')).length;
+        expect(chips()).toBe(20);
+        fireEvent.click(group.getByRole('button', { name: 'Ще 5 карт' }));
+        expect(chips()).toBe(25);
+        fireEvent.click(group.getByRole('button', { name: 'Згорнути' }));
+        expect(chips()).toBe(20);
+
+        // ↑ from the first card picks the last, and shows it
+        const plot = trend.getByRole('img');
+        fireEvent.keyDown(plot, { key: 'ArrowUp' });
+        expect(chips()).toBe(25);
+        expect(
+            group
+                .getByRole('button', { name: /^Card 25/ })
+                .getAttribute('aria-pressed')
+        ).toBe('true');
+        // the tooltip has the day's top 10 only, and the picked card after them
+        fireEvent.focus(plot);
+        const rows = view.getByRole('status').children;
+        expect(rows).toHaveLength(12);
+        expect(rows[10]!.textContent).toBe('16Card 10');
+        expect(rows[11]!.textContent).toBe('1Card 25');
     });
 
     test('no days, as from a server before the charts, is no chart', async () => {

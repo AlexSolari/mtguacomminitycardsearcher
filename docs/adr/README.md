@@ -26,6 +26,7 @@ A comment that relies on one ends with `(ADR NNNN)`.
 | [0018](0018-public-statistics.md)                 | Statistics for every signed-in user: /stats, searches opened from it not counted, top cards daily    |
 | [0019](0019-mtggoldfish-through-crawlora.md)      | MTGGoldfish lists through Crawlora's hosted API: the exception, the fallback, reading its rows       |
 | [0020](0020-offers-from-telegram-channels.md)     | Offers from public Telegram channels: replaced each load, approved per channel, a group of their own |
+| [0021](0021-daily-top-cards.md)                   | Each day's top cards in the trend chart: by searches and by clicks, one order for ties, the legend   |
 
 ## Adding one
 

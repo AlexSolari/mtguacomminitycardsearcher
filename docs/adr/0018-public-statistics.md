@@ -1,6 +1,6 @@
 # 0018. Statistics for every signed-in user, the top cards day by day
 
-Status: Accepted, 2026-12-16. Changes who sees ADR 0016's statistics, and replaces its trending table with the top cards' searches day by day.
+Status: Accepted, 2026-12-16. Changes who sees ADR 0016's statistics, and replaces its trending table with the top cards' searches day by day. Amended by ADR 0021: the chart draws each day's top cards, not the period's.
 
 ## Context
 

@@ -1,4 +1,4 @@
-import type { CardTrend, TrendMeasure } from '@/shared/stats';
+import { TREND_CARDS, type CardTrend, type TrendMeasure } from '@/shared/stats';
 
 // The geometry of the statistics page's daily charts (/stats): the y-axis ticks and the SVG paths. Browser-only, pure.
 
@@ -57,3 +57,23 @@ export const rankOnDay = (
     trend
         .map((t, card) => ({ card, value: t[measure][day] ?? 0 }))
         .sort((a, b) => b.value - a.value || a.card - b.card);
+
+// The day's top `limit` cards by `measure`, as the server picked them: cards without any that day aren't in it
+export const dayTop = (
+    trend: CardTrend[],
+    day: number,
+    measure: TrendMeasure,
+    limit = TREND_CARDS
+) =>
+    rankOnDay(trend, day, measure)
+        .filter((r) => r.value > 0)
+        .slice(0, limit);
+
+const total = (values: number[]) => values.reduce((a, b) => a + b, 0);
+
+// The trend chart's lines for `measure`: the cards that made some day's top by it, the most in the period first, ties
+// in the server's order (ADR 0021)
+export const trendLines = (trend: CardTrend[], measure: TrendMeasure) =>
+    trend
+        .filter((t) => t.top.includes(measure))
+        .sort((a, b) => total(b[measure]) - total(a[measure]));

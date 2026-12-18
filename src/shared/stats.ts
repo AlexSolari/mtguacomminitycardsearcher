@@ -24,14 +24,19 @@ export type CardStat = {
     minPrice: number | null; // UAH, the cheapest exact fixed price
 };
 
-// How many cards the trend chart follows
+// How many cards make each day's top in the trend chart
 export const TREND_CARDS = 10;
 
-// A card's searches and the offers opened for it on each day of the period, oldest first, as `SearchStats.daily`
-// counts them
-export type CardTrend = { card: string; searches: number[]; clicks: number[] };
 // What the trend chart shows of each card
 export type TrendMeasure = 'searches' | 'clicks';
+// A card's searches and the offers opened for it on each day of the period, oldest first, as `SearchStats.daily`
+// counts them; `top`, the measures by which it made at least one day's top TREND_CARDS
+export type CardTrend = {
+    card: string;
+    searches: number[];
+    clicks: number[];
+    top: TrendMeasure[];
+};
 
 // One Kyiv calendar day's activity
 export type DayStat = {
@@ -46,8 +51,8 @@ export type SearchStats = {
     cards: number; // distinct
     clicks: number;
     popular: CardStat[];
-    // the period's TREND_CARDS most searched cards (popular's first), each with its searches and clicks on each of
-    // `daily`'s days
+    // every card in some day's top TREND_CARDS by searches or by clicks, the most searched in the period first, each
+    // with its searches and clicks on each of `daily`'s days (ADR 0021)
     trend: CardTrend[];
     // cards no shop had in any search of the period, most searched first
     unstocked: CardStat[];

@@ -2,12 +2,15 @@ import { describe, expect, test } from 'bun:test';
 import {
     chartPaths,
     dayTime,
+    dayTop,
     nearestIndex,
     niceTicks,
     rankOnDay,
     tickLabel,
-    tooltipPosition
+    tooltipPosition,
+    trendLines
 } from '@/lib/stats-chart';
+import type { TrendMeasure } from '@/shared/stats';
 
 describe('niceTicks', () => {
     test('steps by 1, 2 or 5 × 10ⁿ from 0 to at or above the maximum', () => {
@@ -67,9 +70,9 @@ test('tooltipPosition keeps the tooltip inside the plot near its edges', () => {
 
 test("rankOnDay orders the cards by that day's searches or clicks; ties keep the cards' order", () => {
     const trend = [
-        { card: 'Sol Ring', searches: [1, 2], clicks: [0, 1] },
-        { card: 'Daze', searches: [3, 2], clicks: [0, 0] },
-        { card: 'Opt', searches: [0], clicks: [2] }
+        { card: 'Sol Ring', searches: [1, 2], clicks: [0, 1], top: [] },
+        { card: 'Daze', searches: [3, 2], clicks: [0, 0], top: [] },
+        { card: 'Opt', searches: [0], clicks: [2], top: [] }
     ];
     expect(rankOnDay(trend, 0, 'searches')).toEqual([
         { card: 1, value: 3 },
@@ -80,4 +83,53 @@ test("rankOnDay orders the cards by that day's searches or clicks; ties keep the
         0, 1, 2
     ]);
     expect(rankOnDay(trend, 0, 'clicks').map((r) => r.card)).toEqual([2, 0, 1]);
+});
+
+test("dayTop is the day's top cards by a measure, without those that had none", () => {
+    const trend = [
+        { card: 'Sol Ring', searches: [1, 0], clicks: [0, 0], top: [] },
+        { card: 'Daze', searches: [3, 0], clicks: [0, 0], top: [] },
+        { card: 'Opt', searches: [1, 2], clicks: [0, 0], top: [] }
+    ];
+    expect(dayTop(trend, 0, 'searches')).toEqual([
+        { card: 1, value: 3 },
+        { card: 0, value: 1 },
+        { card: 2, value: 1 }
+    ]);
+    // a tie at the cut keeps the cards' order
+    expect(dayTop(trend, 0, 'searches', 2).map((r) => r.card)).toEqual([1, 0]);
+    expect(dayTop(trend, 1, 'searches')).toEqual([{ card: 2, value: 2 }]);
+    expect(dayTop(trend, 0, 'clicks')).toEqual([]);
+});
+
+test("trendLines are a measure's cards, the most in the period first, ties in the server's order", () => {
+    const sol = {
+        card: 'Sol Ring',
+        searches: [3, 1],
+        clicks: [0, 1],
+        top: ['searches', 'clicks'] as TrendMeasure[]
+    };
+    const daze = {
+        card: 'Daze',
+        searches: [1, 0],
+        clicks: [2, 2],
+        top: ['searches', 'clicks'] as TrendMeasure[]
+    };
+    const opt = {
+        card: 'Opt',
+        searches: [0, 1],
+        clicks: [0, 0],
+        top: ['searches'] as TrendMeasure[]
+    };
+    const bolt = {
+        card: 'Lightning Bolt',
+        searches: [0, 0],
+        clicks: [1, 0],
+        top: ['clicks'] as TrendMeasure[]
+    };
+    const trend = [sol, daze, opt, bolt];
+    expect(trendLines(trend, 'searches')).toEqual([sol, daze, opt]);
+    expect(trendLines(trend, 'clicks')).toEqual([daze, sol, bolt]);
+    // the server's order isn't changed
+    expect(trend).toEqual([sol, daze, opt, bolt]);
 });

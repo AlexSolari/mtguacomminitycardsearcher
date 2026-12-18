@@ -3,25 +3,34 @@ import {
     type KeyboardEvent,
     type PointerEvent as ReactPointerEvent
 } from 'react';
-import type { CardTrend, DayStat, TrendMeasure } from '@/shared/stats';
-import { CLICKS, SEARCHES, plural } from '@/shared/i18n';
+import {
+    TREND_CARDS,
+    type CardTrend,
+    type DayStat,
+    type TrendMeasure
+} from '@/shared/stats';
+import { CARDS, CLICKS, SEARCHES, plural } from '@/shared/i18n';
 import { formatDate, formatShortDate } from '@/lib/format';
 import {
     chartPaths,
     dayTime,
+    dayTop,
     nearestIndex,
     niceTicks,
     tooltipPosition,
-    rankOnDay,
     tickLabel
 } from '@/lib/stats-chart';
 import { cn } from '@/lib/utils';
 
-// The period's most searched cards, each a line of its searches or its clicks (`measure`) per day. Ten lines are more than colours can tell
-// apart, so they're all grey but one, the card picked in the legend (the most searched at first), in the chart's
-// colour; pointing at a card in the legend shows its line for as long. A crosshair snaps to the nearest day on hover,
-// or moves with ←/→ once the plot has focus, and its tooltip lists every card's figure that day; ↑/↓ pick the
-// card. The section's Excel has every figure.
+// The legend's chips before "Ще …": the period's most active cards; the rest wait behind the button
+const LEGEND_CARDS = 20;
+
+// Every card in some day's top TREND_CARDS by `measure` (trendLines), each a line of its searches or its clicks per
+// day (ADR 0021). Many lines are more than colours can tell apart, so they're all grey but one, the card picked in the
+// legend (the most active at first), in the chart's colour; pointing at a card in the legend shows its line for as
+// long. A crosshair snaps to the nearest day on hover, or moves with ←/→ once the plot has focus, and its tooltip lists
+// that day's top cards, and the picked one if it isn't among them; ↑/↓ pick the card. The section's Excel has every
+// figure.
 export function TrendChart({
     days,
     trend,
@@ -31,10 +40,22 @@ export function TrendChart({
     trend: CardTrend[];
     measure: TrendMeasure;
 }) {
-    const [picked, setPicked] = useState(0);
+    // the picked card by name, so it stays picked when the toggle changes the lines, if it has one there
+    const [pickedCard, setPickedCard] = useState<string | null>(null);
     const [pointed, setPointed] = useState<number | null>(null);
     const [active, setActive] = useState<number | null>(null);
+    const [expanded, setExpanded] = useState(false);
+    const picked = Math.max(
+        0,
+        trend.findIndex((t) => t.card === pickedCard)
+    );
     const shown = Math.min(pointed ?? picked, trend.length - 1);
+    const pick = (i: number) => {
+        setPickedCard(trend[i]!.card);
+        if (i >= LEGEND_CARDS) setExpanded(true);
+    };
+    const legend = expanded ? trend : trend.slice(0, LEGEND_CARDS);
+    const hidden = trend.length - legend.length;
 
     const ticks = niceTicks(Math.max(...trend.flatMap((t) => t[measure])));
     const top = ticks.at(-1)!;
@@ -63,8 +84,7 @@ export function TrendChart({
             const move = dayMoves[e.key]!;
             setActive((i) => Math.min(last, Math.max(0, move(i ?? last))));
         } else if (cards[e.key]) {
-            const step = cards[e.key]!;
-            setPicked((c) => (c + step + trend.length) % trend.length);
+            pick((picked + cards[e.key]! + trend.length) % trend.length);
         } else return;
         e.preventDefault();
     };
@@ -72,7 +92,7 @@ export function TrendChart({
     const day = (i: number) =>
         i === last ? 'сьогодні' : formatDate(dayTime(days[i]!.day));
     const what = measure === 'searches' ? 'пошуки' : 'переходи до магазинів';
-    const label = `${trend.length} найпопулярніших карт за днями, ${what}, від ${formatShortDate(dayTime(days[0]!.day))} до сьогодні. Виділено ${trend[shown]!.card}: ${plural(totals[shown]!, measure === 'searches' ? SEARCHES : CLICKS)}.`;
+    const label = `Топ-${TREND_CARDS} карт кожного дня, ${plural(trend.length, CARDS)}, ${what}, від ${formatShortDate(dayTime(days[0]!.day))} до сьогодні. Виділено ${trend[shown]!.card}: ${plural(totals[shown]!, measure === 'searches' ? SEARCHES : CLICKS)}.`;
 
     return (
         <div className='grid gap-3'>
@@ -162,8 +182,23 @@ export function TrendChart({
                                     <div className='text-muted-foreground'>
                                         {day(active)}
                                     </div>
-                                    {rankOnDay(trend, active, measure).map(
-                                        ({ card, value }) => (
+                                    {[
+                                        ...dayTop(trend, active, measure),
+                                        {
+                                            card: shown,
+                                            value:
+                                                trend[shown]![measure][
+                                                    active
+                                                ] ?? 0
+                                        }
+                                    ]
+                                        .filter(
+                                            (r, i, rows) =>
+                                                rows.findIndex(
+                                                    (o) => o.card === r.card
+                                                ) === i
+                                        )
+                                        .map(({ card, value }) => (
                                             <div
                                                 key={card}
                                                 className={cn(
@@ -177,8 +212,7 @@ export function TrendChart({
                                                 </span>
                                                 <span>{trend[card]!.card}</span>
                                             </div>
-                                        )
-                                    )}
+                                        ))}
                                 </div>
                             </>
                         )}
@@ -201,12 +235,12 @@ export function TrendChart({
                 className='flex flex-wrap gap-1.5'
                 onPointerLeave={() => setPointed(null)}
             >
-                {trend.map((t, i) => (
+                {legend.map((t, i) => (
                     <button
                         key={t.card}
                         type='button'
                         aria-pressed={i === picked}
-                        onClick={() => setPicked(i)}
+                        onClick={() => pick(i)}
                         onPointerEnter={() => setPointed(i)}
                         onFocus={() => setPointed(i)}
                         onBlur={() => setPointed(null)}
@@ -230,6 +264,16 @@ export function TrendChart({
                         <span className='tabular-nums'>{totals[i]}</span>
                     </button>
                 ))}
+                {trend.length > LEGEND_CARDS && (
+                    <button
+                        type='button'
+                        aria-expanded={expanded}
+                        onClick={() => setExpanded((e) => !e)}
+                        className='rounded-md px-2 py-1 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50'
+                    >
+                        {expanded ? 'Згорнути' : `Ще ${plural(hidden, CARDS)}`}
+                    </button>
+                )}
             </div>
         </div>
     );

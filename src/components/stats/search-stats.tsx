@@ -38,6 +38,7 @@ import {
     type StatsSort,
     type StatsSortKey
 } from '@/lib/stats-table';
+import { trendLines } from '@/lib/stats-chart';
 
 const PERIOD_LABELS: Record<StatsPeriod, string> = {
     7: '7 днів',
@@ -193,8 +194,8 @@ const MEASURES: [TrendMeasure, string][] = [
     ['clicks', 'Переходи']
 ];
 
-// The period's TREND_CARDS most searched cards, a line each of their searches or clicks per day, with an .xlsx of
-// what it shows
+// Each day's TREND_CARDS most searched (or clicked) cards, a line each of their searches or clicks per day, with an
+// .xlsx of what it shows (ADR 0021)
 function Trend({
     days,
     trend,
@@ -209,9 +210,10 @@ function Trend({
     onToggle: () => void;
 }) {
     const [measure, setMeasure] = useState<TrendMeasure>('searches');
+    const lines = trendLines(trend, measure);
     const save = () =>
         saveXlsx(
-            trendXlsx(TREND_TITLE, days, trend, measure),
+            trendXlsx(TREND_TITLE, days, lines, measure),
             `trend-${measure}-${period}d`
         );
     return (
@@ -220,7 +222,7 @@ function Trend({
             open={open}
             onToggle={onToggle}
             actions={
-                trend.length > 0 && (
+                lines.length > 0 && (
                     <Button variant='outline' size='sm' onClick={save}>
                         <FileSpreadsheet aria-hidden />
                         Excel
@@ -236,8 +238,8 @@ function Trend({
                 <>
                     <div className='flex flex-wrap items-center justify-between gap-2'>
                         <p className='text-sm text-muted-foreground'>
-                            Найпопулярніші карти періоду щодня. Оберіть карту,
-                            щоб виділити її лінію.
+                            Карти, що хоч раз потрапили до топ-{TREND_CARDS}{' '}
+                            дня. Оберіть карту, щоб виділити її лінію.
                         </p>
                         <div
                             role='group'
@@ -259,7 +261,17 @@ function Trend({
                             ))}
                         </div>
                     </div>
-                    <TrendChart days={days} trend={trend} measure={measure} />
+                    {lines.length > 0 ? (
+                        <TrendChart
+                            days={days}
+                            trend={lines}
+                            measure={measure}
+                        />
+                    ) : (
+                        <p className='text-muted-foreground'>
+                            Немає переходів за цей період.
+                        </p>
+                    )}
                 </>
             )}
         </FoldableSection>
