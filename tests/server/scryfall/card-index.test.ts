@@ -118,6 +118,23 @@ describe('CardIndex', () => {
         expect(find('jace teh mind sculptro')).toBe('Jace, the Mind Sculptor');
     });
 
+    test('drops a language, finish or condition after a name that fits nothing with it', () => {
+        expect(find('Sol Ring RU')).toBe('Sol Ring');
+        expect(find('Opt EN')).toBe('Opt');
+        expect(find('Lightning Bolt SHOWCASE')).toBe('Lightning Bolt');
+        expect(find('Bonecrusher Giant foil NM')).toBe(
+            'Bonecrusher Giant // Stomp'
+        );
+        expect(find('Brainstorm (extended art)')).toBe('Brainstorm');
+        expect(find('lightnig bolt jp')).toBe('Lightning Bolt');
+        // still only when one card fits
+        expect(find('Gale Force RU')).toBe('Gale Force');
+        expect(find('Gave Force RU')).toBeUndefined();
+        // a tag alone isn't a name, and other words aren't tags
+        expect(find('Foil')).toBeUndefined();
+        expect(find('Sol Ring Revisited')).toBeUndefined();
+    });
+
     test('leaves to Scryfall more typos, ties, short or unknown names', () => {
         expect(find('lgihtnign blot')).toBeUndefined();
         // a typo from both

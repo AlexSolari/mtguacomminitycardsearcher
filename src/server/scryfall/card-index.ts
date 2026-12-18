@@ -24,6 +24,18 @@ const MIN_FUZZY_LENGTH = 4;
 
 const maxTypos = (length: number) => (length < 6 ? 1 : 2);
 
+// What sellers and list exports write after a name: its language, finish, frame or condition ("Negate RU",
+// "Moon-Circuit Hacker SHOWCASE", "Sol Ring foil NM"). Dropped only when the whole text fits no name. Not "it"
+// (Hit It) nor "surge" (Leyline Surge): a card newer than the index ending in one would be found as a shorter one.
+const TRAILING_TAGS = new RegExp(
+    `(?: (?:${[
+        'en|eng|english|ru|rus|russian|ua|ukr|ukrainian|jp|ja|jpn|japanese|de|ger|german|fr|fra|french|italian',
+        'es|spa|spanish|pt|por|portuguese|kr|ko|korean|cn|zhs|zht|chinese',
+        'foil|nonfoil|non foil|etched|showcase|borderless|extended|extended art|full art|fullart|retro|textless|promo',
+        'prerelease|nm|sp|lp|mp|hp'
+    ].join('|')}))+$`
+);
+
 // Letter counts per name, for ruling names out of the typo search cheaply (see `find`). Characters share
 // HISTOGRAM_SIZE slots by code, which only makes the bound looser.
 const HISTOGRAM_SIZE = 32;
@@ -96,19 +108,30 @@ export class CardIndex {
     //   a typo or two                                          "lightnig bolt" → Lightning Bolt
     //   every word typed is in a word of the name, in order    "fang boss" → Greasefang, Okiba Boss
     // undefined when nothing fits or several cards do. Typos go before pieces of words: a misspelled name's words are
-    // often in another name's ("on the day" is in Done for the Day, but was Own the Day).
+    // often in another name's ("on the day" is in Done for the Day, but was Own the Day). When no name fits at all, the
+    // same again without the tags at the end (TRAILING_TAGS): "Negate RU" → Negate.
     find(typed: string): IndexedCard | undefined {
         const q = normalize(typed);
+        const hits = this.lookup(q);
+        if (hits.length) return pick(hits);
+        const untagged = q.replace(TRAILING_TAGS, '');
+        return untagged && untagged !== q
+            ? pick(this.lookup(untagged))
+            : undefined;
+    }
+
+    // The names the first step to find any finds, for a normalized query
+    private lookup(q: string): Entry[] {
         const exact = this.byKey.get(q);
-        if (exact) return pick(exact);
-        if (q.length < MIN_FUZZY_LENGTH) return undefined;
+        if (exact) return exact;
+        if (q.length < MIN_FUZZY_LENGTH) return [];
         const words = q.split(' ');
         const byWords = this.findByWords(words);
-        if (byWords.length) return pick(byWords);
+        if (byWords.length) return byWords;
         const byTypos = this.findByTypos(q);
-        if (byTypos.length) return pick(byTypos);
+        if (byTypos.length) return byTypos;
         // Not for one word: a piece of a word is in too many names
-        return words.length > 1 ? pick(this.findInWords(words)) : undefined;
+        return words.length > 1 ? this.findInWords(words) : [];
     }
 
     // The names each typed word starts a word of, in order. Of those, the ones starting with the first word typed
