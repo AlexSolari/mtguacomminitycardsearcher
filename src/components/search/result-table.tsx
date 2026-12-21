@@ -35,12 +35,14 @@ const ResultRow = memo(function ResultRow({
     link,
     best,
     card,
-    group
+    group,
+    nbuRate
 }: {
     link: CardResult;
     best: boolean;
     card: string;
     group: OfferGroup;
+    nbuRate?: number;
 }) {
     const discount = discountOf(link);
     const report = clickReporters({
@@ -148,7 +150,7 @@ const ResultRow = memo(function ResultRow({
                 )}
             </td>
             <td className='py-1.5 pl-3 pr-4'>
-                <PriceBlock link={link} best={best} />
+                <PriceBlock link={link} best={best} nbuRate={nbuRate} />
             </td>
         </tr>
     );
@@ -159,12 +161,14 @@ export function ResultTable({
     links,
     isBest,
     card,
-    group
+    group,
+    nbuRate
 }: {
     links: CardResult[];
     isBest: (l: CardResult) => boolean;
     card: string; // the card searched, for the click report
     group: OfferGroup;
+    nbuRate?: number; // see PriceBlock
 }) {
     return (
         <div className='overflow-x-auto rounded-xl border bg-card'>
@@ -191,6 +195,7 @@ export function ResultTable({
                             best={isBest(link)}
                             card={card}
                             group={offerGroup(link, group)}
+                            nbuRate={nbuRate}
                         />
                     ))}
                 </tbody>

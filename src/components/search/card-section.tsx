@@ -11,7 +11,9 @@ import type {
     SearchResult
 } from '@/shared/search-result';
 import { manualSearchUrl, SHOP_INFO } from '@/shared/shops';
-import { formatPrice } from '@/lib/format';
+import { formatDay, formatPrice, formatRate } from '@/lib/format';
+import { mixedOffers, usesNbuRate, type OfferOrder } from '@/lib/offer-order';
+import type { NbuUsdRate } from '@/shared/nbu-rate';
 import { ResultTable } from '@/components/search/result-table';
 import { ManualCheckTile, ResultTile } from '@/components/search/result-tile';
 import { WatchLink } from '@/components/search/watch-link';
@@ -20,6 +22,17 @@ import {
     RESULT_GRID,
     SectionHeader
 } from '@/components/search/section-parts';
+
+// The line above the mixed list: which rate players' prices are at (when any of them uses the NBU's), and that
+// sellers' prices are a guide.
+function mixedNote(nbuUsed: boolean, nbu: NbuUsdRate | null) {
+    const rate = !nbuUsed
+        ? ''
+        : nbu
+          ? `Ціни гравців без власного курсу переведено з доларів TCGplayer за курсом НБУ на ${formatDay(nbu.date)}: $1 = ${formatRate(nbu.rate)} ₴. `
+          : 'Курс НБУ зараз недоступний, тож ціни гравців без власного курсу — у доларах, у кінці списку. ';
+    return `${rate}Ціни гравців і каналів — для орієнтиру: про наявність, ціну й угоду домовляйтеся з продавцем у Telegram. Сайт не є стороною угоди.`;
+}
 
 const describeError = (e: SearchError) =>
     e.shop
@@ -33,14 +46,18 @@ const describeError = (e: SearchError) =>
 export const CardSection = memo(function CardSection({
     result,
     count,
-    hidden = 0
+    hidden = 0,
+    order = 'shops',
+    nbu = null
 }: {
     result: SearchResult; // already filtered (filterResult)
     count: number; // copies wanted
     hidden?: number; // offers the filters hide
+    order?: OfferOrder;
+    nbu?: NbuUsdRate | null; // the NBU's dollar rate, for the mixed order
 }) {
-    const { exact, auctions, traders, channels, art, other, min, best } =
-        splitMatches(result);
+    const split = splitMatches(result);
+    const { exact, auctions, traders, channels, art, other, min, best } = split;
     const links = result.links;
     const isBest = (link: CardResult) => best.has(link);
     const hasExact = exact.length > 0;
@@ -56,29 +73,65 @@ export const CardSection = memo(function CardSection({
         const url = manualSearchUrl(err, result.card);
         return url && err.shop ? [{ shop: err.shop, url }] : [];
     });
-    const specs: {
+    type Spec = {
         key: OfferGroup;
         label: string | null;
         note?: string; // a line under the divider
         links: CardResult[];
         secondary: boolean;
-    }[] = [
-        { key: 'exact', label: null, links: exact, secondary: false },
-        {
-            key: 'auctions',
-            label: 'Аукціони',
-            links: auctions,
-            secondary: false
-        },
-        // Players' lists and public channels' posts are one section: both are people selling in Telegram. Players
-        // first (by USD price), then channels (by asking price); the two prices aren't comparable.
-        {
-            key: 'traders',
-            label: 'Гравці та канали',
-            note: 'Карти зі списків гравців і оголошення з публічних Telegram-каналів. Ціни гравців — TCGplayer у доларах (у гривнях — за курсом продавця), для орієнтиру; ціну в каналі вказує автор допису, сайт її не перевіряє, а допис може бути застарілим. Про наявність, ціну й угоду домовляйтеся з продавцем у Telegram. Сайт не є стороною угоди.',
-            links: [...traders, ...channels],
-            secondary: false
-        },
+    };
+    const auctionsSpec: Spec = {
+        key: 'auctions',
+        label: 'Аукціони',
+        links: auctions,
+        secondary: false
+    };
+    // Players' lists and public channels' posts are one section: both are people selling in Telegram. Players
+    // first (by USD price), then channels (by asking price); the two prices aren't comparable.
+    const sellersSpec: Spec = {
+        key: 'traders',
+        label: 'Гравці та канали',
+        note: 'Карти зі списків гравців і оголошення з публічних Telegram-каналів. Ціни гравців — TCGplayer у доларах (у гривнях — за курсом продавця), для орієнтиру; ціну в каналі вказує автор допису, сайт її не перевіряє, а допис може бути застарілим. Про наявність, ціну й угоду домовляйтеся з продавцем у Telegram. Сайт не є стороною угоди.',
+        links: [...traders, ...channels],
+        secondary: false
+    };
+    // In the mixed order, the exact matches and the sellers' offers are one list by price in UAH (ADR 0023)
+    const mixed =
+        order === 'mixed' ? mixedOffers(split, nbu?.rate ?? null) : null;
+    const leading: Spec[] = mixed
+        ? [
+              {
+                  key: 'exact',
+                  label: null,
+                  note:
+                      traders.length + channels.length > 0
+                          ? mixedNote(usesNbuRate(traders), nbu)
+                          : undefined,
+                  links: mixed,
+                  secondary: false
+              },
+              auctionsSpec
+          ]
+        : order === 'players'
+          ? [
+                sellersSpec,
+                // below the sellers, the shops' list needs a divider of its own
+                {
+                    key: 'exact',
+                    label: 'Магазини',
+                    links: exact,
+                    secondary: false
+                },
+                auctionsSpec
+            ]
+          : [
+                { key: 'exact', label: null, links: exact, secondary: false },
+                auctionsSpec,
+                sellersSpec
+            ];
+    const nbuRate = mixed ? nbu?.rate : undefined;
+    const specs: Spec[] = [
+        ...leading,
         {
             key: 'other',
             label: hasExact
@@ -214,6 +267,7 @@ export const CardSection = memo(function CardSection({
                                                 isBest={isBest}
                                                 card={result.card}
                                                 group={group.key}
+                                                nbuRate={nbuRate}
                                             />
                                         </div>
                                         <div
@@ -232,6 +286,7 @@ export const CardSection = memo(function CardSection({
                                                         link,
                                                         group.key
                                                     )}
+                                                    nbuRate={nbuRate}
                                                 />
                                             ))}
                                         </div>

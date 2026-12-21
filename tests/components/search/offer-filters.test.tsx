@@ -56,6 +56,22 @@ describe('OfferFilters', () => {
         expect(foil.getAttribute('aria-checked')).toBe('true');
     });
 
+    test("on phones the finish is a menu: it names the finish picked, and 'any' reads as the filter's name", () => {
+        const { view, changes } = renderBar();
+        const menu = view.getByRole('combobox', { name: 'Фольга' });
+        const button = menu.closest('label')!.querySelector(':scope > span')!;
+        expect(button.textContent).toBe('Фольга');
+        fireEvent.change(menu, { target: { value: 'nonfoil' } });
+        expect(changes).toEqual([{ ...NO_FILTERS, foil: 'nonfoil' }]);
+        expect(button.textContent).toBe('Non-foil');
+        // the segments, shown on wider screens, follow it
+        expect(
+            view
+                .getByRole('radio', { name: 'Non-foil' })
+                .getAttribute('aria-checked')
+        ).toBe('true');
+    });
+
     test('a single language is no choice, so it has no menu', () => {
         const { view } = renderBar();
         expect(view.queryByRole('button', { name: /Мова/ })).toBeNull();

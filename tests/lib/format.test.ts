@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import {
     formatDate,
+    formatDay,
     formatPrice,
+    formatRate,
     formatShortDate,
     formatUsd,
     timeLeft
@@ -17,6 +19,15 @@ test('formatUsd always shows cents', () => {
     expect(formatUsd(2.5)).toBe('$2.50');
     expect(formatUsd(1234)).toBe('$1,234.00');
     expect(formatUsd(0.129)).toBe('$0.13');
+});
+
+test('formatRate: to the kopiyka, with a decimal comma', () => {
+    expect(formatRate(41.6215)).toBe('41,62');
+    expect(formatRate(42)).toBe('42');
+});
+
+test('formatDay: YYYY-MM-DD as DD.MM.YYYY', () => {
+    expect(formatDay('2026-12-01')).toBe('01.12.2026');
 });
 
 test('formatDate has the year, formatShortDate only day and month', () => {

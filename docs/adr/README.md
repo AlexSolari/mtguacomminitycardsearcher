@@ -28,6 +28,7 @@ A comment that relies on one ends with `(ADR NNNN)`.
 | [0020](0020-offers-from-telegram-channels.md)     | Offers from public Telegram channels: replaced each load, approved per channel, a group of their own |
 | [0021](0021-daily-top-cards.md)                   | Each day's top cards in the trend chart: by searches and by clicks, one order for ties, the legend   |
 | [0022](0022-chat-feed-push.md)                    | The chats' bot pushes its feed: whole snapshots, stale ones ignored, a wipe guard, a 4 MB body       |
+| [0023](0023-offer-order-and-nbu-rate.md)          | The offers' order: shops, players or mixed; the NBU's dollar rate, fetched once a Kyiv day           |
 
 ## Adding one
 

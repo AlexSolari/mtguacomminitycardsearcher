@@ -13,15 +13,23 @@ export const offerKey = (l: CardResult) =>
     `${l.url}|${l.price}|${l.foil}|${l.language}|${l.condition}` +
     (l.seller ? `|${l.seller.list}|${l.name}|${l.seller.printing}` : '');
 
-// The group an offer reports in click stats: a channel's offer sits in the traders' section but stays 'channels'.
+// The group an offer reports in click stats: a channel's offer sits in the traders' section but stays 'channels', and
+// in the mixed order players' and channels' offers sit among the exact matches but stay their own.
 export const offerGroup = (l: CardResult, section: OfferGroup): OfferGroup =>
-    l.seller?.fromChannel ? 'channels' : section;
+    l.seller?.fromChannel
+        ? 'channels'
+        : l.shop === 'traders'
+          ? 'traders'
+          : section;
 
-// A trader's price in UAH: Scryfall's USD price at their rate, to the hryvnia; null without either.
-export const sellerUah = (l: CardResult): number | null =>
-    l.usdPrice !== undefined && l.usdRate !== undefined
-        ? Math.round(l.usdPrice * l.usdRate)
+// A trader's price in UAH: Scryfall's USD price at their rate, else at `fallbackRate` (the NBU's, in the mixed
+// order), to the hryvnia; null without a price or a rate.
+export function sellerUah(l: CardResult, fallbackRate?: number): number | null {
+    const rate = l.usdRate ?? fallbackRate;
+    return l.usdPrice !== undefined && rate !== undefined
+        ? Math.round(l.usdPrice * rate)
         : null;
+}
 
 // How much cheaper than its old price an offer is, in whole percent; null without a discount.
 export const discountOf = (link: CardResult) =>

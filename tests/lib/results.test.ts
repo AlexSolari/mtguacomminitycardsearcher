@@ -6,6 +6,7 @@ import {
     isComplete,
     isNotFound,
     mergeSameCard,
+    offerGroup,
     offerKey,
     sellerUah,
     splitMatches,
@@ -251,6 +252,36 @@ test("sellerUah: a trader's USD price at their rate, to the hryvnia", () => {
     expect(sellerUah(trader({ usdPrice: 2.89, usdRate: 43.5 }))).toBe(126);
     expect(sellerUah(trader({ usdPrice: 2.89 }))).toBeNull();
     expect(sellerUah(trader({ usdRate: 43.5 }))).toBeNull();
+    // the fallback (the NBU's, in the mixed order) only when they set no rate
+    expect(sellerUah(trader({ usdPrice: 2.89 }), 41.62)).toBe(120);
+    expect(sellerUah(trader({ usdPrice: 2.89, usdRate: 43.5 }), 41.62)).toBe(
+        126
+    );
+});
+
+test("offerGroup: players' and channels' offers keep their own group in any section", () => {
+    const player = offer('Daze', null, {
+        shop: 'traders',
+        seller: {
+            name: 'S',
+            username: 's',
+            list: 'https://x',
+            listTitle: null,
+            updatedAt: 0,
+            printing: null
+        }
+    });
+    const channel = offer('Daze', null, {
+        shop: 'traders',
+        seller: {
+            ...player.seller!,
+            fromChannel: { channel: 'C', post: 'https://t.me/c/1' }
+        }
+    });
+    expect(offerGroup(offer('Daze', 10), 'exact')).toBe('exact');
+    expect(offerGroup(player, 'exact')).toBe('traders');
+    expect(offerGroup(channel, 'exact')).toBe('channels');
+    expect(offerGroup(channel, 'traders')).toBe('channels');
 });
 
 test('discountOf: whole percent off the old price, null without one', () => {

@@ -63,6 +63,8 @@ import { TelegramBot } from '@/server/telegram/telegram-bot';
 import { StatsStore } from '@/server/stats/stats-store';
 import { statsHandlers } from '@/server/stats/stats-route';
 import { WeeklyDigest } from '@/server/stats/weekly-digest';
+import { NbuRate } from '@/server/nbu/nbu-rate';
+import { usdRateHandler } from '@/server/nbu/usd-rate-route';
 
 // Cards one client may have at one shop at once (see ShopLimits). 6 is what one browser tab had in flight when it
 // sent a card per request, so no shop gets more of a client's requests at once than before.
@@ -133,6 +135,8 @@ const search = searchHandler(
 const click = clickHandler(visitors, undefined, (offer) =>
     stats.recordClick(offer)
 );
+// the NBU's dollar rate for the mixed order, fetched at most once a Kyiv day (ADR 0023)
+const usdRate = usdRateHandler(new NbuRate());
 
 const loginConfig = telegramLoginConfig();
 if (!loginConfig)
@@ -290,6 +294,8 @@ const server = serve({
             POST: (req, server) =>
                 click(req, clientId(req, server.requestIP(req)?.address))
         },
+
+        '/api/usd-rate': { GET: () => usdRate() },
 
         '/api/import-list': {
             POST: (req, server) =>

@@ -22,12 +22,14 @@ export const ResultTile = memo(function ResultTile({
     link,
     best,
     card,
-    group
+    group,
+    nbuRate
 }: {
     link: CardResult;
     best: boolean;
     card: string; // the card searched, for the click report
     group: OfferGroup;
+    nbuRate?: number; // see PriceBlock
 }) {
     const discount = discountOf(link);
     // The whole tile opens the offer: the name's link is stretched over it (its ::after), so a link of its own
@@ -116,7 +118,7 @@ export const ResultTile = memo(function ResultTile({
                     ) : (
                         <ShopBadge shop={link.shop} />
                     )}
-                    <PriceBlock link={link} best={best} />
+                    <PriceBlock link={link} best={best} nbuRate={nbuRate} />
                 </div>
             </div>
         </div>

@@ -114,6 +114,68 @@ describe('SearchPage', () => {
         expect(searchBodies()).toEqual([{ cards: ['Opt'] }]);
     });
 
+    test("the order switch shows with players' offers; «Разом» asks for the NBU's rate once and is remembered", async () => {
+        const stream = streamed();
+        fetches.respond(({ url }) =>
+            url === '/api/search'
+                ? stream.response
+                : url === '/api/usd-rate'
+                  ? json({ rate: 41.62, date: '2026-12-21' })
+                  : new Response(null, { status: 404 })
+        );
+        history.replaceState(null, '', '/?q=Sol+Ring');
+        const view = render(<SearchPage />);
+        await waitFor(() => expect(searchBodies()).toHaveLength(1));
+        act(() => {
+            stream.write(
+                JSON.stringify({
+                    index: 0,
+                    result: {
+                        card: 'Sol Ring',
+                        errors: [],
+                        links: [
+                            {
+                                shop: 'gin',
+                                name: 'Sol Ring',
+                                url: 'https://example.com/1',
+                                image: null,
+                                price: 120
+                            },
+                            {
+                                shop: 'traders',
+                                name: 'Sol Ring',
+                                url: 'https://t.me/someone',
+                                image: null,
+                                price: null,
+                                usdPrice: 2,
+                                seller: {
+                                    name: 'Someone',
+                                    username: 'someone',
+                                    list: 'https://www.moxfield.com/decks/x',
+                                    listTitle: null,
+                                    updatedAt: 0,
+                                    printing: null
+                                }
+                            }
+                        ]
+                    }
+                }) + '\n'
+            );
+            stream.end();
+        });
+
+        const mixed = await view.findByRole('radio', { name: 'Разом' });
+        fireEvent.click(mixed);
+        await waitFor(() =>
+            expect(view.getByText(/\$1 = 41,62 ₴/)).toBeTruthy()
+        );
+        expect(
+            fetches.calls.filter((c) => c.url === '/api/usd-rate')
+        ).toHaveLength(1);
+        expect(localStorage.getItem('searcher:order')).toBe('mixed');
+        localStorage.removeItem('searcher:order');
+    });
+
     test('a pasted list link is read, and its cards take its place', async () => {
         const link = 'https://moxfield.com/decks/oEWXWHM5eEGMmopExLWRCA';
         fetches.respond(({ url }) =>

@@ -120,6 +120,67 @@ describe('CardSection', () => {
         ).toBe(true);
     });
 
+    test('players first: their section, then the shops under a divider of their own', () => {
+        const { container } = render(
+            <CardSection
+                result={result({ links: [auction, trader, offer()] })}
+                count={1}
+                order='players'
+            />
+        );
+        expect(dividers(container)).toEqual([
+            'Гравці та канали',
+            'Магазини',
+            'Аукціони'
+        ]);
+    });
+
+    test("mixed: one list by UAH, players at the NBU's rate, with a note naming it", () => {
+        const view = render(
+            <CardSection
+                result={result({
+                    links: [
+                        offer({ price: 150 }),
+                        offer({ price: 120 }),
+                        trader,
+                        auction
+                    ]
+                })}
+                count={1}
+                order='mixed'
+                nbu={{ rate: 41.62, date: '2026-12-21' }}
+            />
+        );
+        // no sellers' section: they're in the main list; auctions keep theirs
+        expect(dividers(view.container)).toEqual(['Аукціони']);
+        expect(
+            view.getByText(
+                /за курсом НБУ на 21\.12\.2026: \$1 = 41,62 ₴\. Ціни гравців і каналів — для орієнтиру/
+            )
+        ).toBeTruthy();
+        // $2 at 41.62 = 83 ₴, before the shop's 120 ₴, in the table's rows (the tiles repeat them)
+        const rows = view.getAllByRole('row').map((r) => r.textContent ?? '');
+        const at = (text: string) => rows.findIndex((r) => r.includes(text));
+        expect(at('83 ₴')).toBeGreaterThan(0);
+        expect(at('83 ₴')).toBeLessThan(at('120 ₴'));
+        expect(view.getAllByText('TCGplayer $2.00').length).toBeGreaterThan(0);
+        // the cheapest shop offer keeps the best price, not the cheaper player
+        const badge = view.getByText('Найкраща ціна').closest('.group')!;
+        expect(badge.textContent).toContain('120 ₴');
+    });
+
+    test("mixed without the NBU's rate: players without their own stay in dollars, and the note says why", () => {
+        const view = render(
+            <CardSection
+                result={result({ links: [offer(), trader] })}
+                count={1}
+                order='mixed'
+            />
+        );
+        expect(view.getByText(/Курс НБУ зараз недоступний/)).toBeTruthy();
+        expect(view.getAllByText('$2.00').length).toBeGreaterThan(0);
+    });
+
     test('with exact matches, other matches and Art Series start collapsed, and open on a click', () => {
         const view = render(
             <CardSection

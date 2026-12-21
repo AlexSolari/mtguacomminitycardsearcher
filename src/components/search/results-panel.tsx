@@ -1,6 +1,8 @@
 import { memo, useEffect, useMemo, useRef } from 'react';
 import type { SearchEntry } from '@/hooks/use-card-search';
+import { useNbuRate } from '@/hooks/use-nbu-rate';
 import { useOfferFilters } from '@/hooks/use-offer-filters';
+import { useOfferOrder } from '@/hooks/use-offer-order';
 import { usePlanView } from '@/hooks/use-plan-view';
 import {
     filterResult,
@@ -14,6 +16,7 @@ import { CardSectionSkeleton } from '@/components/search/card-section-skeleton';
 import { NotFoundSection } from '@/components/search/not-found-section';
 import { OfferFilters } from '@/components/search/offer-filters';
 import { OrderPlanner } from '@/components/search/order-planner';
+import { OrderToggle } from '@/components/search/order-toggle';
 import { SearchSummary } from '@/components/search/search-summary';
 import { ViewToggle, type ResultsView } from '@/components/search/view-toggle';
 
@@ -34,6 +37,8 @@ export const ResultsPanel = memo(function ResultsPanel({
     onViewChange: (view: ResultsView) => void;
 }) {
     const [filters, setFilters] = useOfferFilters();
+    const [order, setOrder] = useOfferOrder();
+    const nbu = useNbuRate(order === 'mixed');
     const [planOpen, showPlan, hidePlan] = usePlanView();
 
     const { filtered, languages, shops } = useMemo(() => {
@@ -93,6 +98,8 @@ export const ResultsPanel = memo(function ResultsPanel({
 
     const notFound = filtered.filter((e) => e.notFound);
     const shown = filtered.filter((e) => !e.notFound);
+    // the order is a choice only once there are players' or channels' offers to place
+    const hasSellers = shops.some(([shop, n]) => shop === 'traders' && n > 0);
 
     return (
         <>
@@ -102,12 +109,17 @@ export const ResultsPanel = memo(function ResultsPanel({
                     filtered={isFiltering(filters)}
                 />
                 <div className='flex flex-wrap items-start justify-between gap-2'>
-                    <OfferFilters
-                        filters={filters}
-                        onChange={setFilters}
-                        languages={languages}
-                        shops={shops}
-                    />
+                    <div className='flex flex-wrap items-center gap-2'>
+                        <OfferFilters
+                            filters={filters}
+                            onChange={setFilters}
+                            languages={languages}
+                            shops={shops}
+                        />
+                        {hasSellers && (
+                            <OrderToggle order={order} onChange={setOrder} />
+                        )}
+                    </div>
                     {viewToggle}
                 </div>
             </div>
@@ -121,6 +133,8 @@ export const ResultsPanel = memo(function ResultsPanel({
                             result={entry.result}
                             count={entry.count}
                             hidden={entry.hidden}
+                            order={hasSellers ? order : 'shops'}
+                            nbu={nbu}
                         />
                     ) : (
                         <CardSectionSkeleton

@@ -6,6 +6,13 @@ export const formatPrice = (price: number) =>
 export const formatUsd = (usd: number) =>
     `$${usd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
+// An exchange rate, UAH per USD, to the kopiyka: 41.6215 → "41,62"
+export const formatRate = (rate: number) =>
+    rate.toLocaleString('uk-UA', { maximumFractionDigits: 2 });
+
+// A calendar day as YYYY-MM-DD → "21.12.2026"; no time zone, it's already the day meant.
+export const formatDay = (day: string) => day.split('-').reverse().join('.');
+
 const DATE = new Intl.DateTimeFormat('uk', { dateStyle: 'medium' });
 export const formatDate = (ms: number) => DATE.format(ms);
 

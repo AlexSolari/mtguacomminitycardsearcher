@@ -1,5 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Check, ChevronDown, Languages, Store, X } from 'lucide-react';
+import {
+    Check,
+    ChevronDown,
+    Languages,
+    Sparkles,
+    Store,
+    X
+} from 'lucide-react';
+import { SelectMenu } from '@/components/search/select-menu';
 import { cn } from '@/lib/utils';
 import {
     isFiltering,
@@ -43,7 +51,21 @@ export function OfferFilters({
 
     return (
         <div className='flex flex-wrap items-center gap-2'>
-            <div role='radiogroup' aria-label='Фольга' className={group}>
+            {/* phones get a menu: the three segments and the other menus don't fit one row */}
+            <SelectMenu
+                label='Фольга'
+                icon={Sparkles}
+                value={filters.foil}
+                defaultValue='any'
+                options={FOIL_OPTIONS}
+                onChange={(foil) => set({ foil })}
+                className='sm:hidden'
+            />
+            <div
+                role='radiogroup'
+                aria-label='Фольга'
+                className={cn(group, 'max-sm:hidden')}
+            >
                 {FOIL_OPTIONS.map(({ value, label }) => (
                     <button
                         key={value}
