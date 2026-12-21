@@ -61,7 +61,7 @@ export function submittedMessage(
     ].join('\n');
 }
 
-// The message about lists the chat lists' feed added (ChatListLoader, ADR 0015): a load adds a few at most, from
+// The message about lists the chat lists' feed added (ChatFeedIngest, ADR 0015): a snapshot adds a few at most, from
 // posters who haven't signed in, so it's one message without the lists.
 export function chatListsMessage(added: number, pending: number): string {
     return [

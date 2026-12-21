@@ -1,0 +1,174 @@
+import { beforeEach, describe, expect, test } from 'bun:test';
+import { openDatabase } from '@/server/db/database';
+import { ListStore } from '@/server/lists/list-store';
+import {
+    ChatFeedIngest,
+    chatListEntry,
+    MAX_CHAT_LISTS
+} from '@/server/lists/chat-feed-ingest';
+import { captureLogs } from '../capture-logs';
+
+const logs = captureLogs();
+
+const ENTRY = {
+    telegramId: 500,
+    username: 'poster_1',
+    displayName: ' Poster ',
+    link: 'https://www.mtggoldfish.com/deck/6906342#paper',
+    postUrl: 'https://t.me/mtgtradeukraine/10',
+    chatTitle: 'Торговий майданчик MTG',
+    postedAt: 1_765_000_000_000
+};
+
+describe('chatListEntry', () => {
+    test('a well-formed entry, with its link parsed and its names trimmed', () => {
+        expect(chatListEntry(ENTRY)).toEqual({
+            ...ENTRY,
+            displayName: 'Poster',
+            link: { source: 'mtggoldfish', ref: '6906342' }
+        });
+    });
+
+    test.each<[string, unknown]>([
+        ['not an object', 'text'],
+        ['null', null],
+        [
+            'a link that is no list',
+            { ...ENTRY, link: 'https://example.com/deck/1' }
+        ],
+        [
+            'a private chat’s post',
+            { ...ENTRY, postUrl: 'https://t.me/c/1523138310/10' }
+        ],
+        [
+            'a post on another site',
+            { ...ENTRY, postUrl: 'https://example.com/a/10' }
+        ],
+        ['no username', { ...ENTRY, username: '' }],
+        ['a username with an @', { ...ENTRY, username: '@poster' }],
+        ['an id that is not a whole number', { ...ENTRY, telegramId: 1.5 }],
+        ['an id as text', { ...ENTRY, telegramId: '500' }],
+        ['no date', { ...ENTRY, postedAt: undefined }],
+        ['a blank name', { ...ENTRY, displayName: '  ' }],
+        ['a name too long', { ...ENTRY, displayName: 'x'.repeat(129) }],
+        ['no chat title', { ...ENTRY, chatTitle: undefined }]
+    ])('%s is refused', (_, value) => {
+        expect(chatListEntry(value)).toBeNull();
+    });
+});
+
+describe('ChatFeedIngest lists', () => {
+    let store: ListStore;
+    let added: number[];
+    let ingest: ChatFeedIngest;
+    let at: number;
+
+    beforeEach(() => {
+        store = new ListStore(openDatabase(':memory:'));
+        added = [];
+        ingest = new ChatFeedIngest(store, (n) => added.push(n));
+        at = 1_797_000_000_000;
+        logs.length = 0;
+    });
+
+    // a snapshot, each one newer than the last
+    const snapshot = (lists: unknown) => ({ generatedAt: ++at, lists });
+    const logged = (message: string) => logs.find((l) => l.message === message);
+
+    test('imports the snapshot’s lists for review, and tells how many were added', () => {
+        expect(ingest.accept(snapshot([ENTRY]))).toEqual({
+            result: 'accepted',
+            counts: { added: 1 },
+            channels: false
+        });
+        expect(store.withStatus('pending')).toMatchObject([
+            {
+                source: 'mtggoldfish',
+                ref: '6906342',
+                postUrl: ENTRY.postUrl,
+                joined: false
+            }
+        ]);
+        expect(added).toEqual([1]);
+        expect(logged('chat lists loaded')).toMatchObject({
+            lists: 1,
+            newUsers: 1,
+            added: 1
+        });
+    });
+
+    test('a list pushed again is reposted, and nobody is told', () => {
+        ingest.accept(snapshot([ENTRY]));
+        ingest.accept(snapshot([ENTRY]));
+        expect(added).toEqual([1]);
+        expect(
+            logs.filter((l) => l.message === 'chat lists loaded').at(-1)
+        ).toMatchObject({ reposted: 1, newUsers: 0 });
+    });
+
+    test('invalid lists are counted and left out', () => {
+        const done = ingest.accept(
+            snapshot([ENTRY, { ...ENTRY, link: 'nope' }, 'x'])
+        );
+        expect(done).toMatchObject({
+            counts: { added: 1, invalid: 2 }
+        });
+        expect(logged('chat lists loaded')).toMatchObject({ lists: 3 });
+    });
+
+    test('only the first MAX_CHAT_LISTS lists are read', () => {
+        ingest.accept(
+            snapshot(
+                Array.from({ length: MAX_CHAT_LISTS + 1 }, (_, i) => ({
+                    ...ENTRY,
+                    link: `https://www.mtggoldfish.com/deck/${i + 1}`
+                }))
+            )
+        );
+        expect(logged('chat feed has too many lists')).toMatchObject({
+            lists: MAX_CHAT_LISTS + 1,
+            kept: MAX_CHAT_LISTS
+        });
+        expect(logged('chat lists loaded')).toMatchObject({
+            lists: MAX_CHAT_LISTS
+        });
+    });
+
+    test.each<[string, Record<string, unknown>]>([
+        ['no lists', { generatedAt: 1 }],
+        ['lists that aren’t a list', { generatedAt: 1, lists: {} }],
+        ['no date', { lists: [] }],
+        ['a date as text', { generatedAt: 'now', lists: [] }],
+        ['a zero date', { generatedAt: 0, lists: [] }]
+    ])('%s is invalid, and changes nothing', (_, body) => {
+        expect(ingest.accept(body)).toEqual({ result: 'invalid' });
+        expect(store.withStatus('pending')).toEqual([]);
+    });
+
+    test('a snapshot not newer than the last is stale, and changes nothing', () => {
+        const first = snapshot([ENTRY]);
+        ingest.accept(first);
+        added.length = 0;
+        const other = {
+            ...ENTRY,
+            link: 'https://www.mtggoldfish.com/deck/7'
+        };
+        expect(
+            ingest.accept({ generatedAt: first.generatedAt, lists: [other] })
+        ).toEqual({ result: 'stale' });
+        expect(
+            ingest.accept({
+                generatedAt: first.generatedAt - 5,
+                lists: [other]
+            })
+        ).toEqual({ result: 'stale' });
+        expect(added).toEqual([]);
+        expect(store.withStatus('pending')).toHaveLength(1);
+        expect(ingest.accept(snapshot([other])).result).toBe('accepted');
+    });
+
+    test('idle resolves at once when no channels are queued', async () => {
+        ingest.accept(snapshot([ENTRY]));
+        await ingest.idle();
+    });
+});

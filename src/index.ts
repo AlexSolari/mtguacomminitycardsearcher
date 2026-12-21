@@ -50,7 +50,11 @@ import { CrawloraClient } from '@/server/lists/crawlora-client';
 import { ListReader } from '@/server/lists/list-reader';
 import { listImportHandler } from '@/server/lists/list-import-route';
 import { ListRefresher } from '@/server/lists/list-refresher';
-import { ChatListLoader } from '@/server/lists/chat-list-loader';
+import {
+    ChatFeedIngest,
+    MAX_CHAT_FEED_BYTES
+} from '@/server/lists/chat-feed-ingest';
+import { chatFeedHandler } from '@/server/lists/chat-feed-route';
 import { WatchStore } from '@/server/watches/watch-store';
 import { watchesHandlers } from '@/server/watches/watches-route';
 import { WatchChecker } from '@/server/watches/watch-checker';
@@ -183,27 +187,32 @@ const channelAdmin = channelsHandlers(channelStore, auth, {
 const admin = adminHandlers(listStore, users, auth, {
     onDue: (ids) => void refresher.run(ids)
 });
-// Imports the lists posted in public trade chats from the chats' bot's feed, hourly, for review (ADR 0015)
+// Takes the snapshots the chats' bot pushes: lists posted in public trade chats, for review (ADR 0015), and the
+// channels' offers (ADR 0020). The key is the one the bot sends (ADR 0022).
 const chatListsKey = process.env.CHATLISTS_API_KEY?.trim();
-if (chatListsKey)
-    new ChatListLoader(
-        listStore,
-        chatListsKey,
-        (added) =>
-            void notifier?.chatListsAdded(
-                added,
-                listStore.withStatus('pending').length
-            ),
-        undefined,
-        {
-            store: channelStore,
-            names,
-            images: listPrices,
-            onNewChannels: (channels) =>
-                logger.info('sale channel waiting for review', { channels })
-        }
-    ).start();
-else
+const chatFeed = chatListsKey
+    ? chatFeedHandler(
+          new ChatFeedIngest(
+              listStore,
+              (added) =>
+                  void notifier?.chatListsAdded(
+                      added,
+                      listStore.withStatus('pending').length
+                  ),
+              {
+                  store: channelStore,
+                  names,
+                  images: listPrices,
+                  onNewChannels: (channels) =>
+                      logger.info('sale channel waiting for review', {
+                          channels
+                      })
+              }
+          ),
+          chatListsKey
+      )
+    : null;
+if (!chatFeed)
     logger.info('chat lists import is off', {
         reason: 'CHATLISTS_API_KEY is not set'
     });
@@ -248,8 +257,9 @@ const server = serve({
     // a row (CartOn's next pages and offer lists). The shop timeouts are what bound a search; this only mustn't cut in first.
     idleTimeout: 120,
 
-    // Far above any real request; Bun's default is 128 MB (ADR 0004).
-    maxRequestBodySize: 1024 * 1024,
+    // Far above any real request but the chats' bot's snapshot (MAX_CHAT_FEED_BYTES, ADR 0022); routes that read
+    // through readText / readJson cap their own bodies lower. Bun's default is 128 MB (ADR 0004).
+    maxRequestBodySize: MAX_CHAT_FEED_BYTES,
 
     routes: {
         '/*': index,
@@ -284,6 +294,16 @@ const server = serve({
         '/api/import-list': {
             POST: (req, server) =>
                 importList(req, clientId(req, server.requestIP(req)?.address))
+        },
+
+        '/api/chat-feed': {
+            POST: (req, server) =>
+                chatFeed
+                    ? chatFeed(
+                          req,
+                          clientId(req, server.requestIP(req)?.address)
+                      )
+                    : Response.json({ error: 'Not found' }, { status: 404 })
         },
 
         '/api/auth/login': { GET: (req) => auth.login(req) },

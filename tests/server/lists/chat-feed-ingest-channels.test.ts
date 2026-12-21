@@ -1,17 +1,16 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
 import { openDatabase } from '@/server/db/database';
 import {
-    CHAT_LISTS_URL,
-    ChatListLoader,
+    ChatFeedIngest,
     MAX_CHANNEL_OFFERS,
+    WIPE_GUARD_MIN,
     channelOfferEntry,
     channelUnclearEntry
-} from '@/server/lists/chat-list-loader';
+} from '@/server/lists/chat-feed-ingest';
 import { ChannelStore } from '@/server/lists/channel-store';
 import { ListStore } from '@/server/lists/list-store';
 import type { ResolvedName } from '@/server/scryfall/name-resolver';
 import { captureLogs } from '../capture-logs';
-import { fakeApiClient } from '../fake-client';
 
 const logs = captureLogs();
 
@@ -27,6 +26,15 @@ const OFFER = {
     channelTitle: 'MTG Tradepost',
     postedAt: 1_797_000_000_000,
     editedAt: null
+};
+const LIST = {
+    telegramId: 500,
+    username: 'poster_1',
+    displayName: 'Poster',
+    link: 'https://www.mtggoldfish.com/deck/6906342#paper',
+    postUrl: 'https://t.me/mtgtradeukraine/10',
+    chatTitle: 'Торговий майданчик MTG',
+    postedAt: 1_765_000_000_000
 };
 const UNCLEAR = {
     postUrl: 'https://t.me/mtg_tradepost/3418',
@@ -118,14 +126,40 @@ describe('channelUnclearEntry', () => {
     });
 });
 
-describe('ChatListLoader with channels', () => {
+describe('ChatFeedIngest with channels', () => {
     let db: ReturnType<typeof openDatabase>;
     let channels: ChannelStore;
-    let feed: () => unknown;
+    let feed: () => Record<string, unknown>;
     let resolved: (name: string) => ResolvedName;
     let asked: string[][];
     let newChannels: string[][];
-    let loader: ChatListLoader;
+    let ingest: ChatFeedIngest;
+    let at: number;
+
+    const names = () => ({
+        resolve: async (name: string) => resolved(name),
+        resolveAll: (list: string[]) => {
+            asked.push(list);
+            return list.map(async (name) => resolved(name));
+        }
+    });
+    const ingestWith = (extra: object = {}, namesOf = names()) =>
+        new ChatFeedIngest(new ListStore(db), () => {}, {
+            store: channels,
+            names: namesOf,
+            ...extra
+        });
+    // pushes a snapshot, each newer than the last, and waits for its channels to be applied
+    const push = async (body = feed(), to = ingest) => {
+        const outcome = to.accept({ generatedAt: ++at, ...body });
+        await to.idle();
+        return outcome;
+    };
+    const offers = (n: number) =>
+        Array.from({ length: n }, (_, i) => ({
+            ...OFFER,
+            postUrl: `https://t.me/mtg_tradepost/${3000 + i}`
+        }));
 
     beforeEach(() => {
         db = openDatabase(':memory:');
@@ -138,34 +172,20 @@ describe('ChatListLoader with channels', () => {
                 : { name, fullName: name };
         asked = [];
         newChannels = [];
-        const client = fakeApiClient(new URL(CHAT_LISTS_URL).origin, {
-            fetchJson: async () => feed()
+        at = 1_797_000_000_000;
+        ingest = ingestWith({
+            onNewChannels: (c: string[]) => newChannels.push(c)
         });
-        const names = {
-            resolve: async (name: string) => resolved(name),
-            resolveAll: (list: string[]) => {
-                asked.push(list);
-                return list.map(async (name) => resolved(name));
-            }
-        };
-        loader = new ChatListLoader(
-            new ListStore(db),
-            'key',
-            () => {},
-            client,
-            {
-                store: channels,
-                names,
-                onNewChannels: (c) => newChannels.push(c)
-            }
-        );
         logs.length = 0;
     });
 
     const logged = (message: string) => logs.find((l) => l.message === message);
 
     test('stores the offers and unclear posts, and says which channel is new', async () => {
-        await loader.load();
+        expect(await push()).toMatchObject({
+            result: 'accepted',
+            channels: true
+        });
         expect(asked).toEqual([['Stormwing Entity']]);
         expect(newChannels).toEqual([['mtg_tradepost']]);
         expect(channels.channels()).toMatchObject([
@@ -182,9 +202,56 @@ describe('ChatListLoader with channels', () => {
             invalid: 0,
             newChannels: 1
         });
-        // loaded again: not new any more
-        await loader.load();
+        // pushed again: not new any more
+        await push();
         expect(newChannels).toHaveLength(1);
+    });
+
+    test('the answer comes before the names are placed', async () => {
+        let release = () => {};
+        const gate = new Promise<void>((r) => (release = r));
+        const slow = ingestWith(
+            {},
+            {
+                resolve: async (name) => resolved(name),
+                resolveAll: (list) =>
+                    list.map(async (name) => (await gate, resolved(name)))
+            }
+        );
+        slow.accept({ generatedAt: ++at, ...feed() });
+        expect(channels.channels()).toEqual([]);
+        release();
+        await slow.idle();
+        expect(channels.channels()).toHaveLength(1);
+    });
+
+    test('snapshots that arrive while one is being placed: only the newest is applied after it', async () => {
+        let release = () => {};
+        const gate = new Promise<void>((r) => (release = r));
+        const seen: string[][] = [];
+        const slow = ingestWith(
+            {},
+            {
+                resolve: async (name) => resolved(name),
+                resolveAll: (list) => {
+                    seen.push(list);
+                    return list.map(
+                        async (name) => (await gate, resolved(name))
+                    );
+                }
+            }
+        );
+        const body = (name: string) => ({
+            lists: [],
+            offers: [{ ...OFFER, name }],
+            unclear: []
+        });
+        slow.accept({ generatedAt: ++at, ...body('Stormwing Entity') });
+        slow.accept({ generatedAt: ++at, ...body('Sol Ring') });
+        slow.accept({ generatedAt: ++at, ...body('Mana Crypt') });
+        release();
+        await slow.idle();
+        expect(seen).toEqual([['Stormwing Entity'], ['Mana Crypt']]);
     });
 
     test('an offer’s card nothing could place becomes an unclear post, name-not-found', async () => {
@@ -193,7 +260,7 @@ describe('ChatListLoader with channels', () => {
             offers: [{ ...OFFER, name: 'Мистик' }],
             unclear: []
         });
-        await loader.load();
+        await push();
         expect(channels.channels()[0]).toMatchObject({
             offers: 0,
             unclear: [
@@ -209,13 +276,13 @@ describe('ChatListLoader with channels', () => {
         });
     });
 
-    test('a moderator’s pick for an unclear post survives every load while the post stays unclear', async () => {
+    test('a moderator’s pick for an unclear post survives every push while the post stays unclear', async () => {
         feed = () => ({
             lists: [],
             offers: [{ ...OFFER, name: 'Мистик' }],
             unclear: [UNCLEAR]
         });
-        await loader.load();
+        await push();
         channels.review('mtg_tradepost', 'approved');
         channels.pick(
             {
@@ -230,12 +297,12 @@ describe('ChatListLoader with channels', () => {
             },
             1
         );
-        await loader.load();
-        await loader.load();
+        await push();
+        await push();
         expect(channels.offers('Sol Ring')).toHaveLength(1);
         // the owner sold it and deleted the post: the pick goes with it
         feed = () => ({ lists: [], offers: [], unclear: [] });
-        await loader.load();
+        await push();
         expect(channels.offers('Sol Ring')).toEqual([]);
     });
 
@@ -245,52 +312,48 @@ describe('ChatListLoader with channels', () => {
             offers: [OFFER, { ...OFFER, priceUah: 0 }],
             unclear: [UNCLEAR, null]
         });
-        await loader.load();
+        await push();
         expect(logged('channel offers loaded')).toMatchObject({
             offers: 1,
             invalid: 2
         });
     });
 
-    test('an approved channel’s sold cards leave with the next load', async () => {
-        await loader.load();
+    test('an approved channel’s sold cards leave with the next push', async () => {
+        await push();
         channels.review('mtg_tradepost', 'approved');
         expect(channels.offers('Stormwing Entity')).toHaveLength(1);
         feed = () => ({ lists: [], offers: [], unclear: [] });
-        await loader.load();
+        await push();
         expect(channels.offers('Stormwing Entity')).toEqual([]);
     });
 
-    test('a feed without offers (an older bot) replaces nothing', async () => {
-        await loader.load();
+    test('a snapshot without offers (an older bot) replaces nothing', async () => {
+        await push();
         channels.review('mtg_tradepost', 'approved');
-        feed = () => ({ lists: [] });
-        await loader.load();
+        expect(await push({ lists: [] })).toMatchObject({ channels: false });
         expect(channels.offers('Stormwing Entity')).toHaveLength(1);
-        feed = () => ({ lists: [], offers: 'x', unclear: [] });
-        await loader.load();
+        await push({ lists: [], offers: 'x', unclear: [] });
         expect(channels.offers('Stormwing Entity')).toHaveLength(1);
     });
 
-    test('names Scryfall couldn’t be asked about replace nothing, and the next load tries again', async () => {
-        await loader.load();
+    test('names Scryfall couldn’t be asked about replace nothing, and the next push tries again', async () => {
+        await push();
         channels.review('mtg_tradepost', 'approved');
         resolved = (name) => ({ name, fullName: name, unavailable: true });
+        // nothing to resolve: an empty snapshot still replaces
         feed = () => ({ lists: [], offers: [], unclear: [] });
-        // nothing to resolve: an empty feed still replaces
-        await loader.load();
+        await push();
         expect(channels.offers('Stormwing Entity')).toEqual([]);
 
         feed = () => ({ lists: [], offers: [OFFER], unclear: [] });
-        await loader.load();
+        await push();
         expect(channels.offers('Stormwing Entity')).toEqual([]);
         expect(
             logged('channel offers not loaded, card names unavailable')
-        ).toMatchObject({
-            offers: 1
-        });
+        ).toMatchObject({ offers: 1 });
         resolved = (name) => ({ name, fullName: name, foundBy: 'index' });
-        await loader.load();
+        await push();
         expect(channels.offers('Stormwing Entity')).toHaveLength(1);
     });
 
@@ -303,33 +366,98 @@ describe('ChatListLoader with channels', () => {
             ),
             unclear: []
         });
-        await loader.load();
+        await push();
         expect(asked[0]).toHaveLength(MAX_CHANNEL_OFFERS);
     });
 
-    test('a failure of the name lookup is a warning, and the load still finishes', async () => {
-        const failing = new ChatListLoader(
-            new ListStore(db),
-            'key',
-            () => {},
-            fakeApiClient(new URL(CHAT_LISTS_URL).origin, {
-                fetchJson: async () => feed()
-            }),
+    test('a failure of the name lookup is a warning, and the snapshot’s lists are in anyway', async () => {
+        const failing = ingestWith(
+            {},
             {
-                store: channels,
-                names: {
-                    resolve: async () => {
+                resolve: async () => {
+                    throw new Error('boom');
+                },
+                resolveAll: (list) =>
+                    list.map(async () => {
                         throw new Error('boom');
-                    },
-                    resolveAll: (list) =>
-                        list.map(async () => {
-                            throw new Error('boom');
-                        })
-                }
+                    })
             }
         );
-        await failing.load();
+        const body = { ...feed(), lists: [LIST] };
+        expect(await push(body, failing)).toMatchObject({
+            counts: { added: 1 }
+        });
         expect(logged('channel offers failed')).toBeDefined();
+    });
+
+    describe('wipe guard', () => {
+        const stock = async (n: number) => {
+            feed = () => ({ lists: [], offers: offers(n), unclear: [] });
+            await push();
+            channels.review('mtg_tradepost', 'approved');
+            expect(channels.offerCount()).toBe(n);
+            logs.length = 0;
+        };
+
+        test('an empty snapshot over a stocked channel is refused, with its lists left out too', async () => {
+            await stock(WIPE_GUARD_MIN);
+            const outcome = await push({
+                lists: [LIST],
+                offers: [],
+                unclear: []
+            });
+            expect(outcome).toEqual({
+                result: 'refused',
+                stored: WIPE_GUARD_MIN,
+                incoming: 0
+            });
+            expect(channels.offerCount()).toBe(WIPE_GUARD_MIN);
+            expect(new ListStore(db).withStatus('pending')).toEqual([]);
+            expect(logged('chat feed snapshot refused as a wipe')?.level).toBe(
+                'error'
+            );
+        });
+
+        test('losing more than half is refused; half or fewer lost passes', async () => {
+            await stock(10);
+            expect(
+                (await push({ lists: [], offers: offers(4), unclear: [] }))
+                    .result
+            ).toBe('refused');
+            expect(
+                (await push({ lists: [], offers: offers(5), unclear: [] }))
+                    .result
+            ).toBe('accepted');
+            expect(channels.offerCount()).toBe(5);
+        });
+
+        test('a refused snapshot isn’t counted: the same date can be pushed again, forced', async () => {
+            await stock(WIPE_GUARD_MIN);
+            const wipe = { lists: [], offers: [], unclear: [] };
+            at++;
+            expect(ingest.accept({ generatedAt: at, ...wipe }).result).toBe(
+                'refused'
+            );
+            expect(
+                ingest.accept({ generatedAt: at, ...wipe, force: true }).result
+            ).toBe('accepted');
+            await ingest.idle();
+            expect(channels.offerCount()).toBe(0);
+        });
+
+        test('below WIPE_GUARD_MIN a channel may sell out freely', async () => {
+            await stock(WIPE_GUARD_MIN - 1);
+            expect(
+                (await push({ lists: [], offers: [], unclear: [] })).result
+            ).toBe('accepted');
+            expect(channels.offerCount()).toBe(0);
+        });
+
+        test('a snapshot without offers is not a wipe', async () => {
+            await stock(WIPE_GUARD_MIN);
+            expect((await push({ lists: [] })).result).toBe('accepted');
+            expect(channels.offerCount()).toBe(WIPE_GUARD_MIN);
+        });
     });
 
     describe('images', () => {
@@ -337,24 +465,7 @@ describe('ChatListLoader with channels', () => {
             price: (
                 cards: { name: string }[]
             ) => Promise<{ name: string; image?: string }[]>;
-        }) =>
-            new ChatListLoader(
-                new ListStore(db),
-                'key',
-                () => {},
-                fakeApiClient(new URL(CHAT_LISTS_URL).origin, {
-                    fetchJson: async () => feed()
-                }),
-                {
-                    store: channels,
-                    names: {
-                        resolve: async (name: string) => resolved(name),
-                        resolveAll: (list: string[]) =>
-                            list.map(async (name) => resolved(name))
-                    },
-                    images: images as never
-                }
-            );
+        }) => ingestWith({ images: images as never });
 
         test('each distinct card is asked for once, and its offers get Scryfall’s image', async () => {
             feed = () => ({
@@ -366,15 +477,18 @@ describe('ChatListLoader with channels', () => {
                 unclear: []
             });
             const asked: string[][] = [];
-            await loaderWith({
-                price: async (cards) => {
-                    asked.push(cards.map((c) => c.name));
-                    return cards.map((c) => ({
-                        ...c,
-                        image: `https://cards.scryfall.io/${c.name}.jpg`
-                    }));
-                }
-            }).load();
+            await push(
+                feed(),
+                loaderWith({
+                    price: async (cards) => {
+                        asked.push(cards.map((c) => c.name));
+                        return cards.map((c) => ({
+                            ...c,
+                            image: `https://cards.scryfall.io/${c.name}.jpg`
+                        }));
+                    }
+                })
+            );
             expect(asked).toEqual([['Stormwing Entity']]);
             channels.review('mtg_tradepost', 'approved');
             expect(
@@ -386,15 +500,18 @@ describe('ChatListLoader with channels', () => {
         });
 
         test('a card Scryfall has no image for, or no answer, still gets its offer, without one', async () => {
-            await loaderWith({ price: async (cards) => cards }).load();
+            await push(feed(), loaderWith({ price: async (cards) => cards }));
             channels.review('mtg_tradepost', 'approved');
             expect(channels.offers('Stormwing Entity')[0]!.image).toBeNull();
 
-            await loaderWith({
-                price: async () => {
-                    throw new Error('unavailable');
-                }
-            }).load();
+            await push(
+                feed(),
+                loaderWith({
+                    price: async () => {
+                        throw new Error('unavailable');
+                    }
+                })
+            );
             expect(channels.offers('Stormwing Entity')).toHaveLength(1);
             expect(
                 logged('channel offers loaded without images')
@@ -404,23 +521,17 @@ describe('ChatListLoader with channels', () => {
         test('nothing to look up, no request', async () => {
             feed = () => ({ lists: [], offers: [], unclear: [UNCLEAR] });
             let calls = 0;
-            await loaderWith({
-                price: async (cards) => (calls++, cards)
-            }).load();
+            await push(
+                feed(),
+                loaderWith({ price: async (cards) => (calls++, cards) })
+            );
             expect(calls).toBe(0);
         });
     });
 
-    test('without channels configured the feed’s offers are ignored', async () => {
-        const plain = new ChatListLoader(
-            new ListStore(db),
-            'key',
-            () => {},
-            fakeApiClient(new URL(CHAT_LISTS_URL).origin, {
-                fetchJson: async () => feed()
-            })
-        );
-        await plain.load();
+    test('without channels configured the snapshot’s offers are ignored', async () => {
+        const plain = new ChatFeedIngest(new ListStore(db), () => {});
+        expect(await push(feed(), plain)).toMatchObject({ channels: false });
         expect(channels.channels()).toEqual([]);
     });
 });

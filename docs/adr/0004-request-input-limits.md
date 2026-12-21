@@ -14,7 +14,7 @@ A chunked body has no Content-Length, and a client can send one that lies. `read
 
 ### 2. A global body cap well above real requests, and a smaller cap per route
 
-Bun's default `maxRequestBodySize` is 128 MB. It's set to 1 MB: a search of 100 names is about 15 KB, other bodies a few KB. Routes that read through `readText` / `readJson` cap their own bodies much lower: a click is a few short fields, so 1 KB (`MAX_CLICK_BYTES`); lists' and moderation bodies 2 KB (`MAX_BODY_BYTES`). Where: `src/index.ts` (`maxRequestBodySize`), `src/server/search/click-route.ts`, `src/server/lists/lists-route.ts`, `src/server/lists/admin-route.ts`.
+Bun's default `maxRequestBodySize` is 128 MB. It's set to 1 MB (4 MB since ADR 0022, for the chats' bot's snapshot; the routes below still cap themselves): a search of 100 names is about 15 KB, other bodies a few KB. Routes that read through `readText` / `readJson` cap their own bodies much lower: a click is a few short fields, so 1 KB (`MAX_CLICK_BYTES`); lists' and moderation bodies 2 KB (`MAX_BODY_BYTES`). Where: `src/index.ts` (`maxRequestBodySize`), `src/server/search/click-route.ts`, `src/server/lists/lists-route.ts`, `src/server/lists/admin-route.ts`.
 
 ### 3. Names that can't be cards are never searched
 

@@ -25,7 +25,7 @@ import { logger } from '@/server/observability/logger';
 const USERNAME = /^[a-z][a-z0-9_]{3,31}$/;
 const POST = /^https:\/\/t\.me\/[A-Za-z][A-Za-z0-9_]{3,31}\/\d{1,12}$/;
 const MAX_NAME = 128;
-// the feed's captions are cut to this (chat-list-loader.ts)
+// the feed's captions are cut to this (chat-feed-ingest.ts)
 const MAX_CAPTION = 1000;
 
 const pickError = (code: PickError, status: number) =>

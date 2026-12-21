@@ -77,7 +77,7 @@ Signing in needs a Telegram bot with Login Widget set up in @BotFather, with `<s
 | `TELEGRAM_CLIENT_ID`, `TELEGRAM_CLIENT_SECRET` | the bot's client ID and secret; without them sign-in is off and the rest of the site works       |
 | `ADMIN_TELEGRAM_IDS`                           | comma-separated numeric Telegram ids of the moderators                                           |
 | `TELEGRAM_BOT_TOKEN`                           | the bot's API token; the bot messages moderators about new lists, and users about watched cards  |
-| `CHATLISTS_API_KEY`                            | the trade chats' bot's feed key; without it lists from chats aren't imported                     |
+| `CHATLISTS_API_KEY`                            | the key the trade chats' bot sends when it pushes its feed; without it lists from chats aren't taken |
 | `CRAWLORA_API_KEY`                             | Crawlora's key, for MTGGoldfish lists; without it they're read from MTGGoldfish, which refuses   |
 | `PUBLIC_URL`                                   | the site's address for the redirect; defaults to Railway's domain, else `http://localhost:$PORT` |
 | `DB_PATH`                                      | the database file; Magic World's saved inventory goes in the same folder                         |
@@ -86,7 +86,7 @@ Telegram may not accept a `localhost` redirect; a tunnel (VS Code's port forward
 For the messages, each moderator (and each user watching cards) presses Start in the bot once: a bot can't write to someone who hasn't.
 With the token set, `bun dev` checks the watches in the local database against the real shops every 10 minutes.
 `bun dev` reads approved lists in the local database from MTGGoldfish, ManaBox and Moxfield, so keep experiments to a few lists.
-With `CHATLISTS_API_KEY` set, it also loads the chats' lists at each start (each `bun dev` reload) and hourly, and messages moderators when that adds lists for review.
+With `CHATLISTS_API_KEY` set, `POST /api/chat-feed` takes the chats' bot's snapshots (`X-API-Key`), and moderators are messaged when one adds lists for review. Point the bot's `SITE_FEED_URL` at your `bun dev` to try it.
 
 ### Production
 
@@ -194,7 +194,7 @@ src/
     lists/                  traders' lists: /api/lists (lists-route.ts) and /api/admin (admin-route.ts), links,
                             parsers (MTGGoldfish, ManaBox, Moxfield), storage (list-store.ts), nightly refresh,
                             Scryfall prices, search (trader-list-searcher.ts), moderators' notifications,
-                            lists from trade chats (chat-list-loader.ts), the search's list import
+                            lists from trade chats (chat-feed-ingest.ts, chat-feed-route.ts), the search's list import
                             (list-import-route.ts: POST /api/import-list)
     watches/                card watches: /api/watches (watches-route.ts), storage (watch-store.ts), the checker
                             (watch-checker.ts) and the bot's messages (watch-notifier.ts)

@@ -28,11 +28,13 @@ The bot's feed keeps:
 - lists in a post the poster wrote, not a forward, whose sender may not own the list;
 - lists the source doesn't report as gone.
 
-The server checks again what it can: the post link's shape (`PUBLIC_POST`), the username and the list link (`chatListEntry` in `src/server/lists/chat-list-loader.ts`).
+The server checks again what it can: the post link's shape (`PUBLIC_POST`), the username and the list link (`chatListEntry` in `src/server/lists/chat-feed-ingest.ts`).
 
 Only those fields leave the bot's database. The message text, other senders and the raw Telegram objects stay with the bot.
 
 ### 3. The site loads the bot's feed hourly, and every list is reviewed
+
+_Superseded in how the feed arrives: the bot pushes it since ADR 0022. The rest of this section (imports only add, skipped posters, review) still holds, with "a load" read as "a snapshot"._
 
 The bot doesn't write to the site: it publishes the lists as a JSON feed (`CHAT_LISTS_URL`, behind `X-API-Key` = `CHATLISTS_API_KEY`), and `ChatListLoader` reads it at start and then hourly (in-process `Bun.cron`), one small request. Without the key the import is off.
 
@@ -40,7 +42,7 @@ chz.name goes offline in power outages while the bot keeps recording posts, so a
 
 A moderator uploading an exported file was the first version. It needed someone to run the export and remember to upload, so lists reached review days late, when the 30 days below had partly run out.
 
-Where: `ChatListLoader` in `src/server/lists/chat-list-loader.ts`, `ListStore.importFromChat`.
+Where: `ChatFeedIngest` in `src/server/lists/chat-feed-ingest.ts` (`ChatListLoader` until ADR 0022), `ListStore.importFromChat`.
 
 ### 4. A list from a chat shows for 30 days after its latest post, until its poster signs in
 

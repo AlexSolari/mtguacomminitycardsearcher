@@ -66,7 +66,7 @@ export type ListOffer = {
     joined: boolean; // the owner has signed in
 };
 
-// A list posted in a public Telegram chat, to import (ChatListLoader, ADR 0015).
+// A list posted in a public Telegram chat, to import (ChatFeedIngest, ADR 0015).
 export type ChatListEntry = {
     telegramId: number;
     username: string;

@@ -13,13 +13,14 @@ import type { ListPrices } from '@/server/lists/list-prices';
 import type { NameResolver } from '@/server/scryfall/name-resolver';
 import { parseListLink } from '@/server/lists/list-link';
 import { MAX_LISTS_PER_USER } from '@/server/lists/lists-route';
-import { HttpError, ShopClient } from '@/server/outbound/shop-client';
 import { logger } from '@/server/observability/logger';
 
-// Loads the sale lists that the trade chats' bot finds in public Telegram chats (ADR 0015) from its feed, hourly, and
-// imports them for review. The feed (CHAT_LISTS_URL) needs `X-API-Key`; without it, it answers 404.
+// Takes the snapshots the trade chats' bot pushes (POST /api/chat-feed, chat-feed-route.ts, ADR 0022): the sale
+// lists it finds in public Telegram chats (ADR 0015), imported for review, and the offers of public sale channels
+// (ADR 0020). The bot sends everything it knows each time.
 //
-//   {"lists": [{"telegramId": 2061…, "username": "poster", "displayName": "Poster",
+//   {"generatedAt": 1797113500000, "force": false,
+//    "lists": [{"telegramId": 2061…, "username": "poster", "displayName": "Poster",
 //               "link": "https://manabox.app/decks/AaAH…", "postUrl": "https://t.me/mtgtradeukraine/104961",
 //               "chatTitle": "Торговий майданчик MTG", "postedAt": 1797113463000}, …],
 //    "offers": [{"name": "Stormwing Entity", "quantity": 4, "priceUah": 15, "foil": false, "language": null,
@@ -27,19 +28,18 @@ import { logger } from '@/server/observability/logger';
 //                "channelTitle": "MTG Tradepost", "postedAt": 1797000000000, "editedAt": null}, …],
 //    "unclear": [{"postUrl": "https://t.me/mtg_tradepost/3418", "channel": "mtg_tradepost", "caption": "…",
 //                 "reason": "mixed-lot", "postedAt": 1797000000000}, …]}
-// `offers` and `unclear` are the single-card offers of public sale channels (ADR 0020). Unlike the lists, a good
-// load replaces them: the channel's owner deletes a post when the card is sold.
+// `offers` and `unclear` are the single-card offers of public sale channels. Unlike the lists, a good snapshot
+// replaces them: the channel's owner deletes a post when the card is sold. `generatedAt` is when the bot made it.
+// A snapshot that isn't newer than the last one taken (a retry that arrives late) is ignored. One that would wipe
+// the channels' offers (WIPE_GUARD_MIN) is refused, unless the bot sets `force`.
 
-export const CHAT_LISTS_URL = 'https://chz.name/tradechat_posts.json';
+// The biggest body the route reads: 500 lists, 2000 offers and 500 captions come to about 2 MB.
+export const MAX_CHAT_FEED_BYTES = 4 * 1024 * 1024;
 // The feed's lists past this many are left out: they're newest first, and a few hundred bytes each.
 export const MAX_CHAT_LISTS = 500;
-// At 23 minutes past each hour, away from the list refresher's and the watch checker's ticks
-export const CHAT_LISTS_CRON = '23 * * * *';
-
-// chz.name goes offline in power outages, while the bot keeps recording posts, so a failed load is only a warning:
-// the next load after it's back imports what it missed. A run this long (hourly: 6 hours) is an error once, which
-// reaches Sentry, so a feed down for days or a key that stopped working gets noticed.
-export const FAILURES_TO_ALERT = 6;
+// With this many offers stored, a snapshot with fewer than half as many is refused as a wipe. Below it a channel
+// may sell out freely. Worth refusing: a bot whose parser broke would otherwise empty the channels' stock.
+export const WIPE_GUARD_MIN = 10;
 
 // A list in the feed, as the bot writes it.
 type ChatList = {
@@ -197,7 +197,7 @@ export function channelUnclearEntry(
 // What loading channel offers needs: where they go, and how card names are placed (the name resolver, so the index
 // answers most and Scryfall the rest, within its limits).
 export type ChannelFeed = {
-    store: Pick<ChannelStore, 'replaceAll'>;
+    store: Pick<ChannelStore, 'replaceAll' | 'offerCount'>;
     names: Required<NameResolver>;
     // gives the cards their Scryfall images (the lists' prices, which cache a day); without it, offers have none
     images?: Pick<ListPrices, 'price'>;
@@ -205,84 +205,65 @@ export type ChannelFeed = {
     onNewChannels?: (channels: string[]) => void;
 };
 
-type Schedule = (
-    cron: string,
-    handler: () => unknown,
-    options: { tz: string }
-) => { stop(): unknown };
-
-// Told when a load added lists for review, with how many.
+// Told when a snapshot added lists for review, with how many.
 type OnAdded = (added: number) => void;
 
-export class ChatListLoader {
-    private job: { stop(): unknown } | undefined;
+// The channels' part of a snapshot, checked, and how many entries it held before.
+type ChannelSnapshot = {
+    offers: RawChannelOffer[];
+    unclear: ChannelUnclearEntry[];
+    rawOffers: number;
+    rawUnclear: number;
+};
+
+export type Accepted =
+    | { result: 'invalid' }
+    // not newer than the last snapshot taken
+    | { result: 'stale' }
+    | { result: 'refused'; stored: number; incoming: number }
+    | {
+          result: 'accepted';
+          counts: Partial<Record<ChatImportOutcome | 'invalid', number>>;
+          // whether the channels' offers were queued to replace what's stored
+          channels: boolean;
+      };
+
+export class ChatFeedIngest {
+    // the newest snapshot taken; a restart starts over
+    private lastGeneratedAt = 0;
+    // the channels' part waiting its turn (only the latest matters), and the pass working through them
+    private queued: ChannelSnapshot | null = null;
     private running: Promise<void> | null = null;
-    // Failed loads in a row since the last good one; a restart starts over.
-    private failures = 0;
 
     constructor(
         private readonly store: Pick<ListStore, 'importFromChat'>,
-        private readonly apiKey: string,
         private readonly onAdded: OnAdded,
-        private readonly client = new ShopClient(
-            new URL(CHAT_LISTS_URL).origin
-        ),
         private readonly channels?: ChannelFeed
     ) {}
 
-    // Loads at once, then hourly. Under `bun --hot`, Bun stops the job before each reload, so reloads don't pile
-    // up loaders.
-    start(
-        schedule: Schedule = (cron, handler, options) =>
-            Bun.cron(cron, handler, options)
-    ) {
-        this.job ??= schedule(CHAT_LISTS_CRON, () => this.load(), {
-            tz: 'Europe/Kyiv'
-        });
-        void this.load();
-    }
-
-    stop() {
-        this.job?.stop();
-        this.job = undefined;
-    }
-
-    // One load; while one is going, its promise. Never rejects: the cron job doesn't wait for it.
-    load(): Promise<void> {
-        this.running ??= this.loadOnce().finally(() => {
-            this.running = null;
-        });
-        return this.running;
-    }
-
-    private async loadOnce() {
-        let feed: unknown;
-        try {
-            feed = await this.client.fetchJson(
-                this.client.url(new URL(CHAT_LISTS_URL).pathname),
-                { headers: { 'X-API-Key': this.apiKey } }
-            );
-        } catch (err) {
-            // the feed hides itself from a wrong key behind a 404
-            if (
-                err instanceof HttpError &&
-                [401, 403, 404].includes(err.status)
-            ) {
-                this.failures++;
-                logger.error('chat lists feed refused the key', { error: err });
-            } else this.failed('chat lists feed failed', { error: err });
-            return;
+    // Takes one snapshot: checks it, imports its lists at once and queues its channels, whose names go through
+    // Scryfall and may take a while. A snapshot refused as a wipe or ignored as stale changes nothing.
+    accept(feed: Record<string, unknown>): Accepted {
+        const generatedAt = positive(feed.generatedAt);
+        if (generatedAt === null || !Array.isArray(feed.lists))
+            return { result: 'invalid' };
+        if (generatedAt <= this.lastGeneratedAt) return { result: 'stale' };
+        const channels = this.channelSnapshot(feed);
+        if (channels && feed.force !== true) {
+            const stored = this.channels!.store.offerCount();
+            const incoming = channels.offers.length;
+            if (stored >= WIPE_GUARD_MIN && incoming * 2 < stored) {
+                logger.error('chat feed snapshot refused as a wipe', {
+                    stored,
+                    incoming
+                });
+                return { result: 'refused', stored, incoming };
+            }
         }
-        const lists = (feed as { lists?: unknown } | null)?.lists;
-        if (!Array.isArray(lists)) {
-            this.failed('chat lists feed malformed', { url: CHAT_LISTS_URL });
-            return;
-        }
-        if (this.failures >= FAILURES_TO_ALERT)
-            logger.info('chat lists feed back', { failures: this.failures });
-        this.failures = 0;
+        this.lastGeneratedAt = generatedAt;
+        const lists = feed.lists;
         if (lists.length > MAX_CHAT_LISTS)
-            logger.warn('chat lists feed too long', {
+            logger.warn('chat feed has too many lists', {
                 lists: lists.length,
                 kept: MAX_CHAT_LISTS
             });
@@ -304,27 +285,64 @@ export class ChatListLoader {
             ...counts
         });
         if (counts.added) this.onAdded(counts.added);
-        await this.loadChannels(feed);
+        if (channels) this.queue(channels);
+        return { result: 'accepted', counts, channels: channels !== null };
     }
 
-    // The channels' offers. A feed without them (an older bot) replaces nothing, and neither does one whose card
-    // names couldn't be looked up: the next load tries again, and what's there stays.
-    private async loadChannels(feed: unknown) {
-        if (!this.channels) return;
-        const { offers, unclear } = feed as {
-            offers?: unknown;
-            unclear?: unknown;
+    // Resolves when the channels' queued snapshots are all applied. Never rejects.
+    idle(): Promise<void> {
+        return this.running ?? Promise.resolve();
+    }
+
+    // The snapshot's channels, checked; null when the site has no channels store, or the snapshot has no `offers` and
+    // `unclear` (an older bot), which replace nothing.
+    private channelSnapshot(
+        feed: Record<string, unknown>
+    ): ChannelSnapshot | null {
+        const { offers, unclear } = feed;
+        if (!this.channels || !Array.isArray(offers) || !Array.isArray(unclear))
+            return null;
+        const rawOffers = offers
+            .slice(0, MAX_CHANNEL_OFFERS)
+            .map(channelOfferEntry);
+        const rawUnclear = unclear
+            .slice(0, MAX_CHANNEL_UNCLEAR)
+            .map(channelUnclearEntry);
+        return {
+            offers: rawOffers.filter((o) => o !== null),
+            unclear: rawUnclear.filter((u) => u !== null),
+            rawOffers: rawOffers.length,
+            rawUnclear: rawUnclear.length
         };
-        if (!Array.isArray(offers) || !Array.isArray(unclear)) return;
+    }
+
+    // One pass at a time, and a snapshot that arrives while one is going replaces any still waiting: only the
+    // newest is worth applying.
+    private queue(snapshot: ChannelSnapshot) {
+        this.queued = snapshot;
+        this.running ??= this.drain().finally(() => {
+            this.running = null;
+        });
+    }
+
+    private async drain() {
+        while (this.queued) {
+            const snapshot = this.queued;
+            this.queued = null;
+            await this.loadChannels(snapshot);
+        }
+    }
+
+    // The channels' offers. A snapshot whose card names couldn't be looked up replaces nothing: the bot's next push
+    // tries again, and what's there stays.
+    private async loadChannels({
+        offers: valid,
+        unclear: unclearPosts,
+        rawOffers,
+        rawUnclear
+    }: ChannelSnapshot) {
+        if (!this.channels) return;
         try {
-            const rawOffers = offers
-                .slice(0, MAX_CHANNEL_OFFERS)
-                .map(channelOfferEntry);
-            const rawUnclear = unclear
-                .slice(0, MAX_CHANNEL_UNCLEAR)
-                .map(channelUnclearEntry);
-            const valid = rawOffers.filter((o) => o !== null);
-            const unclearPosts = rawUnclear.filter((u) => u !== null);
             const resolved = await Promise.all(
                 this.channels.names.resolveAll(valid.map((o) => o.name))
             );
@@ -374,9 +392,9 @@ export class ChatListLoader {
                 offers: placed.length,
                 unclear: unclearPosts.length + unplaced.length,
                 invalid:
-                    rawOffers.length -
+                    rawOffers -
                     valid.length +
-                    (rawUnclear.length - unclearPosts.length),
+                    (rawUnclear - unclearPosts.length),
                 newChannels: newChannels.length
             });
             if (newChannels.length) this.channels.onNewChannels?.(newChannels);
@@ -386,7 +404,7 @@ export class ChatListLoader {
     }
 
     // Scryfall's image of each distinct card. A failure leaves the offers without images, not out of search: the next
-    // load tries again.
+    // snapshot tries again.
     private async imagesOf(placed: ChannelOfferEntry[]) {
         const images = new Map<string, string>();
         if (!this.channels?.images || placed.length === 0) return images;
@@ -407,15 +425,5 @@ export class ChatListLoader {
             });
         }
         return images;
-    }
-
-    private failed(message: string, fields: Record<string, unknown>) {
-        this.failures++;
-        if (this.failures === FAILURES_TO_ALERT)
-            logger.error('chat lists feed down', {
-                failures: this.failures,
-                ...fields
-            });
-        else logger.warn(message, { failures: this.failures, ...fields });
     }
 }

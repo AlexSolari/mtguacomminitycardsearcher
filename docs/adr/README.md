@@ -27,6 +27,7 @@ A comment that relies on one ends with `(ADR NNNN)`.
 | [0019](0019-mtggoldfish-through-crawlora.md)      | MTGGoldfish lists through Crawlora's hosted API: the exception, the fallback, reading its rows       |
 | [0020](0020-offers-from-telegram-channels.md)     | Offers from public Telegram channels: replaced each load, approved per channel, a group of their own |
 | [0021](0021-daily-top-cards.md)                   | Each day's top cards in the trend chart: by searches and by clicks, one order for ties, the legend   |
+| [0022](0022-chat-feed-push.md)                    | The chats' bot pushes its feed: whole snapshots, stale ones ignored, a wipe guard, a 4 MB body       |
 
 ## Adding one
 

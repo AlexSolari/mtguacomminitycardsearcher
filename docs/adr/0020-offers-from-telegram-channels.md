@@ -14,11 +14,13 @@ The trade chats' bot reads the channel's public web preview, splits each caption
 
 ### 1. The feed replaces a channel's offers on each good load
 
-Unlike lists (ADR 0015 §3), which only accumulate, `ChatListLoader` replaces what channels offer: `ChannelStore.replaceAll` deletes and writes `channel_offers` and `channel_unclear` in one transaction. A post the owner deleted is missing from the feed, so its card leaves search at the next load, at most an hour later. A channel the feed no longer mentions has nothing on offer, so its rows go too.
+_Since ADR 0022 the snapshot arrives by push and `ChatFeedIngest` replaces; it also refuses a snapshot that would wipe most of the stock. Read "load" as "snapshot"._
+
+Unlike lists (ADR 0015 §3), which only accumulate, `ChatFeedIngest` (then `ChatListLoader`) replaces what channels offer: `ChannelStore.replaceAll` deletes and writes `channel_offers` and `channel_unclear` in one transaction. A post the owner deleted is missing from the feed, so its card leaves search at the next load, at most an hour later. A channel the feed no longer mentions has nothing on offer, so its rows go too.
 
 What guards against a wrong wipe: replacement happens only after a good load (an outage fails before it, and removes nothing); a feed without `offers` and `unclear` (an older bot) replaces nothing; and a load whose card names Scryfall couldn't be asked about (`unavailable`) replaces nothing and tries again at the next load. The bot also leaves out posts older than 60 days (`BACKSTOP_DAYS`), which covers a sold card whose post was forgotten.
 
-Where: `ChatListLoader.loadChannels`, `ChannelStore` in `src/server/lists/`.
+Where: `ChatFeedIngest.loadChannels`, `ChannelStore` in `src/server/lists/`.
 
 ### 2. Moderators approve a channel, not each offer
 
