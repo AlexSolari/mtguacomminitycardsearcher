@@ -13,7 +13,9 @@ export type User = {
     banned: boolean;
 };
 
-export type SellerRow = User & {
+// Any user, a chat poster without a username too (ADR 0024); a signed-in `User` always has one.
+export type SellerRow = Omit<User, 'username'> & {
+    username: string | null;
     usdRate: number | null;
     pending: number;
     approved: number;

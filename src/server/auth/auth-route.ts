@@ -96,7 +96,8 @@ export function authHandlers(
         const token = readCookie(req, SESSION_COOKIE);
         return token ? users.sessionUser(tokenHash(token), now()) : null;
     };
-    const isAdmin = (user: User) => admins.has(user.telegramId);
+    const isAdmin = (user: Omit<User, 'username'>) =>
+        admins.has(user.telegramId);
     const clearLogin = cookie(LOGIN_COOKIE, '', '/api/auth', 0);
     // the answer to signing out and to deleting the account: the session cookie, cleared
     const signedOut = () =>

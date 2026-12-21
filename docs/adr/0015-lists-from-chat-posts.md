@@ -28,6 +28,10 @@ The bot's feed keeps:
 - lists in a post the poster wrote, not a forward, whose sender may not own the list;
 - lists the source doesn't report as gone.
 
+_Amended 2026-12-21: the bot no longer fetches the lists, so it neither drops lists their source reports as gone nor classes a list by its own title ("Wish List", "Trade"). It classes them by the post's wording alone. MTGGoldfish's Cloudflare challenge (ADR 0019) had already stopped it reading those lists, and the site reads every list anyway. Moderators' review (§3) is now what catches a list that's gone or whose title says it isn't for sale, and the site's refresh marks a list that's gone after approval as `not-found`._
+
+_Amended 2026-12-22 by ADR 0024: posters without a username are imported too, and so are lists from the private chats the bot's owner chose._
+
 The server checks again what it can: the post link's shape (`PUBLIC_POST`), the username and the list link (`chatListEntry` in `src/server/lists/chat-feed-ingest.ts`).
 
 Only those fields leave the bot's database. The message text, other senders and the raw Telegram objects stay with the bot.
@@ -58,4 +62,4 @@ A moderator can delete a user who hasn't signed in (`DELETE /api/admin/users/:id
 - An opted-out person who later signs in is an ordinary user. The opt-out only stops imports.
 - Card watches see imported offers like any trader's, so watchers may be messaged about them.
 - Imported Moxfield lists are read through the temporary Postman User-Agent exception (AGENTS.md, Scraping etiquette).
-- If the bot starts covering private chats, they stay out of imports unless decision 2 is revisited.
+- If the bot starts covering private chats, they stay out of imports unless decision 2 is revisited. _It was, for two of them: ADR 0024._

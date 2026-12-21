@@ -30,7 +30,7 @@ export const request = (
 // The signed-in user is whoever x-user names, unless they're banned; `isAdmin` says which one is the moderator.
 export const xUserAuth = (
     users: UserStore,
-    isAdmin: (user: User) => boolean
+    isAdmin: (user: Omit<User, 'username'>) => boolean
 ): SessionAuth => ({
     currentUser: (req) => {
         const user = users.get(Number(req.headers.get('x-user')));

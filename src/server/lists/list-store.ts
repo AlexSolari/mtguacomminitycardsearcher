@@ -32,7 +32,7 @@ export type TraderList = {
 };
 
 export type ReviewedList = TraderList & {
-    username: string;
+    username: string | null; // null: made from a chat post by a poster without one (ADR 0024)
     displayName: string;
     banned: boolean;
     joined: boolean; // false: the owner was made from a chat post and hasn't signed in
@@ -49,7 +49,7 @@ export type ListOffer = {
     ref: string;
     title: string | null;
     fetchedAt: number;
-    username: string;
+    username: string | null;
     displayName: string;
     name: string;
     quantity: number;
@@ -66,10 +66,10 @@ export type ListOffer = {
     joined: boolean; // the owner has signed in
 };
 
-// A list posted in a public Telegram chat, to import (ChatFeedIngest, ADR 0015).
+// A list posted in a Telegram chat, to import (ChatFeedIngest, ADR 0015, 0024).
 export type ChatListEntry = {
     telegramId: number;
-    username: string;
+    username: string | null;
     displayName: string;
     link: ListLink;
     postUrl: string;
@@ -322,7 +322,7 @@ export class ListStore {
         }));
     }
 
-    // Lists posted in public Telegram chats (ADR 0015), in one transaction. A poster we don't know becomes a user who
+    // Lists posted in Telegram chats (ADR 0015, 0024), in one transaction. A poster we don't know becomes a user who
     // hasn't signed in (joined_at null), so signing in later makes their lists theirs. A new list waits for review
     // like any other; one this poster has already is posted again, and its latest post kept. Posters who opted out,
     // are banned or have signed in (they add their own lists) are skipped, as are lists someone else has and lists
@@ -343,7 +343,7 @@ export class ListStore {
         );
         const addUser = this.db.query<
             { id: number },
-            [number, string, string, number, number]
+            [number, string | null, string, number, number]
         >(
             `INSERT INTO users (telegram_id, username, display_name, created_at, last_login_at)
              VALUES (?, ?, ?, ?, ?) RETURNING id`
@@ -364,9 +364,9 @@ export class ListStore {
             if (user?.banned) return 'banned';
             if (user?.joined) return 'joined';
             if (user)
-                // the latest post's name: they may have changed it
+                // the latest post's name: they may have changed it; a username the bot doesn't know keeps ours
                 this.db.run(
-                    'UPDATE users SET username = ?, display_name = ? WHERE id = ?',
+                    'UPDATE users SET username = coalesce(?, username), display_name = ? WHERE id = ?',
                     [e.username, e.displayName, user.id]
                 );
             else {

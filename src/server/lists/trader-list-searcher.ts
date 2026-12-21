@@ -50,7 +50,8 @@ export function channelOffer(o: ChannelOffer): CardResult {
     };
 }
 
-// A row of a trader's list as a search result: it opens the trader's Telegram, and its price is Scryfall's in USD.
+// A row of a trader's list as a search result: it opens the trader's Telegram (without a username, the chat post
+// the list was found in: ADR 0024), and its price is Scryfall's in USD.
 export function traderOffer(o: ListOffer): CardResult {
     const printing = [
         o.set?.toUpperCase(),
@@ -63,7 +64,10 @@ export function traderOffer(o: ListOffer): CardResult {
     return {
         shop: 'traders',
         name: o.name,
-        url: `https://t.me/${o.username}`,
+        url:
+            o.username !== null
+                ? `https://t.me/${o.username}`
+                : (o.postUrl ?? LIST_SOURCES[o.source].link(o.ref)),
         image: o.image,
         price: null,
         stock: o.quantity,

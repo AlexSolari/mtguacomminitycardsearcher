@@ -143,7 +143,7 @@ export const shopsWithOffers = (cards: PlanCard[], order: ShopId[]) =>
 
 // The traders and sale channels who have cards of the list, the one with the most first: their offers grouped per card.
 export type TraderMatch = {
-    username: string;
+    username: string | null; // null: a chat's poster without one (ADR 0024)
     name: string;
     url: string; // their Telegram
     fromChannel: boolean; // a public sale channel, not a trader's list (ADR 0020)
@@ -158,8 +158,12 @@ export function traderMatches(
         const { traders: lists, channels } = splitMatches(result);
         for (const offer of [...lists, ...channels]) {
             const { username, name, fromChannel } = offer.seller!;
-            // a channel and a trader may share a username: keyed apart
-            const key = `${fromChannel ? 'channel' : 'trader'}:${username}`;
+            // a channel and a trader may share a username: keyed apart; a poster without one by the post that
+            // opens their offer, so two people of the same name never merge
+            const key =
+                username === null
+                    ? `post:${offer.url}`
+                    : `${fromChannel ? 'channel' : 'trader'}:${username}`;
             let t = traders.get(key);
             if (!t)
                 traders.set(
@@ -183,6 +187,6 @@ export function traderMatches(
     return [...traders.values()].sort(
         (a, b) =>
             b.cards.length - a.cards.length ||
-            a.username.localeCompare(b.username)
+            (a.username ?? a.name).localeCompare(b.username ?? b.name)
     );
 }

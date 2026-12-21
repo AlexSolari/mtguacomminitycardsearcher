@@ -1,4 +1,5 @@
 import { cn } from '@/lib/utils';
+import { telegramHandle } from '@/shared/account';
 import { clickReporters } from '@/lib/report-click';
 import { CARDS, plural } from '@/shared/i18n';
 import type { TraderMatch } from '@/lib/order-plan';
@@ -30,7 +31,7 @@ export function PlanTraders({
             </p>
             {traders.map((t) => (
                 <section
-                    key={t.username}
+                    key={t.username ?? t.url}
                     className={cn(PANEL, 'flex flex-col')}
                 >
                     <header className='flex flex-wrap items-center gap-x-4 gap-y-1 border-b px-4 py-3'>
@@ -41,11 +42,16 @@ export function PlanTraders({
                             className='inline-flex items-center gap-1.5 text-sm font-medium hover:text-primary hover:underline'
                         >
                             <TelegramIcon className='size-4 text-sky-600 dark:text-sky-400' />
-                            @{t.username}
+                            {telegramHandle({
+                                username: t.username,
+                                displayName: t.name
+                            })}
                         </a>
-                        <span className='text-xs text-muted-foreground'>
-                            {t.name}
-                        </span>
+                        {t.username !== null && (
+                            <span className='text-xs text-muted-foreground'>
+                                {t.name}
+                            </span>
+                        )}
                         <span className='ml-auto text-xs text-muted-foreground'>
                             {t.fromChannel ? 'канал · ' : ''}
                             {plural(t.cards.length, CARDS)} зі списку

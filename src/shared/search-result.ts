@@ -33,12 +33,13 @@ export type CardResult = {
 
 export type Seller = {
     name: string; // as on Telegram
-    username: string; // Telegram, without the @
+    username: string | null; // Telegram, without the @; null: a chat's poster without one, reached through `fromChat`
     list: string; // the list on MTGGoldfish, ManaBox or Moxfield
     listTitle: string | null;
     updatedAt: number; // when the list was last read, ms since the epoch
     printing: string | null; // what the list says of the printing: "RVR · retro", "C21 · #263"
-    // the public chat post the list was found in, while its poster hasn't signed in to confirm it (ADR 0015)
+    // the chat post the list was found in, while its poster hasn't signed in to confirm it (ADR 0015); a private
+    // chat's post opens only for its members (ADR 0024)
     fromChat?: { chat: string; post: string };
     // set for an offer read from a sale channel's post (ADR 0020): `name` and `username` are the channel's, `list` is
     // the post, `updatedAt` the post's latest edit or its date

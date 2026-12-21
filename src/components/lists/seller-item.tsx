@@ -1,5 +1,5 @@
 import { Bell, List, Trash2 } from 'lucide-react';
-import type { ModeratedSeller } from '@/shared/account';
+import { telegramHandle, type ModeratedSeller } from '@/shared/account';
 import { CARDS, plural } from '@/shared/i18n';
 import { formatDate } from '@/lib/format';
 import { BanButton, type Act } from '@/components/lists/moderated-list-item';
@@ -25,14 +25,20 @@ export function SellerItem({
             <div className='grid min-w-0 gap-0.5'>
                 <p className='min-w-0 font-medium'>
                     {seller.displayName}{' '}
-                    <a
-                        href={`https://t.me/${seller.username}`}
-                        target='_blank'
-                        rel='noopener noreferrer'
-                        className='font-normal text-primary hover:underline'
-                    >
-                        @{seller.username}
-                    </a>
+                    {seller.username !== null ? (
+                        <a
+                            href={`https://t.me/${seller.username}`}
+                            target='_blank'
+                            rel='noopener noreferrer'
+                            className='font-normal text-primary hover:underline'
+                        >
+                            @{seller.username}
+                        </a>
+                    ) : (
+                        <span className='font-normal text-muted-foreground'>
+                            без @username
+                        </span>
+                    )}
                     {seller.admin && (
                         <span className='font-normal text-muted-foreground'>
                             {' '}
@@ -89,7 +95,7 @@ export function SellerItem({
                 {!seller.admin && (
                     <BanButton
                         banned={seller.banned}
-                        username={seller.username}
+                        who={telegramHandle(seller)}
                         disabled={busy}
                         onToggle={(banned) =>
                             act(() => setBanned(seller.id, banned))
@@ -105,7 +111,7 @@ export function SellerItem({
                         onClick={() => {
                             if (
                                 confirm(
-                                    `Видалити @${seller.username} з усіма списками? Наступний імпорт з чатів цю людину пропустить.`
+                                    `Видалити ${telegramHandle(seller)} з усіма списками? Наступний імпорт з чатів цю людину пропустить.`
                                 )
                             )
                                 act(() => removeChatUser(seller.id));

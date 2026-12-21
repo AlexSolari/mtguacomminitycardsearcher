@@ -189,6 +189,12 @@ test('a list from a chat says where it was posted, until its poster signs in (AD
     expect(
         traderOffer({ ...offer, postUrl: null, chatTitle: null }).seller
     ).not.toHaveProperty('fromChat');
+
+    // a poster without a username is reached through their post (ADR 0024)
+    const nameless = traderOffer({ ...offer, username: null });
+    expect(nameless.url).toBe('https://t.me/mtgtradeukraine/10');
+    expect(nameless.seller).toMatchObject({ username: null, name: 'Poster' });
+    expect(traderOffer(offer).url).toBe('https://t.me/poster');
 });
 
 describe('channel offers', () => {

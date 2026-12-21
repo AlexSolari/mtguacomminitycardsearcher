@@ -194,6 +194,48 @@ describe('migrate', () => {
         ).toEqual({ post_url: null, chat_title: null, posted_at: null });
     });
 
+    test('migration 12 lets a user have no username, keeping every user and what is theirs (ADR 0024)', () => {
+        const db = new Database(':memory:', { strict: true });
+        db.run('PRAGMA foreign_keys = ON');
+        migrate(db, MIGRATIONS.slice(0, 11));
+        db.run(
+            `INSERT INTO users (telegram_id, username, display_name, created_at, last_login_at, usd_rate, joined_at, photo_url)
+             VALUES (1, 'trader', 'Trader', 7, 9, 41.5, 7, 'https://t.me/i/p.jpg')`
+        );
+        db.run(
+            `INSERT INTO lists (user_id, source, ref, created_at) VALUES (1, 'manabox', 'abc', 8)`
+        );
+        expect(() =>
+            db.run(
+                `INSERT INTO users (telegram_id, username, display_name, created_at, last_login_at)
+                 VALUES (2, NULL, 'Anon', 0, 0)`
+            )
+        ).toThrow(/NOT NULL/);
+
+        migrate(db);
+        expect(db.query('SELECT * FROM users').all()).toEqual([
+            {
+                id: 1,
+                telegram_id: 1,
+                username: 'trader',
+                display_name: 'Trader',
+                created_at: 7,
+                last_login_at: 9,
+                banned: 0,
+                usd_rate: 41.5,
+                joined_at: 7,
+                photo_url: 'https://t.me/i/p.jpg'
+            }
+        ]);
+        db.run(
+            `INSERT INTO users (telegram_id, username, display_name, created_at, last_login_at)
+             VALUES (2, NULL, 'Anon', 0, 0)`
+        );
+        // the lists still belong to their user, and still go with them
+        db.run('DELETE FROM users WHERE id = 1');
+        expect(db.query('SELECT * FROM lists').all()).toEqual([]);
+    });
+
     test('a migration that leaves rows pointing at nothing is rolled back, foreign keys back as they were', () => {
         const db = new Database(':memory:');
         db.run('PRAGMA foreign_keys = ON');

@@ -108,7 +108,11 @@ const COMPARE: Record<
     newest: (a, b) => b.createdAt - a.createdAt,
     stale: (a, b) => (a.fetchedAt ?? -Infinity) - (b.fetchedAt ?? -Infinity),
     largest: (a, b) => b.cardCount - a.cardCount,
-    seller: (a, b) => a.owner.username.localeCompare(b.owner.username, 'uk')
+    seller: (a, b) =>
+        (a.owner.username ?? a.owner.displayName).localeCompare(
+            b.owner.username ?? b.owner.displayName,
+            'uk'
+        )
 };
 
 export function sortLists(

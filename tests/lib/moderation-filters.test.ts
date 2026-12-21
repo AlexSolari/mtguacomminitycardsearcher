@@ -131,6 +131,11 @@ describe('sortLists', () => {
         expect(ids(sortLists(lists, 'largest'))).toEqual([3, 1, 2]);
         expect(ids(sortLists(lists, 'seller'))).toEqual([3, 2, 1]);
         expect(ids(lists)).toEqual([1, 2, 3]);
+        // a seller without a username sorts by their name (ADR 0024)
+        const nameless = list(4, {}, { username: null, displayName: 'Carl' });
+        expect(ids(sortLists([...lists, nameless], 'seller'))).toEqual([
+            3, 2, 4, 1
+        ]);
     });
 });
 

@@ -1,3 +1,4 @@
+import { telegramHandle } from '@/shared/account';
 import type { CardResult } from '@/shared/search-result';
 import { SHOP_INFO } from '@/shared/shops';
 import { CARDS, OFFERS, plural } from '@/shared/i18n';
@@ -27,7 +28,12 @@ export type FoundCard = { card: string; offers: CardResult[] };
 function offerLine(offer: CardResult): string {
     const shop = escapeHtml(SHOP_INFO[offer.shop].label);
     const what = offer.seller
-        ? `@${escapeHtml(offer.seller.username)}`
+        ? escapeHtml(
+              telegramHandle({
+                  username: offer.seller.username,
+                  displayName: offer.seller.name
+              })
+          )
         : [
               offer.price !== null &&
                   `${offer.fromPrice ? 'від ' : ''}${offer.price} ₴`,

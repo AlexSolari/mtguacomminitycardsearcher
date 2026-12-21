@@ -1,6 +1,7 @@
 // An offer's badges, the same in the table, the tiles and the order plan.
 import { cn } from '@/lib/utils';
 import { TelegramIcon } from '@/components/icons';
+import { telegramHandle } from '@/shared/account';
 import type { CardResult } from '@/shared/search-result';
 
 export function Badge({
@@ -25,7 +26,7 @@ export function Badge({
     );
 }
 
-// Who sells a trader's offer, in place of the shop badge: their Telegram username.
+// Who sells a trader's offer, in place of the shop badge: their Telegram username, else their name (ADR 0024).
 export function SellerBadge({
     link,
     className
@@ -45,7 +46,10 @@ export function SellerBadge({
             <span className='truncate'>
                 {link.seller!.fromChannel
                     ? link.seller!.name
-                    : `@${link.seller!.username}`}
+                    : telegramHandle({
+                          username: link.seller!.username,
+                          displayName: link.seller!.name
+                      })}
             </span>
         </span>
     );

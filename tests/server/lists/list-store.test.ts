@@ -394,6 +394,42 @@ describe('ListStore.importFromChat', () => {
         lists.saveCards(id, { cards: [solRing] }, NOW, NOW + DAY);
     };
 
+    test('a poster without a username is imported without one, and a username they had stays (ADR 0024)', () => {
+        lists.importFromChat(
+            [
+                entry({
+                    username: null,
+                    postUrl: 'https://t.me/c/1523138310/10'
+                })
+            ],
+            25,
+            NOW
+        );
+        expect(userOf(500)?.username).toBeNull();
+        expect(lists.withStatus('pending')[0]).toMatchObject({
+            username: null,
+            postUrl: 'https://t.me/c/1523138310/10'
+        });
+
+        lists.importFromChat(
+            [entry({ telegramId: 600, username: 'known' })],
+            25,
+            NOW
+        );
+        lists.importFromChat(
+            [
+                entry({
+                    telegramId: 600,
+                    username: null,
+                    link: { source: 'manabox', ref: 'other' }
+                })
+            ],
+            25,
+            NOW
+        );
+        expect(userOf(600)?.username).toBe('known');
+    });
+
     test('a new poster becomes a user who has not signed in, and their list waits for review with its post', () => {
         expect(lists.importFromChat([entry()], 25, NOW)).toEqual({
             outcomes: ['added'],

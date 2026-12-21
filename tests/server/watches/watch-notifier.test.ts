@@ -96,6 +96,32 @@ describe('foundMessage', () => {
         );
     });
 
+    test('a trader without a username is named by their name (ADR 0024)', () => {
+        const message = foundMessage([
+            {
+                card: 'Sol Ring',
+                offers: [
+                    offer({
+                        shop: 'traders',
+                        price: null,
+                        url: 'https://t.me/c/1523138310/10',
+                        seller: {
+                            name: 'Олег <3',
+                            username: null,
+                            list: 'https://manabox.app/decks/x',
+                            listTitle: null,
+                            updatedAt: 0,
+                            printing: null
+                        }
+                    })
+                ]
+            }
+        ]);
+        expect(message).toContain(
+            '• <a href="https://t.me/c/1523138310/10">Гравці</a>: Олег &lt;3'
+        );
+    });
+
     test('lists the cards that fit in one message and counts the rest', () => {
         const long = (i: number) =>
             offer({ url: `https://paytowin.example/${'x'.repeat(150)}/${i}` });

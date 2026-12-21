@@ -44,19 +44,21 @@ export const WIPE_GUARD_MIN = 10;
 // A list in the feed, as the bot writes it.
 type ChatList = {
     telegramId: number; // the poster's: their sign-in finds the same id
-    username: string; // without the @; buyers contact them there
+    username: string | null; // without the @; buyers contact them there; null: the poster has none (ADR 0024)
     displayName: string;
     link: string; // the list, as posted
-    postUrl: string; // https://t.me/<chat>/<message>: public chats only
+    postUrl: string; // https://t.me/<chat>/<message>, or a private chat's https://t.me/c/<chat id>/<message>
     chatTitle: string;
     postedAt: number; // ms
 };
 
 // Telegram's usernames: 5–32 letters, digits and underscores (a few old ones are 4)
 const USERNAME = /^[A-Za-z0-9_]{4,32}$/;
-// A public chat's post: https://t.me/<chat's username>/<message id>. Private chats' links (t.me/c/…) open only for
-// their members, so their lists aren't imported (ADR 0015).
+// A public chat's post: https://t.me/<chat's username>/<message id>. Channels' offers come from public channels only.
 const PUBLIC_POST = /^https:\/\/t\.me\/[A-Za-z][A-Za-z0-9_]{3,31}\/\d{1,12}$/;
+// A private chat's post, which opens only for the chat's members: https://t.me/c/<chat id>/<message id>. The bot
+// sends lists from the private chats its owner chose (ADR 0024).
+const PRIVATE_POST = /^https:\/\/t\.me\/c\/\d{1,16}\/\d{1,12}$/;
 const MAX_NAME = 128;
 // Channel offers and unclear posts kept from the feed, newest first.
 export const MAX_CHANNEL_OFFERS = 2000;
@@ -85,10 +87,10 @@ export function chatListEntry(value: unknown): ChatListEntry | null {
         displayName === null ||
         chatTitle === null ||
         link === null ||
-        typeof e.username !== 'string' ||
-        !USERNAME.test(e.username) ||
+        (e.username !== null &&
+            (typeof e.username !== 'string' || !USERNAME.test(e.username))) ||
         typeof e.postUrl !== 'string' ||
-        !PUBLIC_POST.test(e.postUrl)
+        !(PUBLIC_POST.test(e.postUrl) || PRIVATE_POST.test(e.postUrl))
     )
         return null;
     return {

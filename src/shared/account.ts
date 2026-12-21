@@ -8,6 +8,12 @@ export type CurrentUser = {
     admin: boolean; // may moderate lists
 };
 
+// How a user is named where their @username would go: a chat's poster may have none (ADR 0024), then their name.
+export const telegramHandle = (u: {
+    username: string | null;
+    displayName: string;
+}): string => (u.username !== null ? `@${u.username}` : u.displayName);
+
 // GET /api/auth/me. `loginEnabled` is false when the server has no Telegram bot configured, so the page hides
 // the sign-in button.
 export type AuthState = {
@@ -106,7 +112,7 @@ export type ListsRefreshed = { refreshed: number[] };
 // watch cards alike (UserStore.sellers).
 export type ModeratedSeller = {
     id: number;
-    username: string;
+    username: string | null; // null: made from a chat post by a poster without one (ADR 0024)
     displayName: string;
     banned: boolean;
     admin: boolean; // a moderator: can't be banned
@@ -123,7 +129,7 @@ export type ModeratedList = MyList & {
     reviewedAt: number | null;
     owner: {
         id: number;
-        username: string;
+        username: string | null;
         displayName: string;
         banned: boolean;
         joined: boolean; // false: made from a chat post, never signed in

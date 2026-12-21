@@ -170,7 +170,7 @@ export function Moderation() {
         setQuery('');
     };
     // a seller's lists: a search for their @username, which matches usernames from the start, on the first tab they
-    // have lists on
+    // have lists on; for a chat's poster without one (ADR 0024), their name
     const showListsOf = (seller: ModeratedSeller) => {
         const states: ListStatus[] = ['pending', 'approved', 'rejected'];
         setView(
@@ -178,8 +178,12 @@ export function Moderation() {
             new Set(),
             'oldest'
         );
-        setText(`@${seller.username}`);
-        setQuery(`@${seller.username}`);
+        const search =
+            seller.username !== null
+                ? `@${seller.username}`
+                : seller.displayName;
+        setText(search);
+        setQuery(search);
     };
     const [placeholder, searchLabel] = SEARCH_PLACEHOLDERS[tab] ?? [
         'Пошук: @продавець, ім’я, назва або посилання на список',

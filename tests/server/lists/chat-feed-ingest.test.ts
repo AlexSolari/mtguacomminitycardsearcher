@@ -29,6 +29,18 @@ describe('chatListEntry', () => {
         });
     });
 
+    test('a poster without a username, and a post in a private chat, are taken (ADR 0024)', () => {
+        expect(chatListEntry({ ...ENTRY, username: null })).toMatchObject({
+            username: null
+        });
+        expect(
+            chatListEntry({
+                ...ENTRY,
+                postUrl: 'https://t.me/c/1523138310/10'
+            })
+        ).toMatchObject({ postUrl: 'https://t.me/c/1523138310/10' });
+    });
+
     test.each<[string, unknown]>([
         ['not an object', 'text'],
         ['null', null],
@@ -37,14 +49,15 @@ describe('chatListEntry', () => {
             { ...ENTRY, link: 'https://example.com/deck/1' }
         ],
         [
-            'a private chat’s post',
-            { ...ENTRY, postUrl: 'https://t.me/c/1523138310/10' }
+            'a private chat’s link that names no chat by number',
+            { ...ENTRY, postUrl: 'https://t.me/c/mtgtrade/10' }
         ],
         [
             'a post on another site',
             { ...ENTRY, postUrl: 'https://example.com/a/10' }
         ],
-        ['no username', { ...ENTRY, username: '' }],
+        ['an empty username', { ...ENTRY, username: '' }],
+        ['no username field at all', { ...ENTRY, username: undefined }],
         ['a username with an @', { ...ENTRY, username: '@poster' }],
         ['an id that is not a whole number', { ...ENTRY, telegramId: 1.5 }],
         ['an id as text', { ...ENTRY, telegramId: '500' }],

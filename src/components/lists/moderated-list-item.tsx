@@ -1,5 +1,5 @@
 import { Ban, Check, Undo2, X } from 'lucide-react';
-import type { ModeratedList } from '@/shared/account';
+import { telegramHandle, type ModeratedList } from '@/shared/account';
 import { formatDate } from '@/lib/format';
 import {
     ListName,
@@ -75,7 +75,7 @@ export function ModeratedListItem({
                 )}
                 <BanButton
                     banned={list.owner.banned}
-                    username={list.owner.username}
+                    who={telegramHandle(list.owner)}
                     disabled={busy}
                     onToggle={(banned) =>
                         act(() => setBanned(list.owner.id, banned))
@@ -91,14 +91,18 @@ function Owner({ list }: { list: ModeratedList }) {
     return (
         <p className='text-sm text-muted-foreground'>
             {owner.displayName}{' '}
-            <a
-                href={`https://t.me/${owner.username}`}
-                target='_blank'
-                rel='noopener noreferrer'
-                className='text-primary hover:underline'
-            >
-                @{owner.username}
-            </a>
+            {owner.username !== null ? (
+                <a
+                    href={`https://t.me/${owner.username}`}
+                    target='_blank'
+                    rel='noopener noreferrer'
+                    className='text-primary hover:underline'
+                >
+                    @{owner.username}
+                </a>
+            ) : (
+                <>без @username</>
+            )}
             {!owner.joined && <> · без входу на сайт</>}
             {owner.banned && (
                 <span className='text-destructive'> · заблоковано</span>
@@ -129,12 +133,13 @@ function RateNote({ list }: { list: ModeratedList }) {
 // A ban takes all of the trader's lists out of search and signs them out, so it asks first.
 export function BanButton({
     banned,
-    username,
+    who,
     disabled,
     onToggle
 }: {
     banned: boolean;
-    username: string;
+    who: string; // telegramHandle
+
     disabled: boolean;
     onToggle: (banned: boolean) => void;
 }) {
@@ -148,7 +153,7 @@ export function BanButton({
                 if (
                     banned ||
                     confirm(
-                        `Заблокувати @${username}? Усі списки цього користувача зникнуть із пошуку, стеження за картами припиниться, а вхід на сайт буде закрито.`
+                        `Заблокувати ${who}? Усі списки цього користувача зникнуть із пошуку, стеження за картами припиниться, а вхід на сайт буде закрито.`
                     )
                 )
                     onToggle(!banned);

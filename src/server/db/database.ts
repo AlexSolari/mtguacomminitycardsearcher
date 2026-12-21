@@ -255,6 +255,25 @@ export const MIGRATIONS = [
     ALTER TABLE channel_unclear ADD COLUMN quantity INTEGER;
     ALTER TABLE channel_unclear ADD COLUMN price_uah INTEGER;
     ALTER TABLE channel_unclear ADD COLUMN foil INTEGER;
+    `,
+    // A user made from a chat post may have no username (ADR 0024); one who signs in always has one. SQLite can't
+    // drop a NOT NULL in place, so the table is rebuilt, same columns in the same order (ADR 0006).
+    `
+    CREATE TABLE users_new (
+        id INTEGER PRIMARY KEY,
+        telegram_id INTEGER NOT NULL UNIQUE,
+        username TEXT,                  -- without the @; the contact link is t.me/<username>; null: none known
+        display_name TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        last_login_at INTEGER NOT NULL,
+        banned INTEGER NOT NULL DEFAULT 0,
+        usd_rate REAL CHECK (usd_rate IS NULL OR usd_rate > 0),
+        joined_at INTEGER,
+        photo_url TEXT
+    ) STRICT;
+    INSERT INTO users_new SELECT * FROM users;
+    DROP TABLE users;
+    ALTER TABLE users_new RENAME TO users;
     `
 ];
 

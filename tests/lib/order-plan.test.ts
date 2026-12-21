@@ -300,6 +300,30 @@ describe('traderMatches', () => {
         expect(matches[1]!.cards[0]!.offers).toEqual([post]);
     });
 
+    test('posters without a username are kept apart by their post, named and sorted by their name (ADR 0024)', () => {
+        const nameless = (post: string, name: string) =>
+            offer('traders', 'Opt', null, {
+                url: post,
+                seller: { ...seller('x'), username: null, name }
+            });
+        const matches = traderMatches([
+            {
+                card: 'Opt',
+                count: 1,
+                result: result('Opt', [
+                    nameless('https://t.me/c/1/5', 'Олег'),
+                    nameless('https://t.me/c/1/6', 'Олег'),
+                    traderOffer('bob', 'Opt', 1)
+                ])
+            }
+        ]);
+        expect(matches.map((t) => [t.username, t.name, t.url])).toEqual([
+            ['bob', 'BOB', 'https://t.me/bob'],
+            [null, 'Олег', 'https://t.me/c/1/5'],
+            [null, 'Олег', 'https://t.me/c/1/6']
+        ]);
+    });
+
     test('ties go by username', () => {
         const matches = traderMatches([
             {

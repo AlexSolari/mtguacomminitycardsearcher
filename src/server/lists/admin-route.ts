@@ -57,7 +57,7 @@ function listMatcher(query: string) {
 
 const moderatedSeller = (
     s: SellerRow,
-    isAdmin: (user: User) => boolean
+    isAdmin: (user: Omit<User, 'username'>) => boolean
 ): ModeratedSeller => ({
     id: s.id,
     username: s.username,

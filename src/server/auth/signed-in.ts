@@ -4,7 +4,7 @@ import { error } from '@/server/http/json-route';
 // What the signed-in routes need of the session (authHandlers gives both).
 export type SessionAuth = {
     currentUser: (req: Request) => User | null;
-    isAdmin: (user: User) => boolean;
+    isAdmin: (user: Omit<User, 'username'>) => boolean;
 };
 
 export function sessionGuard(auth: SessionAuth) {

@@ -127,7 +127,7 @@ function WatcherItem({
                 {!watcher.admin && (
                     <BanButton
                         banned={watcher.banned}
-                        username={watcher.username}
+                        who={`@${watcher.username}`}
                         disabled={busy}
                         onToggle={(banned) =>
                             act(() => setBanned(watcher.id, banned))
