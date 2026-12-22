@@ -168,9 +168,12 @@ describe('Moderation', () => {
         server({ found: [list(2, 'approved')] });
         history.replaceState(null, '', '/admin?tab=sellers');
         const view = render(<Moderation />);
-        fireEvent.click(
-            await view.findByRole('button', { name: 'Показати списки' })
-        );
+        const showLists = await view.findByRole('button', {
+            name: 'Показати списки'
+        });
+        // the user's database id shows beside their name
+        expect(view.getByTitle('ID користувача').textContent).toBe('#7');
+        fireEvent.click(showLists);
         await view.findByText('List 2');
         expect(pressed(view)).toEqual(['Схвалені']);
         expect(gets().at(-1)).toBe(

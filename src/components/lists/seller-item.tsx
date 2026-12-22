@@ -25,6 +25,12 @@ export function SellerItem({
             <div className='grid min-w-0 gap-0.5'>
                 <p className='min-w-0 font-medium'>
                     {seller.displayName}{' '}
+                    <span
+                        title='ID користувача'
+                        className='font-normal text-muted-foreground tabular-nums'
+                    >
+                        #{seller.id}
+                    </span>{' '}
                     {seller.username !== null ? (
                         <a
                             href={`https://t.me/${seller.username}`}
