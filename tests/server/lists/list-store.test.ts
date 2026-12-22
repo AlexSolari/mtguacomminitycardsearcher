@@ -476,7 +476,7 @@ describe('ListStore.importFromChat', () => {
         ]);
     });
 
-    test('skips posters who opted out, are banned or have signed in, lists someone else has, and lists past the limit', () => {
+    test('skips posters who opted out or are banned, lists someone else has, and lists past the limit', () => {
         const alice = users.login(
             { telegramId: 1, username: 'alice', displayName: 'Alice' },
             0
@@ -506,10 +506,6 @@ describe('ListStore.importFromChat', () => {
                     telegramId: 2,
                     link: { source: 'mtggoldfish', ref: '3' }
                 }),
-                entry({
-                    telegramId: 1,
-                    link: { source: 'mtggoldfish', ref: '4' }
-                }),
                 entry({ telegramId: 4, link: manabox }),
                 entry({
                     telegramId: 4,
@@ -524,17 +520,43 @@ describe('ListStore.importFromChat', () => {
             NOW
         );
         expect(result).toEqual({
-            outcomes: [
-                'opted-out',
-                'banned',
-                'joined',
-                'taken',
-                'added',
-                'too-many'
-            ],
+            outcomes: ['opted-out', 'banned', 'taken', 'added', 'too-many'],
             newUsers: 1
         });
         expect(lists.ofUser(alice.id)).toHaveLength(1);
+    });
+
+    test('a poster who has signed in gets their new list for review, keeps their name, and their own lists stay theirs (ADR 0025)', () => {
+        const alice = users.login(
+            { telegramId: 1, username: 'alice', displayName: 'Alice' },
+            0
+        );
+        lists.submit(alice.id, manabox, 0);
+        expect(
+            lists.importFromChat(
+                [
+                    entry({
+                        telegramId: 1,
+                        username: 'renamed',
+                        displayName: 'Renamed'
+                    }),
+                    entry({ telegramId: 1, link: manabox })
+                ],
+                25,
+                NOW
+            )
+        ).toEqual({ outcomes: ['added', 'reposted'], newUsers: 0 });
+        expect(userOf(1)?.username).toBe('alice');
+        expect(
+            lists.ofUser(alice.id).map((l) => [l.source, l.status, l.postUrl])
+        ).toEqual([
+            ['mtggoldfish', 'pending', 'https://t.me/mtgtradeukraine/10'],
+            ['manabox', 'pending', null]
+        ]);
+        expect(lists.withStatus('pending')[0]).toMatchObject({
+            source: 'manabox',
+            joined: true
+        });
     });
 
     test(`a list from a chat shows and is read for ${CHAT_LIST_DAYS} days after its latest post, or for good once its poster signs in`, () => {

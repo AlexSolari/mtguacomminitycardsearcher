@@ -83,7 +83,6 @@ export type ChatImportOutcome =
     | 'reposted'
     | 'opted-out' // the poster asked to be removed
     | 'banned'
-    | 'joined' // the poster has signed in: they add their own lists
     | 'taken' // another user has this list
     | 'too-many'; // the poster has as many lists as a user may
 
@@ -323,10 +322,10 @@ export class ListStore {
     }
 
     // Lists posted in Telegram chats (ADR 0015, 0024), in one transaction. A poster we don't know becomes a user who
-    // hasn't signed in (joined_at null), so signing in later makes their lists theirs. A new list waits for review
-    // like any other; one this poster has already is posted again, and its latest post kept. Posters who opted out,
-    // are banned or have signed in (they add their own lists) are skipped, as are lists someone else has and lists
-    // past `maxLists`.
+    // hasn't signed in (joined_at null), so signing in later makes their lists theirs. A poster who has signed in gets
+    // their new lists added too (ADR 0025). A new list waits for review like any other; one this poster has already
+    // is posted again, and its latest post kept, unless they added it themselves. Posters who opted out or are banned
+    // are skipped, as are lists someone else has and lists past `maxLists`.
     importFromChat(
         entries: ChatListEntry[],
         maxLists: number,
@@ -362,14 +361,14 @@ export class ListStore {
             if (optedOut.get(e.telegramId)) return 'opted-out';
             let user = findUser.get(e.telegramId);
             if (user?.banned) return 'banned';
-            if (user?.joined) return 'joined';
-            if (user)
-                // the latest post's name: they may have changed it; a username the bot doesn't know keeps ours
+            // the latest post's name: they may have changed it; a username the bot doesn't know keeps ours. One who
+            // has signed in keeps the name their sign-in gave
+            if (user && !user.joined)
                 this.db.run(
                     'UPDATE users SET username = coalesce(?, username), display_name = ? WHERE id = ?',
                     [e.username, e.displayName, user.id]
                 );
-            else {
+            else if (!user) {
                 const { id } = addUser.get(
                     e.telegramId,
                     e.username,
@@ -383,9 +382,10 @@ export class ListStore {
             const list = findList.get(e.link.source, e.link.ref);
             if (list) {
                 if (list.userId !== user.id) return 'taken';
+                // a list its owner added on /lists (no post) stays theirs, not a chat's (ADR 0025)
                 this.db.run(
                     `UPDATE lists SET post_url = ?, chat_title = ?, posted_at = ?
-                     WHERE id = ? AND (posted_at IS NULL OR posted_at < ?)`,
+                     WHERE id = ? AND posted_at < ?`,
                     [e.postUrl, e.chatTitle, e.postedAt, list.id, e.postedAt]
                 );
                 return 'reposted';

@@ -30,6 +30,7 @@ A comment that relies on one ends with `(ADR NNNN)`.
 | [0022](0022-chat-feed-push.md)                    | The chats' bot pushes its feed: whole snapshots, stale ones ignored, a wipe guard, a 4 MB body       |
 | [0023](0023-offer-order-and-nbu-rate.md)          | The offers' order: shops, players or mixed; the NBU's dollar rate, fetched once a Kyiv day           |
 | [0024](0024-chat-lists-no-username.md)            | Chats' posters without a username, reached through their post; lists from private chats              |
+| [0025](0025-chat-lists-of-signed-in-posters.md)   | Chat lists from posters who have signed in: added for review, their name kept, their own lists kept  |
 
 ## Adding one
 
