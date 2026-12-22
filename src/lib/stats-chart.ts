@@ -23,15 +23,25 @@ export function tickLabel(value: number, top: number) {
     return (top >= 10_000 ? COMPACT : FULL).format(value);
 }
 
-// The line through `values` in a viewBox `values.length - 1` wide and `top` high, y growing down; the area closes
-// it along the baseline. A single value is a flat line across.
+// The plots' viewBox is CHART_BOX square, stretched to the plot. Mobile Chrome rasterizes a stretched SVG at its
+// viewBox's scale, so one a few units wide (a unit per day) came out blocky and blurred.
+export const CHART_BOX = 1000;
+
+// The line through `values` across the CHART_BOX, `top` at its top edge, y growing down; the area closes it along
+// the baseline. A single value is a flat line across.
 export function chartPaths(values: number[], top: number) {
-    const points = (
-        values.length === 1 ? [values[0]!, values[0]!] : values
-    ).map((v, i) => `${i},${top - v}`);
+    const series = values.length === 1 ? [values[0]!, values[0]!] : values;
+    const step = CHART_BOX / (series.length - 1);
+    const round = (n: number) => Math.round(n * 10) / 10;
+    const points = series.map(
+        (v, i) =>
+            `${round(i * step)},${round(CHART_BOX - (v / top) * CHART_BOX)}`
+    );
     const line = `M${points.join('L')}`;
-    const right = points.length - 1;
-    return { line, area: `${line}L${right},${top}L0,${top}Z` };
+    return {
+        line,
+        area: `${line}L${CHART_BOX},${CHART_BOX}L0,${CHART_BOX}Z`
+    };
 }
 
 // The point nearest to a pointer at `fraction` (0–1) of the plot's width

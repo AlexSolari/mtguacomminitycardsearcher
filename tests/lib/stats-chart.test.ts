@@ -36,13 +36,13 @@ test('tickLabel writes numbers in full under 10 000, compact on an axis that rea
 describe('chartPaths', () => {
     test('a point per value, y growing down from the top tick, and the area closed along the baseline', () => {
         expect(chartPaths([0, 4, 2], 4)).toEqual({
-            line: 'M0,4L1,0L2,2',
-            area: 'M0,4L1,0L2,2L2,4L0,4Z'
+            line: 'M0,1000L500,0L1000,500',
+            area: 'M0,1000L500,0L1000,500L1000,1000L0,1000Z'
         });
     });
 
     test('a single value is a flat line across', () => {
-        expect(chartPaths([3], 4).line).toBe('M0,1L1,1');
+        expect(chartPaths([3], 4).line).toBe('M0,250L1000,250');
     });
 });
 

@@ -12,6 +12,7 @@ import {
 import { CARDS, CLICKS, SEARCHES, plural } from '@/shared/i18n';
 import { formatDate, formatShortDate } from '@/lib/format';
 import {
+    CHART_BOX,
     chartPaths,
     dayTime,
     dayTop,
@@ -134,7 +135,7 @@ export function TrendChart({
                         <svg
                             aria-hidden
                             className='absolute inset-0 size-full overflow-visible'
-                            viewBox={`0 0 ${Math.max(last, 1)} ${top}`}
+                            viewBox={`0 0 ${CHART_BOX} ${CHART_BOX}`}
                             preserveAspectRatio='none'
                         >
                             {/* the shown line last, so it's drawn over the others */}
