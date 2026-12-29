@@ -4,6 +4,7 @@ import { AdminPage } from '@/pages/admin-page';
 import { ListsPage } from '@/pages/lists-page';
 import { SearchPage } from '@/pages/search-page';
 import { StatsPage } from '@/pages/stats-page';
+import { SupportPage } from '@/pages/support-page';
 import { WatchesPage } from '@/pages/watches-page';
 import { usePathname } from '@/hooks/use-pathname';
 import '@/index.css';
@@ -14,6 +15,7 @@ const PAGES: Record<string, () => React.JSX.Element> = {
     '/lists': ListsPage,
     '/admin': AdminPage,
     '/stats': StatsPage,
+    '/support': SupportPage,
     '/watches': WatchesPage
 };
 

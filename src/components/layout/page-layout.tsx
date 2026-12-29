@@ -5,7 +5,7 @@ import { SiteFooter } from '@/components/layout/site-footer';
 import { SiteHeader, SiteLogo } from '@/components/layout/site-header';
 
 // The frame of the pages besides the search (traders' lists, moderation): the site's header and footer around a
-// narrower column, with the page's title. A `heading` (AccountLayout's tabs and account menu) takes the title's
+// narrower column, with the page's title, if it needs one. A `heading` (AccountLayout's tabs and account menu) takes the title's
 // place, and the full header gives way to a row like the search results': the logo, then `heading`, across the
 // page's full width, so the logo and the account sit where they do on the search.
 export function PageLayout({
@@ -13,7 +13,7 @@ export function PageLayout({
     heading,
     children
 }: {
-    title: string;
+    title?: string;
     heading?: ReactNode;
     children: ReactNode;
 }) {
@@ -29,7 +29,7 @@ export function PageLayout({
             )}
             {/* grid-cols-1: a long link must wrap, not widen the page */}
             <main className='mx-auto grid w-full max-w-3xl grid-cols-1 content-start gap-5'>
-                {!heading && (
+                {!heading && title && (
                     <h2 className='font-display text-2xl font-semibold tracking-wide'>
                         {title}
                     </h2>

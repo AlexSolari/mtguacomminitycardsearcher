@@ -36,3 +36,7 @@ export function timeLeft(iso: string, now: number) {
           ? `ще ${h} год ${m % 60} хв`
           : `ще ${m} хв`;
 }
+
+// A bank card's digits in groups of four, as they're printed on it.
+export const formatCardNumber = (digits: string) =>
+    digits.replace(/\d{4}(?=\d)/g, '$& ');

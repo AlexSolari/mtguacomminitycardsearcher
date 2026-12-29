@@ -1,7 +1,8 @@
 import type { ComponentType } from 'react';
-import { Bell, Store } from 'lucide-react';
+import { Bell, Heart, Store } from 'lucide-react';
 import { GithubIcon, TelegramIcon, type IconProps } from '@/components/icons';
 import { ThemeToggle } from '@/components/layout/theme-toggle';
+import { useSupport } from '@/hooks/use-support';
 
 const CONTACTS: {
     label: string;
@@ -24,6 +25,7 @@ const CONTACTS: {
 // Phones: the links, centred, with the theme toggle under them. The name is left out there: beside the toggle it
 // wrapped onto three lines, and the header above already says it.
 export function SiteFooter() {
+    const support = useSupport();
     return (
         <footer className='mt-auto flex flex-col items-center gap-3 border-t pt-4 text-sm text-muted-foreground sm:flex-row sm:gap-x-5'>
             <p className='hidden sm:mr-auto sm:block'>
@@ -61,6 +63,16 @@ export function SiteFooter() {
                         {label}
                     </a>
                 ))}
+                {/* only when there's a card or a link to donate to */}
+                {support && (
+                    <a
+                        href='/support'
+                        className='inline-flex items-center gap-1.5 transition-colors hover:text-primary'
+                    >
+                        <Heart className='size-4' />
+                        Підтримати проєкт
+                    </a>
+                )}
             </nav>
             <ThemeToggle />
         </footer>

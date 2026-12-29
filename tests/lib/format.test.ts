@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import {
+    formatCardNumber,
     formatDate,
     formatDay,
     formatPrice,
@@ -13,6 +14,10 @@ test('formatPrice groups thousands, with the hryvnia sign', () => {
     expect(formatPrice(80)).toBe('80 ₴');
     // uk-UA groups with a (narrow) no-break space
     expect(formatPrice(1234)).toMatch(/^1\s234 ₴$/u);
+});
+
+test('formatCardNumber: groups of four, no space at the end', () => {
+    expect(formatCardNumber('4242424242424242')).toBe('4242 4242 4242 4242');
 });
 
 test('formatUsd always shows cents', () => {

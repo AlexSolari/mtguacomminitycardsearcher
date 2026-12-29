@@ -4,6 +4,7 @@ import { CardListForm } from '@/components/search/card-list-form';
 import { CollapsedCardList } from '@/components/search/collapsed-card-list';
 import { useMutagenicGrowthEasterEgg } from '@/components/search/mutagenic-growth-easter-egg';
 import { ResultsPanel } from '@/components/search/results-panel';
+import { SupportLine } from '@/components/search/support-line';
 import { LandingInvites } from '@/components/search/landing-invites';
 import { SiteFooter } from '@/components/layout/site-footer';
 import { SiteHeader, SiteLogo } from '@/components/layout/site-header';
@@ -71,6 +72,10 @@ export function SearchPage() {
         );
         return () => clearTimeout(timer);
     }, []);
+
+    // every shop has answered, and some of them had something
+    const foundOffers =
+        !submitting && !!entries?.some((e) => e.result?.links.length);
 
     // landing:   no search yet — just the card list, centered
     // collapsed: results at full width, the list folded into a bar above them
@@ -160,6 +165,7 @@ export function SearchPage() {
                             view={view}
                             onViewChange={setView}
                         />
+                        {foundOffers && <SupportLine />}
                     </div>
                 )}
             </main>

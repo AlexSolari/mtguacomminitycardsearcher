@@ -1,6 +1,12 @@
 import { useDom } from '../dom';
 import { describe, expect, test } from 'bun:test';
-import { act, fireEvent, render, waitFor } from '@testing-library/react';
+import {
+    act,
+    fireEvent,
+    render,
+    waitFor,
+    within
+} from '@testing-library/react';
 import { SearchPage } from '@/pages/search-page';
 import { fakeFetch, json, streamed } from '../fake-fetch';
 
@@ -22,6 +28,8 @@ const cardList = (view: ReturnType<typeof render>) =>
 // the folded list's bar (the header's title reopens the list too, with the same title)
 const listBar = (view: ReturnType<typeof render>) =>
     view.getByText('Змінити').closest('button')!;
+// what the page asked for, besides the footer's question whether there's a card to donate to
+const requests = () => fetches.calls.filter((c) => c.url !== '/api/support');
 const searchBodies = () =>
     fetches.calls.filter((c) => c.url === '/api/search').map((c) => c.body);
 
@@ -64,7 +72,7 @@ describe('SearchPage', () => {
         expect(document.activeElement).toBe(cardList(view));
         expect(searchButton(view).disabled).toBe(true);
         await act(() => Bun.sleep(5));
-        expect(fetches.calls).toHaveLength(0);
+        expect(requests()).toHaveLength(0);
     });
 
     test('searching puts the list in the address and folds it; the bar opens it again', async () => {
@@ -176,6 +184,63 @@ describe('SearchPage', () => {
         localStorage.removeItem('searcher:order');
     });
 
+    test('asks for a donation, only by link, once the search has finished and found something', async () => {
+        let stream = streamed();
+        fetches.respond(({ url }) =>
+            url === '/api/search'
+                ? stream.response
+                : url === '/api/support'
+                  ? json({
+                        cardNumber: '4242424242424242',
+                        link: 'https://www.privat24.ua/send/abc12'
+                    })
+                  : new Response(null, { status: 404 })
+        );
+        const answer = (links: unknown[], pending?: string[]) =>
+            act(async () => {
+                stream.write(
+                    JSON.stringify({
+                        index: 0,
+                        result: { card: 'Sol Ring', errors: [], links, pending }
+                    }) + '\n'
+                );
+                await Bun.sleep(5);
+            });
+        const offer = {
+            shop: 'gin',
+            name: 'Sol Ring',
+            url: 'https://example.com/1',
+            image: null,
+            price: 120
+        };
+        history.replaceState(null, '', '/?q=Sol+Ring');
+        const view = render(<SearchPage />);
+        await waitFor(() => expect(searchBodies()).toHaveLength(1));
+        await view.findByRole('link', { name: 'Підтримати проєкт' });
+
+        await answer([offer], ['carton']);
+        expect(view.queryByText('Знайшли, що шукали?')).toBeNull();
+        await answer([offer]);
+        expect(await view.findByText('Знайшли, що шукали?')).toBeTruthy();
+        const line = within(
+            view.getByRole('region', { name: 'Знайшли, що шукали?' })
+        );
+        expect(
+            line
+                .getByRole('link', { name: 'Підтримати проєкт' })
+                .getAttribute('href')
+        ).toBe('https://www.privat24.ua/send/abc12');
+        expect(view.queryByText('4242 4242 4242 4242')).toBeNull();
+
+        // a search that finds nothing doesn't ask
+        stream = streamed();
+        fireEvent.click(listBar(view));
+        fireEvent.click(searchButton(view));
+        await waitFor(() => expect(searchBodies()).toHaveLength(2));
+        await answer([]);
+        expect(view.queryByText('Знайшли, що шукали?')).toBeNull();
+    });
+
     test('a pasted list link is read, and its cards take its place', async () => {
         const link = 'https://moxfield.com/decks/oEWXWHM5eEGMmopExLWRCA';
         fetches.respond(({ url }) =>
@@ -200,7 +265,7 @@ describe('SearchPage', () => {
         await waitFor(() =>
             expect(cardList(view).value).toBe('Opt\n4 Lightning Bolt\n2 Shock')
         );
-        expect(fetches.calls.map((c) => [c.url, c.body])).toEqual([
+        expect(requests().map((c) => [c.url, c.body])).toEqual([
             ['/api/import-list', { link }]
         ]);
         expect(
@@ -223,7 +288,7 @@ describe('SearchPage', () => {
             target: { value: `${link}\nSol Ring` }
         });
         // typing it in reads nothing yet
-        expect(fetches.calls).toHaveLength(0);
+        expect(requests()).toHaveLength(0);
         fireEvent.click(view.getByRole('button', { name: 'Імпортувати' }));
 
         await waitFor(() =>
@@ -245,6 +310,6 @@ describe('SearchPage', () => {
         expect(view.getByText(/один пошук вміщує до 100/)).toBeTruthy();
         expect(searchButton(view).disabled).toBe(true);
         fireEvent.submit(cardList(view).form!);
-        expect(fetches.calls).toHaveLength(0);
+        expect(requests()).toHaveLength(0);
     });
 });

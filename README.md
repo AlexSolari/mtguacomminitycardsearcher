@@ -88,6 +88,8 @@ With the token set, `bun dev` checks the watches in the local database against t
 `bun dev` reads approved lists in the local database from MTGGoldfish, ManaBox and Moxfield, so keep experiments to a few lists.
 With `CHATLISTS_API_KEY` set, `POST /api/chat-feed` takes the chats' bot's snapshots (`X-API-Key`), and moderators are messaged when one adds lists for review. Point the bot's `SITE_FEED_URL` at your `bun dev` to try it.
 
+Donations: set `DONATE_CARD_NUMBER` to a bank card's 16 digits, `DONATE_LINK` to a bank's transfer link (https), or both, to show them, publicly, on `/support`; the link is also offered under search results. A mistyped one counts as unset; without either, nothing asks for donations.
+
 ### Production
 
 ```bash
@@ -145,7 +147,8 @@ src/
     matching.ts             card name matching
     i18n.ts                 Ukrainian plural forms
   pages/                    search-page.tsx, lists-page.tsx (traders' lists), admin-page.tsx (moderation),
-                            watches-page.tsx (card watches), stats-page.tsx (search statistics)
+                            watches-page.tsx (card watches), stats-page.tsx (search statistics),
+                            support-page.tsx (donations)
   components/               UI; ui/ holds the shadcn primitives
     search/                 the search page: card-section.tsx renders a card's results, search-summary.tsx the
                             totals, order-planner.tsx the cheapest order; offer-*.tsx the pieces of one offer
@@ -153,7 +156,7 @@ src/
     watches/                the card watches page: the bot, the form, the watched cards
     stats/                  the statistics page: the tables and the daily charts
     layout/                 header, footer, page frame, theme toggle
-    account.tsx, icons.tsx, shop-badge.tsx  used across pages
+    account.tsx, bank-card.tsx, icons.tsx, shop-badge.tsx, transfer-button.tsx  used across pages
   hooks/                    search, deck import, drag-and-drop, filters, theme, account
   lib/                      browser logic
     decklist.ts, deckfile.ts  card list / deck file parsing, with counts

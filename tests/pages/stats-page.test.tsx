@@ -36,7 +36,9 @@ test('any signed-in user sees the statistics, with a tab of their own', async ()
     history.replaceState(null, '', '/stats');
     const view = render(<StatsPage />);
     await view.findByText('Пошуків ще немає.');
-    expect(fetches.calls.map((c) => c.url)).toEqual([
+    // besides the footer's question whether there's a card to donate to
+    const asked = fetches.calls.map((c) => c.url);
+    expect(asked.filter((url) => url !== '/api/support')).toEqual([
         '/api/auth/me',
         '/api/stats?days=30'
     ]);
