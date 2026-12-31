@@ -63,6 +63,9 @@ export type SearchError = {
 
 export type SearchResult = {
     card: string; // the name searched, corrected by Scryfall when the typed one wasn't a card's name
+    // the whole card's name ("Bonecrusher Giant // Stomp"), set only when `card` was placed as a card: isExactMatch
+    // needs it to tell the card from another with its name on a face
+    fullName?: string;
     typed?: string; // the name as typed, set only when it was corrected
     links: CardResult[];
     errors: SearchError[];

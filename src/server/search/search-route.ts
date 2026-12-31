@@ -127,8 +127,11 @@ export function searchHandler(
             counted: boolean
         ): Promise<SearchResult> => {
             const { name, fullName, foundBy } = await resolved;
-            const withTyped = (result: SearchResult) =>
-                name === card ? result : { ...result, typed: card };
+            const named = (result: SearchResult): SearchResult => ({
+                ...result,
+                ...(foundBy && { fullName }),
+                ...(name !== card && { typed: card })
+            });
             // counted by source, in the log and on the span (ADR 0005)
             if (name !== card) {
                 countOnSpan(
@@ -144,11 +147,11 @@ export function searchHandler(
                     { typed: card, card: name, visitor }
                 );
             }
-            const result = withTyped(
+            const result = named(
                 await cardSearch.search(
                     name,
                     req.signal,
-                    (partial) => onUpdate(withTyped(partial)),
+                    (partial) => onUpdate(named(partial)),
                     fullName,
                     limit,
                     urgent

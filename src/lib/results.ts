@@ -81,7 +81,7 @@ export function splitMatches(r: SearchResult): Split {
         else if (l.shop === 'traders') traders.push(l);
         else if (l.auction) auctions.push(l);
         else if (isArtSeries(l)) art.push(l);
-        else if (isExactMatch(l.name, r.card)) exact.push(l);
+        else if (isExactMatch(l.name, r.card, r.fullName)) exact.push(l);
         else other.push(l);
     }
     for (const group of [exact, auctions, art, other]) group.sort(byPrice);

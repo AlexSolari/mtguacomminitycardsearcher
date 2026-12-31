@@ -58,6 +58,23 @@ describe('splitMatches', () => {
         expect(split.auctions.map((l) => l.price)).toEqual([300]);
     });
 
+    test("another card with the searched one's name on a face is no exact match, once the card is known", () => {
+        const links = [
+            offer('Joined Researchers // Secret Rendezvous', 20),
+            offer('Secret Rendezvous', 215)
+        ];
+        const known = splitMatches({
+            ...result('Secret Rendezvous', links),
+            fullName: 'Secret Rendezvous'
+        });
+        expect(known.exact.map((l) => l.price)).toEqual([215]);
+        expect(known.other.map((l) => l.price)).toEqual([20]);
+        expect(known.min).toBe(215);
+        // a name nothing placed: either face counts
+        const unknown = splitMatches(result('Secret Rendezvous', links));
+        expect(unknown.exact.map((l) => l.price)).toEqual([20, 215]);
+    });
+
     test('best price comes from exact matches, never fuzzy, Art Series or auctions', () => {
         const split = splitMatches(
             result('Daze', [

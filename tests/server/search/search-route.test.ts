@@ -418,9 +418,11 @@ describe('searchHandler', () => {
         expect(await finalResults(res)).toEqual([
             {
                 ...result('Overlord of the Balemurk'),
+                fullName: 'Overlord of the Balemurk',
                 typed: 'overlord balemurk'
             },
-            { ...result('Daze'), typed: 'dazee' },
+            { ...result('Daze'), fullName: 'Daze', typed: 'dazee' },
+            // a name nothing placed has no full name: it's not known to be the whole card's
             result('Opt')
         ]);
         expect(cardSearch.searched).toEqual([
@@ -467,7 +469,7 @@ describe('searchHandler', () => {
         expect(cardSearch.fullNames).toEqual(['Daze']);
     });
 
-    test('partial results keep the typed name too', async () => {
+    test('partial results keep the typed and full names too', async () => {
         const handle = searchHandler(
             {
                 search: async (card, _signal, onUpdate) => {
@@ -479,7 +481,8 @@ describe('searchHandler', () => {
             {
                 resolve: async () => ({
                     name: 'Overlord of the Balemurk',
-                    fullName: 'Overlord of the Balemurk'
+                    fullName: 'Overlord of the Balemurk',
+                    foundBy: 'index'
                 })
             }
         );
@@ -487,7 +490,10 @@ describe('searchHandler', () => {
         const lines = await updates(res);
         expect(lines).toHaveLength(2);
         for (const { result } of lines)
-            expect(result.typed).toBe('overlord balemurk');
+            expect(result).toMatchObject({
+                typed: 'overlord balemurk',
+                fullName: 'Overlord of the Balemurk'
+            });
     });
 
     test("any other failure becomes the card's error, and the other cards still stream", async () => {

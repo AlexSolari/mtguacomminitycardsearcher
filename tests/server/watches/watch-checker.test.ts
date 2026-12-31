@@ -135,6 +135,24 @@ describe('WatchChecker', () => {
         ]);
     });
 
+    test("another card with the watched one's name on a face isn't news", async () => {
+        watch(alice, {
+            name: 'Demonic Tutor',
+            nameKey: 'demonic tutor',
+            fullName: 'Demonic Tutor',
+            maxPrice: null
+        });
+        const emeritus = offer({ name: 'Emeritus of Woe // Demonic Tutor' });
+        stock['Demonic Tutor'] = { links: [emeritus] };
+        await checker.run();
+        await checker.checkShop({
+            shop: 'mwsingles',
+            search: async () => [{ ...emeritus, shop: 'mwsingles' }]
+        });
+        expect(messages).toEqual([]);
+        expect(watches.ofUser(alice.id)[0]!.seen).toEqual({});
+    });
+
     test('only offers of the card itself, at a fixed price, count', async () => {
         watch(alice, solRing);
         stock['Sol Ring'] = {

@@ -180,6 +180,7 @@ A signed-in user lists cards on `/watches` (a search's 🔔 links there with `?a
 - **Name matching goes through `normalize`:** it lower-cases, strips diacritics and expands `æ`.
   Use `isExactMatch` / `normalize` for every name comparison, never raw string equality.
   "Æther Vial" vs "Aether Vial" and "Lim-Dûl" vs "Lim-Dul" both depend on it.
+  Give `isExactMatch` the whole card's name (`fullName`) wherever it's known: a face can have another card's name ("Emeritus of Woe // Demonic Tutor" isn't Demonic Tutor), and without it that offer takes the best price (ADR 0010).
 - **Every price goes through `toPrice`:** it gives `null` for anything unknown, including 0. Don't use `Number(...)` alone or a bare `typeof` check: they turn `null` or `""` into 0, or let a listed 0 through, and 0 ₴ wins best price.
   It reads JSON numbers and decimal strings (`"183.00"`), not formatted text (`"1 234 ₴"`); no shop gives prices that way today.
 - **MTGin batches its searches:** the API key allows 60 requests a minute, shared by every user. `GinCardSearcher` sends concurrent searches as one request (up to 100 cards), one request at a time, at most one a second. Don't turn it back into a request per card.

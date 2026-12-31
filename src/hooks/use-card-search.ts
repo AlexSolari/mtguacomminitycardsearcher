@@ -54,6 +54,7 @@ async function searchCards(
             if (r && !r.pending?.length) return;
             onResult(i, {
                 card: r?.card ?? card,
+                fullName: r?.fullName,
                 typed: r?.typed,
                 links: r?.links ?? [],
                 errors: [...(r?.errors ?? []), { message }]

@@ -14,14 +14,29 @@ export const normalize = (s: string) =>
 // Is `listing` exactly the searched card, ignoring shop decorations? Handles:
 //   "Daze (PLST-DD2-23)"                         (CartOn set suffix)
 //   "Daze — Nemesis #29, Foil, English"          (Nerdik edition suffix)
-//   "Emeritus of Woe // Demonic Tutor"           (either face of a split / MDFC card, or the full name)
-export function isExactMatch(listing: string, query: string) {
+//   "Fire // Ice"                                (either face of a split / MDFC card, or the full name)
+// `fullName` is the searched card's whole name, when it's known (SearchResult.fullName). A face can have another card's
+// name, so then every face listed must be the card's own: "Emeritus of Woe // Demonic Tutor" isn't Demonic Tutor
+// (ADR 0010).
+export function isExactMatch(
+    listing: string,
+    query: string,
+    fullName?: string
+) {
     const q = normalize(query);
     const name = listing
         .split(' — ')[0]!
         .replace(/\s+\([A-Z0-9]+-[^)]*\)$/i, '');
-    return [name, ...name.split(' // ')].some((n) => normalize(n) === q);
+    if (normalize(name) === q) return true;
+    const faces = facesOf(name);
+    if (!faces.includes(q)) return false;
+    if (fullName === undefined) return true;
+    // not a comparison of whole names: shops repeat faces ("Swamp // Swamp")
+    const own = facesOf(fullName);
+    return faces.every((f) => own.includes(f));
 }
+
+const facesOf = (name: string) => name.split(' // ').map(normalize);
 
 // Art Series cards are art cards, not playable copies (ADR 0010).
 // Their set is "<Set> Art Series" ("Modern Horizons 3 Art Series"), and the name a shop lists carries it.

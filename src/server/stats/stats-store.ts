@@ -33,7 +33,7 @@ export function summarize(result: SearchResult): SearchSummary {
             l.shop !== 'traders' &&
             !l.auction &&
             !isArtSeries(l) &&
-            isExactMatch(l.name, result.card)
+            isExactMatch(l.name, result.card, result.fullName)
     );
     const prices = exact.flatMap((l) => (l.price === null ? [] : [l.price]));
     return {

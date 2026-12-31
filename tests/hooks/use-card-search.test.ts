@@ -177,6 +177,7 @@ describe('useCardSearch', () => {
         const sol = done('Sol Ring', offer('Sol Ring', 50));
         const partial: SearchResult = {
             card: 'Opt',
+            fullName: 'Opt',
             typed: 'opt',
             links: [offer('Opt', 10)],
             errors: [{ shop: 'carton', message: 'HTTP 502' }],
@@ -191,6 +192,7 @@ describe('useCardSearch', () => {
         // what had come in stays, with the shop's error and the dropped connection
         expect(second!.result).toEqual({
             card: 'Opt',
+            fullName: 'Opt',
             typed: 'opt',
             links: [offer('Opt', 10)],
             errors: [

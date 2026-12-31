@@ -40,6 +40,36 @@ describe('isExactMatch', () => {
     ])('%p is not %p', (listing, query) => {
         expect(isExactMatch(listing, query)).toBe(false);
     });
+
+    // [listing, searched, the whole card's name]
+    test.each([
+        ['Demonic Tutor — CMM #1', 'Demonic Tutor', 'Demonic Tutor'],
+        ['Fire // Ice (MH2-290)', 'Ice', 'Fire // Ice'], // either face of the card itself
+        [
+            'Bonecrusher Giant',
+            'Bonecrusher Giant',
+            'Bonecrusher Giant // Stomp'
+        ], // listed by its front face
+        ['Fire // Ice', 'fire // ice', 'Fire // Ice'],
+        // Magic World repeats a face for some printings
+        ['Swamp // Swamp', 'Swamp', 'Swamp'],
+        [
+            'Scavenger Regent // Exude Toxin // Scavenger Regent',
+            'Scavenger Regent',
+            'Scavenger Regent // Exude Toxin'
+        ]
+    ])('%p is %p, the card %p', (listing, query, fullName) => {
+        expect(isExactMatch(listing, query, fullName)).toBe(true);
+    });
+
+    test.each([
+        // a face with another card's name
+        ['Emeritus of Woe // Demonic Tutor', 'Demonic Tutor', 'Demonic Tutor'],
+        ['Smelt // Herd // Saw', 'Smelt', 'Smelt'],
+        ['School Daze', 'Daze', 'Daze']
+    ])('%p is not %p, the card %p', (listing, query, fullName) => {
+        expect(isExactMatch(listing, query, fullName)).toBe(false);
+    });
 });
 
 describe('isArtSeries', () => {

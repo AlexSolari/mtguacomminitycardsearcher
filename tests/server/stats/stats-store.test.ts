@@ -63,6 +63,22 @@ describe('summarize', () => {
         ).toEqual({ shops: 2, traders: 1, failed: 0, minPrice: 90 });
     });
 
+    test("leaves out another card with the searched one's name on a face", () => {
+        expect(
+            summarize({
+                ...found('Demonic Tutor', [
+                    offer({ name: 'Demonic Tutor', price: 1500 }),
+                    offer({
+                        shop: 'gin',
+                        name: 'Emeritus of Woe // Demonic Tutor',
+                        price: 60
+                    })
+                ]),
+                fullName: 'Demonic Tutor'
+            })
+        ).toMatchObject({ shops: 1, minPrice: 1500 });
+    });
+
     test('counts each failed shop once', () => {
         expect(
             summarize({

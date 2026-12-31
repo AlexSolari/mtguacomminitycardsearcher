@@ -64,10 +64,10 @@ const keyShop = (key: string) => key.slice(0, key.indexOf('|')) as ShopId;
 // An offer of the card itself, for sale at a fixed price: no auctions, art cards or other cards' fuzzy matches.
 // Traders' offers have no UAH price, so they count only for a watch without one. A sale channel's are left out: its
 // post may be sold already (ADR 0020).
-function inStock(result: SearchResult, card: string): CardResult[] {
-    return result.links.filter(
+function inStock(links: CardResult[], card: WatchedCard): CardResult[] {
+    return links.filter(
         (l) =>
-            isExactMatch(l.name, card) &&
+            isExactMatch(l.name, card.name, card.fullName) &&
             !l.auction &&
             !l.seller?.fromChannel &&
             !isArtSeries(l) &&
@@ -177,7 +177,7 @@ export class WatchChecker {
             const failed = new Set(result.errors.map((e) => e.shop));
             this.compare(
                 card,
-                inStock(result, card.name),
+                inStock(result.links, card),
                 at,
                 found,
                 (k) => failed.has(keyShop(k)),
@@ -216,11 +216,10 @@ export class WatchChecker {
                 undefined,
                 card.fullName
             );
-            const result: SearchResult = { card: card.name, links, errors: [] };
             // the other shops' offers weren't looked at: keep them as they were
             this.compare(
                 card,
-                inStock(result, card.name),
+                inStock(links, card),
                 at,
                 found,
                 (k) => keyShop(k) !== searcher.shop,
