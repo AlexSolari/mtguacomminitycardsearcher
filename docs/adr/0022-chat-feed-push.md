@@ -14,7 +14,7 @@ The trade chats' bot kept a snapshot of what it found (`lists`, `offers`, `uncle
 
 `CHATLISTS_API_KEY` now authenticates the bot to the site, in `X-API-Key`, compared through a hash with `timingSafeEqual`. A wrong or missing key gets a 404, so the route doesn't show itself. Without the key the route is a 404 for everyone and the import is off. Every request counts against the client's limit (`CHAT_FEED_BUCKETS`), wrong keys too.
 
-The answers: 202 (taken), 200 `{ignored: 'stale'}`, 400 and 413 (the bot doesn't retry these), 409 (wipe guard), 429 (honour `Retry-After`).
+The answers: 202 (taken), 200 `{ignored: 'stale'}`, 400 (`invalid` or `future-date`) and 413 (the bot doesn't retry these), 409 (wipe guard), 429 (honour `Retry-After`).
 
 ### 2. Lists are imported at once; channels are placed after the answer
 
@@ -22,7 +22,9 @@ A snapshot's lists are imported before the route answers. Its channels' card nam
 
 ### 3. Only a newer snapshot counts
 
-A snapshot whose `generatedAt` isn't newer than the last one taken is ignored (`stale`, answered 200, so the bot stops retrying): a retry that arrives after its successor mustn't bring back posts the owner has since deleted. The watermark is in memory; after a restart the next push sets it.
+A snapshot whose `generatedAt` isn't newer than the last one taken is ignored (`stale`, answered 200, so the bot stops retrying): a retry that arrives after its successor mustn't bring back posts the owner has since deleted. The watermark is in memory; after a restart the next push sets it. It moves only once the lists are imported, so when an import fails, the bot's retry of the same snapshot is taken.
+
+A snapshot dated more than `MAX_CLOCK_AHEAD_MS` (5 minutes) ahead of the site's clock is refused (400 `future-date`, a `logger.error`), `force` or not: taking it would make every later snapshot stale, answered 200, until the site restarts or its date has passed. The bot's clock has to be put right.
 
 ### 4. A wipe is refused unless forced
 

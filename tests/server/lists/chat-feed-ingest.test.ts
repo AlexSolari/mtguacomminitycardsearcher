@@ -4,7 +4,8 @@ import { ListStore } from '@/server/lists/list-store';
 import {
     ChatFeedIngest,
     chatListEntry,
-    MAX_CHAT_LISTS
+    MAX_CHAT_LISTS,
+    MAX_CLOCK_AHEAD_MS
 } from '@/server/lists/chat-feed-ingest';
 import { captureLogs } from '../capture-logs';
 
@@ -189,6 +190,58 @@ describe('ChatFeedIngest lists', () => {
         expect(added).toEqual([]);
         expect(store.withStatus('pending')).toHaveLength(1);
         expect(ingest.accept(snapshot([other])).result).toBe('accepted');
+    });
+
+    test('a snapshot dated ahead of our clock is refused, and doesn’t hold up the next one', () => {
+        const now = at;
+        expect(
+            ingest.accept(
+                {
+                    generatedAt: now + MAX_CLOCK_AHEAD_MS + 1,
+                    lists: [ENTRY],
+                    force: true
+                },
+                now
+            )
+        ).toEqual({ result: 'future' });
+        expect(store.withStatus('pending')).toEqual([]);
+        expect(logged('chat feed snapshot dated in the future')).toMatchObject({
+            level: 'error',
+            aheadSeconds: 300
+        });
+        expect(
+            ingest.accept({ generatedAt: now, lists: [ENTRY] }, now).result
+        ).toBe('accepted');
+    });
+
+    test('a clock a little ahead is fine', () => {
+        expect(
+            ingest.accept(
+                { generatedAt: at + MAX_CLOCK_AHEAD_MS, lists: [ENTRY] },
+                at
+            ).result
+        ).toBe('accepted');
+    });
+
+    test('a snapshot whose import failed isn’t counted: its retry is taken', () => {
+        let broken = true;
+        const flaky = new ChatFeedIngest(
+            {
+                importFromChat: (...args) => {
+                    if (broken) throw new Error('database is locked');
+                    return store.importFromChat(...args);
+                }
+            },
+            (n) => added.push(n)
+        );
+        const body = snapshot([ENTRY]);
+        expect(() => flaky.accept(body)).toThrow('database is locked');
+        broken = false;
+        expect(flaky.accept(body)).toMatchObject({
+            result: 'accepted',
+            counts: { added: 1 }
+        });
+        expect(flaky.accept(body)).toEqual({ result: 'stale' });
     });
 
     test('idle resolves at once when no channels are queued', async () => {

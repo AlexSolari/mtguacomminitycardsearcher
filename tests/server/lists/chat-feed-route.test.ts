@@ -116,6 +116,12 @@ describe('POST /api/chat-feed', () => {
         expect((await post()).status).toBe(400);
     });
 
+    test('a snapshot dated in the future is a 400 that says so', async () => {
+        const res = await setup({ result: 'future' }).post();
+        expect(res.status).toBe(400);
+        expect(await res.json()).toEqual({ error: 'future-date' });
+    });
+
     test('a stale snapshot is a 200, so the bot stops retrying it', async () => {
         const { post } = setup({ result: 'stale' });
         const res = await post();

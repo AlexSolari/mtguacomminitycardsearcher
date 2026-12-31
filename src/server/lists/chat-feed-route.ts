@@ -30,7 +30,8 @@ function keyMatches(given: string | null, key: string) {
 // A wrong or missing key gets a 404, as the old feed gave, so the route doesn't show itself.
 //   202 {counts, channels}  taken: the lists imported, the channels' offers queued (names go through Scryfall)
 //   200 {ignored: 'stale'}  not newer than the last snapshot: a late retry; nothing to do
-//   400 invalid, 413 too large (the bot doesn't retry these)
+//   400 invalid, or 'future-date': dated ahead of our clock, so the bot's is wrong; 413 too large (the bot doesn't
+//       retry these)
 //   409 {error: 'wipe-guard', lost, channel, stored, incoming}  would wipe a channel's offers or the moderators'
 //       picks (wipe-guard.ts); send `force` to mean it
 export function chatFeedHandler(
@@ -53,6 +54,8 @@ export function chatFeedHandler(
         switch (outcome.result) {
             case 'invalid':
                 return error('invalid', 400);
+            case 'future':
+                return error('future-date', 400);
             case 'stale':
                 return Response.json({ ignored: 'stale' });
             case 'refused':

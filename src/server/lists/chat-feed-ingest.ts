@@ -38,6 +38,9 @@ import { logger } from '@/server/observability/logger';
 export const MAX_CHAT_FEED_BYTES = 4 * 1024 * 1024;
 // The feed's lists past this many are left out: they're newest first, and a few hundred bytes each.
 export const MAX_CHAT_LISTS = 500;
+// How far ahead of our clock a snapshot may be dated. One from a bot whose clock is wrong would otherwise make every
+// later snapshot stale.
+export const MAX_CLOCK_AHEAD_MS = 5 * 60_000;
 
 // A list in the feed, as the bot writes it.
 type ChatList = {
@@ -218,6 +221,8 @@ type ChannelSnapshot = {
 
 export type Accepted =
     | { result: 'invalid' }
+    // dated more than MAX_CLOCK_AHEAD_MS ahead of our clock
+    | { result: 'future' }
     // not newer than the last snapshot taken
     | { result: 'stale' }
     | ({ result: 'refused' } & Wipe)
@@ -242,11 +247,19 @@ export class ChatFeedIngest {
     ) {}
 
     // Takes one snapshot: checks it, imports its lists at once and queues its channels, whose names go through
-    // Scryfall and may take a while. A snapshot refused as a wipe or ignored as stale changes nothing.
-    accept(feed: Record<string, unknown>): Accepted {
+    // Scryfall and may take a while. A snapshot refused as a wipe or for its date, or ignored as stale, changes
+    // nothing.
+    accept(feed: Record<string, unknown>, now = Date.now()): Accepted {
         const generatedAt = positive(feed.generatedAt);
         if (generatedAt === null || !Array.isArray(feed.lists))
             return { result: 'invalid' };
+        const ahead = generatedAt - now;
+        if (ahead > MAX_CLOCK_AHEAD_MS) {
+            logger.error('chat feed snapshot dated in the future', {
+                aheadSeconds: Math.round(ahead / 1000)
+            });
+            return { result: 'future' };
+        }
         if (generatedAt <= this.lastGeneratedAt) return { result: 'stale' };
         const channels = this.channelSnapshot(feed);
         if (channels && feed.force !== true) {
@@ -261,7 +274,6 @@ export class ChatFeedIngest {
                 return { result: 'refused', ...wipe };
             }
         }
-        this.lastGeneratedAt = generatedAt;
         const lists = feed.lists;
         if (lists.length > MAX_CHAT_LISTS)
             logger.warn('chat feed has too many lists', {
@@ -274,6 +286,8 @@ export class ChatFeedIngest {
             valid,
             MAX_LISTS_PER_USER
         );
+        // only now: if the import throws, the bot's retry of this snapshot must not be stale
+        this.lastGeneratedAt = generatedAt;
         const counts: Partial<Record<ChatImportOutcome | 'invalid', number>> =
             {};
         if (valid.length < entries.length)
