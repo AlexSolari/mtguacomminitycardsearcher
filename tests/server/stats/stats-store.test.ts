@@ -198,7 +198,7 @@ describe('StatsStore', () => {
         // a name nothing could place is left out
         stats.recordSearch('b', found('Sol Rnig Qq'), false);
 
-        expect(stats.popular(0, 10)).toEqual([
+        expect(stats.tables(0).popular).toEqual([
             {
                 card: 'Sol Ring',
                 searches: 3,
@@ -230,11 +230,8 @@ describe('StatsStore', () => {
                 minPrice: null
             }
         ]);
-        expect(stats.popular(0, 1).map((c) => c.card)).toEqual(['Sol Ring']);
-        // without a limit, every card
-        expect(stats.popular(0)).toHaveLength(3);
         // only searches since the given time count
-        expect(stats.popular(NOON - DAY, 10)).toMatchObject([
+        expect(stats.tables(NOON - DAY).popular).toMatchObject([
             { card: 'Sol Ring', searches: 2 },
             { card: 'Opt', searches: 1 }
         ]);
@@ -251,14 +248,16 @@ describe('StatsStore', () => {
         stats.recordClick({ ...CLICK, card: 'sol ring' });
         stats.recordClick({ ...CLICK, card: 'Opt' });
         expect(
-            stats.popular(0, 10).map(({ card, clicks }) => ({ card, clicks }))
+            stats
+                .tables(0)
+                .popular.map(({ card, clicks }) => ({ card, clicks }))
         ).toEqual([
             { card: 'Sol Ring', clicks: 2 },
             { card: 'Daze', clicks: 0 }
         ]);
         // only the period's clicks
         expect(
-            stats.popular(NOON - DAY, 10).find((c) => c.card === 'Sol Ring')!
+            stats.tables(NOON - DAY).popular.find((c) => c.card === 'Sol Ring')!
                 .clicks
         ).toBe(1);
     });
@@ -279,7 +278,7 @@ describe('StatsStore', () => {
             },
             true
         );
-        expect(stats.unstocked(0, 10)).toEqual([
+        expect(stats.tables(0).unstocked).toEqual([
             {
                 card: 'Daze',
                 searches: 2,
@@ -292,7 +291,7 @@ describe('StatsStore', () => {
             }
         ]);
         // ties: the latest search first
-        expect(stats.unstocked(NOON, 10).map((c) => c.card)).toEqual([
+        expect(stats.tables(NOON).unstocked.map((c) => c.card)).toEqual([
             'Daze',
             'Sol Ring'
         ]);
@@ -351,7 +350,6 @@ describe('StatsStore', () => {
             stats.recordSearch(visitor, found(card), card !== 'Sol Rnig');
         };
         const today = Date.UTC(2026, 11, 14, 8);
-        const since = today - 3 * DAY;
         expect(stats.trend(3, 2, today)).toEqual([]);
 
         // the 12th: three cards tied at one search each
@@ -420,7 +418,6 @@ describe('StatsStore', () => {
             'Ancestral Recall'
         ]);
         expect(TREND_CARDS).toBe(10);
-        expect(stats.counts(since)).toEqual({ popular: 5, unstocked: 5 });
     });
 
     test('by default, rows are timed by the clock', () => {

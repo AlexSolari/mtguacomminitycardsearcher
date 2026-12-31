@@ -107,10 +107,11 @@ export class WeeklyDigest {
         try {
             const until = this.now();
             const since = until - WEEK_MS;
+            const { popular, unstocked } = this.stats.tables(since);
             const text = digestMessage(
                 this.stats.totals(since),
-                this.stats.popular(since, DIGEST_ROWS),
-                this.stats.unstocked(since, DIGEST_ROWS),
+                popular.slice(0, DIGEST_ROWS),
+                unstocked.slice(0, DIGEST_ROWS),
                 since,
                 until
             );

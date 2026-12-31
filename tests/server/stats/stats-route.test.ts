@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from 'bun:test';
+import { beforeEach, describe, expect, spyOn, test } from 'bun:test';
 import {
     STATS_ROWS,
     TREND_CARDS,
@@ -7,7 +7,7 @@ import {
 } from '@/shared/stats';
 import { UserStore, type User } from '@/server/auth/user-store';
 import { StatsStore } from '@/server/stats/stats-store';
-import { statsHandlers } from '@/server/stats/stats-route';
+import { STATS_CACHE_MS, statsHandlers } from '@/server/stats/stats-route';
 import { request, seedUsers, xUserAuth } from '../route-requests';
 import { openTestDatabase } from '../test-database';
 
@@ -20,17 +20,18 @@ describe('statsHandlers', () => {
     let alice: User;
     let mod: User;
     let users: UserStore;
-    let at: number;
+    let at: number; // when the rows are saved
+    let clock: number; // the routes'
     beforeEach(() => {
         const db = openTestDatabase();
         users = new UserStore(db);
         ({ alice, mod } = seedUsers(users));
-        at = NOW;
+        at = clock = NOW;
         stats = new StatsStore(db, () => at);
         routes = statsHandlers(
             stats,
             xUserAuth(users, (u) => u.id === mod.id),
-            () => NOW
+            () => clock
         );
     });
 
@@ -94,6 +95,7 @@ describe('statsHandlers', () => {
         stats.recordSearch('b', result('Daze'), true);
         at = NOW;
         stats.recordSearch('a', result('Opt'), true);
+        clock += STATS_CACHE_MS;
         let body = await week();
         expect(body.daily.map((d) => d.day)).toEqual([
             '2026-12-07',
@@ -125,6 +127,7 @@ describe('statsHandlers', () => {
             (_, i) => `Card ${i}`
         );
         for (const card of cards) stats.recordSearch('a', result(card), true);
+        clock += STATS_CACHE_MS;
         body = await week();
         expect(body.trend.map((t) => t.card)).toEqual(['Daze', ...cards]);
     });
@@ -160,6 +163,32 @@ describe('statsHandlers', () => {
         expect((await rows('popular', '?days=3')).status).toBe(400);
         expect((await rows('popular', '', null)).status).toBe(401);
         expect((await rows('popular', '', alice)).status).toBe(200);
+    });
+
+    test('a period is worked out once in STATS_CACHE_MS, for the page and its downloads', async () => {
+        const tables = spyOn(stats, 'tables');
+        const cards = async (query: string) =>
+            ((await (await get(query)).json()) as SearchStats).cards;
+        const rows = async () => {
+            const req = request('/api/stats/popular?days=7', alice);
+            const res = await routes.rows(req, 'popular');
+            return ((await res.json()) as StatsRows).rows.length;
+        };
+        stats.recordSearch('a', result('Daze'), true);
+        expect(await cards('?days=7')).toBe(1);
+        expect(tables).toHaveBeenCalledTimes(1);
+
+        stats.recordSearch('a', result('Opt'), true);
+        clock += STATS_CACHE_MS - 1;
+        expect([await cards('?days=7'), await rows()]).toEqual([1, 1]);
+        expect(tables).toHaveBeenCalledTimes(1);
+        // another period is another answer
+        expect(await cards('?days=30')).toBe(2);
+        expect(tables).toHaveBeenCalledTimes(2);
+
+        clock += 1;
+        expect([await rows(), await cards('?days=7')]).toEqual([2, 2]);
+        expect(tables).toHaveBeenCalledTimes(3);
     });
 
     test('a period it does not offer is a 400', async () => {

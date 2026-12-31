@@ -4,6 +4,7 @@ import {
     type CardStat,
     type CardTrend,
     type DayStat,
+    type StatsTable,
     type TrendMeasure
 } from '@/shared/stats';
 import type { OfferClick, SearchResult } from '@/shared/search-result';
@@ -52,42 +53,36 @@ export function summarize(result: SearchResult): SearchSummary {
 type CardStatRow = Omit<CardStat, 'traders' | 'failed'> & {
     traders: number;
     failed: number;
+    stocked: number; // searches that found it in a shop
 };
 
-const toCardStat = (row: CardStatRow): CardStat => ({
-    ...row,
-    traders: row.traders > 0,
-    failed: row.failed > 0
-});
+// The page's card tables, each in full, most searched first.
+export type CardTables = Record<StatsTable, CardStat[]>;
 
-// Each placed card's searches since $since, numbered newest first, so `latest = 1` is its latest search
-const RANKED = `ranked AS (
-    SELECT *,
-        row_number() OVER (PARTITION BY name_key ORDER BY at DESC, id DESC) AS latest,
-        count(*) OVER (PARTITION BY name_key) AS searches,
-        max(shops) OVER (PARTITION BY name_key) AS most_shops
-    FROM searches WHERE at >= $since AND known = 1
-)`;
-
-// A CardStat's columns from a `ranked` row, with the card's clicks since $since
-const CARD_STAT = `name AS card, searches, at AS lastAt, shops, traders, failed, min_price AS minPrice,
-    (SELECT count(*) FROM clicks WHERE clicks.name_key = ranked.name_key AND clicks.at >= $since) AS clicks`;
-
-type Params = Record<string, number>;
-// SQLite's LIMIT for no limit
-const ALL = -1;
-
-// The cards searched since $since, most searched first; with `unstocked`, only those no search found in a shop
-const cardStatsSql = (unstocked: boolean) => `WITH ${RANKED}
-    SELECT ${CARD_STAT}
-    FROM ranked WHERE latest = 1 ${unstocked ? 'AND most_shops = 0' : ''}
-    ORDER BY searches DESC, at DESC, id DESC`;
+// The cards searched since $since, each with its latest search's stock, most searched first. Rows are saved as they
+// happen, so a card's highest id is its latest search, and in SQLite the columns beside a query's only max() come from
+// its row. One pass over the period's searches and one over its clicks: as window functions with a count of clicks per
+// card, this took a second on a big year (ADR 0016).
+const CARD_STATS = `
+    SELECT s.card, s.searches, s.lastAt, s.shops, s.traders, s.failed, s.minPrice, s.stocked,
+        coalesce(c.clicks, 0) AS clicks
+    FROM (
+        SELECT name_key, name AS card, count(*) AS searches, max(id) AS id, at AS lastAt, shops, traders, failed,
+            min_price AS minPrice, sum(shops > 0) AS stocked
+        FROM searches WHERE at >= $since AND known = 1 GROUP BY name_key
+    ) AS s
+    LEFT JOIN (
+        SELECT name_key, count(*) AS clicks FROM clicks WHERE at >= $since GROUP BY name_key
+    ) AS c ON c.name_key = s.name_key
+    ORDER BY s.searches DESC, s.lastAt DESC, s.id DESC`;
 
 // The searches and offer clicks the statistics (/stats) are counted from. Rows say what, never who (ADR 0016).
 export class StatsStore {
     private seenDay = '';
     private seen = new Set<string>();
     private prunedDay = '';
+    // UTC hour → its Kyiv day: asking the time zone for each row took most of `trend`'s time
+    private readonly dayOfHour = new Map<number, string>();
 
     constructor(
         private readonly db: Database,
@@ -173,8 +168,8 @@ export class StatsStore {
             list.map((day) => [day, { day, searches: 0, clicks: 0 }])
         );
         const count = (table: 'searches' | 'clicks', where: string) => {
-            for (const { hour, n } of this.hourly(table, list[0]!, where))
-                byDay.get(kyivDay(hour * HOUR_MS))![table] += n;
+            for (const { day, n } of this.hourly(table, list[0]!, where))
+                byDay.get(day)![table] += n;
         };
         count('searches', 'AND known = 1');
         count('clicks', '');
@@ -189,7 +184,7 @@ export class StatsStore {
         const index = new Map(list.map((day, i) => [day, i]));
         const cards = new Map<string, CardTrend>();
         const count = (table: 'searches' | 'clicks', where: string) => {
-            for (const { key, hour, n } of this.hourly(
+            for (const { key, day, n } of this.hourly(
                 table,
                 list[0]!,
                 where,
@@ -206,7 +201,7 @@ export class StatsStore {
                     };
                     cards.set(key, card);
                 }
-                card[table][index.get(kyivDay(hour * HOUR_MS))!]! += n;
+                card[table][index.get(day)!]! += n;
             }
         };
         count('searches', 'AND known = 1');
@@ -227,8 +222,15 @@ export class StatsStore {
                 if (cards.has(row.key)) cards.get(row.key)!.card = row.name;
         }
 
+        // added up once: the sorts compare thousands of cards, each with a figure for every day
         const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
-        const total = (c: CardTrend, m: TrendMeasure) => sum(c[m]);
+        const totals = new Map(
+            [...cards.values()].map((c) => [
+                c,
+                { searches: sum(c.searches), clicks: sum(c.clicks) }
+            ])
+        );
+        const total = (c: CardTrend, m: TrendMeasure) => totals.get(c)![m];
         const ordered = [...cards.values()].sort(
             (a, b) =>
                 total(b, 'searches') - total(a, 'searches') ||
@@ -236,13 +238,14 @@ export class StatsStore {
                 (a.card < b.card ? -1 : a.card > b.card ? 1 : 0)
         );
         for (const m of ['searches', 'clicks'] as const) {
-            // the chart orders a measure's cards by its total, ties in the order above (stable sort)
-            const byTotal = [...ordered].sort(
+            // each day's cards by the measure's total, as the chart orders them, ties in the order above (stable sort)
+            const byDay: CardTrend[][] = list.map(() => []);
+            for (const c of [...ordered].sort(
                 (a, b) => total(b, m) - total(a, m)
-            );
-            list.forEach((_, day) => {
-                for (const c of byTotal
-                    .filter((c) => c[m][day]! > 0)
+            ))
+                c[m].forEach((n, day) => n > 0 && byDay[day]!.push(c));
+            byDay.forEach((active, day) => {
+                for (const c of active
                     .sort((a, b) => b[m][day]! - a[m][day]!)
                     .slice(0, limit))
                     if (!c.top.includes(m)) c.top.push(m);
@@ -251,7 +254,7 @@ export class StatsStore {
         return ordered.filter((c) => c.top.length > 0);
     }
 
-    // Rows counted per UTC hour from `firstDay`'s Kyiv midnight on, for folding into Kyiv days: SQLite has no time
+    // Rows counted per UTC hour from `firstDay`'s Kyiv midnight on, each with its Kyiv day: SQLite has no time
     // zones, and Kyiv's offset is whole hours. A day and a half early covers that midnight under any offset; the
     // hours before it fall outside the days and are left out. With `by`, a count per hour and that column.
     private hourly(
@@ -271,39 +274,37 @@ export class StatsStore {
                  WHERE at >= $from ${where} GROUP BY hour${by ? ', key' : ''}`
             )
             .all({ ...params, from })
-            .filter((r) => kyivDay(r.hour * HOUR_MS) >= firstDay);
+            .map(({ hour, n, key }) => ({ key, n, day: this.dayOf(hour) }))
+            .filter((r) => r.day >= firstDay);
     }
 
-    // The most searched cards since `since`, with their latest search's stock and the offers opened for them; all
-    // of them without a `limit`
-    popular(since: number, limit = ALL): CardStat[] {
-        return this.rows(cardStatsSql(false), { since }, limit);
+    private dayOf(hour: number) {
+        let day = this.dayOfHour.get(hour);
+        if (day === undefined) {
+            day = kyivDay(hour * HOUR_MS);
+            this.dayOfHour.set(hour, day);
+        }
+        return day;
     }
 
-    // The most searched cards no shop had in any search since `since`
-    unstocked(since: number, limit = ALL): CardStat[] {
-        return this.rows(cardStatsSql(true), { since }, limit);
-    }
-
-    // How many rows each table has in full, so the page can say it shows only the top ones
-    counts(since: number) {
-        const count = (sql: string) =>
-            this.db
-                .query<{ n: number }, Params>(
-                    `SELECT count(*) AS n FROM (${sql})`
-                )
-                .get({ since })!.n;
+    // The cards searched since `since`, with their latest search's stock and the offers opened for them, and those of
+    // them no shop had in any of these searches. One query for both, so ask once and cut the tables to size.
+    tables(since: number): CardTables {
+        const rows = this.db
+            .query<CardStatRow, { since: number }>(CARD_STATS)
+            .all({ since })
+            .map(({ stocked, ...row }) => ({
+                stocked,
+                stat: {
+                    ...row,
+                    traders: row.traders > 0,
+                    failed: row.failed > 0
+                }
+            }));
         return {
-            popular: count(cardStatsSql(false)),
-            unstocked: count(cardStatsSql(true))
+            popular: rows.map((r) => r.stat),
+            unstocked: rows.filter((r) => r.stocked === 0).map((r) => r.stat)
         };
-    }
-
-    private rows(sql: string, params: Params, limit: number): CardStat[] {
-        return this.db
-            .query<CardStatRow, Params>(`${sql} LIMIT $limit`)
-            .all({ ...params, limit })
-            .map(toCardStat);
     }
 
     // at most once a day, on the first row written that day
