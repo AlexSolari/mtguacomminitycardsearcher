@@ -44,7 +44,7 @@ export function SelectMenu<T extends string>({
                 aria-label={label}
                 value={value}
                 onChange={(e) => onChange(e.target.value as T)}
-                className='absolute inset-0 cursor-pointer opacity-0'
+                className='absolute inset-0 size-full cursor-pointer opacity-0'
             >
                 {options.map((o) => (
                     <option key={o.value} value={o.value}>
