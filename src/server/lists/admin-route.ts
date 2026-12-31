@@ -4,7 +4,11 @@ import type {
     ModeratedSeller
 } from '@/shared/account';
 import { MAX_SEARCH_RESULTS } from '@/shared/account';
-import type { ListStore, ReviewedList } from '@/server/lists/list-store';
+import {
+    isLive,
+    type ListStore,
+    type ReviewedList
+} from '@/server/lists/list-store';
 import type { SellerRow, User, UserStore } from '@/server/auth/user-store';
 import { sessionGuard, type SessionAuth } from '@/server/auth/signed-in';
 import { LIST_SOURCES, parseListLink } from '@/server/lists/list-link';
@@ -72,9 +76,10 @@ const moderatedSeller = (
     watches: s.watches
 });
 
-const moderatedList = (l: ReviewedList): ModeratedList => ({
+const moderatedList = (l: ReviewedList, now: number): ModeratedList => ({
     ...myList(l),
     reviewedAt: l.reviewedAt,
+    expired: !isLive(l, now),
     owner: {
         id: l.userId,
         username: l.username,
@@ -108,7 +113,7 @@ export function adminHandlers(
             const found = lists.withStatus(status as ListStatus);
             const body: ModeratedList[] = (
                 query ? found.filter(listMatcher(query)) : found
-            ).map(moderatedList);
+            ).map((l) => moderatedList(l, now()));
             return Response.json(body, { headers: noStore });
         }, true),
 

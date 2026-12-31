@@ -85,7 +85,8 @@ export type ChatImportOutcome =
     | 'opted-out' // the poster asked to be removed
     | 'banned'
     | 'taken' // another user has this list
-    | 'too-many'; // the poster has as many lists as a user may
+    | 'too-many' // the poster has as many lists as a user may
+    | 'expired'; // new here, but its post is too old for it to be live
 
 const DAY_MS = 24 * 60 * 60_000;
 
@@ -93,6 +94,11 @@ const DAY_MS = 24 * 60 * 60_000;
 // `?` is the cutoff (chatCutoff); the query must join users.
 const LIVE = '(users.joined_at IS NOT NULL OR lists.posted_at > ?)';
 const chatCutoff = (now: number) => now - CHAT_LIST_DAYS * DAY_MS;
+// The same for a list already read.
+export const isLive = (
+    list: Pick<ReviewedList, 'joined' | 'postedAt'>,
+    now: number
+) => list.joined || (list.postedAt ?? 0) > chatCutoff(now);
 
 const LIST_COLUMNS = `
     lists.id, lists.user_id AS userId, lists.source, lists.ref, lists.title, lists.status,
@@ -337,13 +343,15 @@ export class ListStore {
     // hasn't signed in (joined_at null), so signing in later makes their lists theirs. A poster who has signed in gets
     // their new lists added too (ADR 0025). A new list waits for review like any other; one this poster has already
     // is posted again, and its latest post kept, unless they added it themselves. Posters who opted out or are banned
-    // are skipped, as are lists someone else has, lists past `maxLists`, and lists the poster deleted and hasn't
-    // posted since.
+    // are skipped, as are lists someone else has, lists past `maxLists`, lists the poster deleted and hasn't posted
+    // since, and new ones that wouldn't be live (LIVE): approving them would do nothing.
+    // `revived`: approved lists that had expired until now, made due. Their cards are as old, so they're to be read at
+    // once.
     importFromChat(
         entries: ChatListEntry[],
         maxLists: number,
         now = Date.now()
-    ): { outcomes: ChatImportOutcome[]; newUsers: number } {
+    ): { outcomes: ChatImportOutcome[]; newUsers: number; revived: number[] } {
         const optedOut = this.db.query<unknown, [number]>(
             'SELECT 1 FROM import_optouts WHERE telegram_id = ?'
         );
@@ -361,10 +369,10 @@ export class ListStore {
              VALUES (?, ?, ?, ?, ?) RETURNING id`
         );
         const findList = this.db.query<
-            { id: number; userId: number },
+            Pick<TraderList, 'id' | 'userId' | 'status' | 'postedAt'>,
             [string, string]
         >(
-            'SELECT id, user_id AS userId FROM lists WHERE source = ? AND ref = ?'
+            'SELECT id, user_id AS userId, status, posted_at AS postedAt FROM lists WHERE source = ? AND ref = ?'
         );
         const deletedSince = this.db.query<
             unknown,
@@ -388,10 +396,15 @@ export class ListStore {
                 displayName: e.displayName
             });
         let newUsers = 0;
+        const revived: number[] = [];
         const importOne = (e: ChatListEntry): ChatImportOutcome => {
             if (optedOut.get(e.telegramId)) return 'opted-out';
             let user = findUser.get(e.telegramId);
             if (user?.banned) return 'banned';
+            const list = findList.get(e.link.source, e.link.ref);
+            const joined = !!user?.joined;
+            if (!list && !isLive({ joined, postedAt: e.postedAt }, now))
+                return 'expired';
             const { username, displayName } = names.get(e.telegramId)!;
             // a username the bot doesn't know keeps ours; one who has signed in keeps the name their sign-in gave
             if (user && !user.joined)
@@ -410,7 +423,6 @@ export class ListStore {
                 user = { id, joined: 0, banned: 0 };
                 newUsers++;
             }
-            const list = findList.get(e.link.source, e.link.ref);
             if (list) {
                 if (list.userId !== user.id) return 'taken';
                 // a list its owner added on /lists (no post) stays theirs, not a chat's (ADR 0025)
@@ -419,6 +431,17 @@ export class ListStore {
                      WHERE id = ? AND posted_at < ?`,
                     [e.postUrl, e.chatTitle, e.postedAt, list.id, e.postedAt]
                 );
+                if (
+                    list.status === 'approved' &&
+                    !isLive({ joined, postedAt: list.postedAt }, now) &&
+                    isLive({ joined, postedAt: e.postedAt }, now)
+                ) {
+                    this.db.run(
+                        'UPDATE lists SET next_fetch_at = ? WHERE id = ?',
+                        [now, list.id]
+                    );
+                    revived.push(list.id);
+                }
                 return 'reposted';
             }
             if (
@@ -442,6 +465,6 @@ export class ListStore {
             return 'added';
         };
         const outcomes = this.db.transaction(() => entries.map(importOne))();
-        return { outcomes, newUsers };
+        return { outcomes, newUsers, revived };
     }
 }

@@ -433,7 +433,8 @@ describe('ListStore.importFromChat', () => {
     test('a new poster becomes a user who has not signed in, and their list waits for review with its post', () => {
         expect(lists.importFromChat([entry()], 25, NOW)).toEqual({
             outcomes: ['added'],
-            newUsers: 1
+            newUsers: 1,
+            revived: []
         });
         const user = userOf(500)!;
         expect(user).toEqual({
@@ -467,7 +468,8 @@ describe('ListStore.importFromChat', () => {
         });
         expect(lists.importFromChat([later, older], 25, NOW)).toEqual({
             outcomes: ['reposted', 'reposted'],
-            newUsers: 0
+            newUsers: 0,
+            revived: []
         });
         const user = userOf(500)!;
         expect(user.username).toBe('renamed'); // whichever entry came last
@@ -489,6 +491,42 @@ describe('ListStore.importFromChat', () => {
         );
         expect(userOf(500)?.username).toBe('mid');
         expect(lists.withStatus('pending')[0]?.displayName).toBe('New');
+    });
+
+    test('a new list whose post is already too old isn’t added, nor its poster, unless they signed in', () => {
+        const old = { postedAt: NOW - CHAT_LIST_DAYS * DAY };
+        expect(lists.importFromChat([entry(old)], 25, NOW)).toMatchObject({
+            outcomes: ['expired'],
+            newUsers: 0
+        });
+        expect(userOf(500)).toBeNull();
+        users.login(
+            { telegramId: 500, username: 'poster', displayName: 'Poster' },
+            NOW
+        );
+        expect(lists.importFromChat([entry(old)], 25, NOW)).toMatchObject({
+            outcomes: ['added']
+        });
+    });
+
+    test('an approved list posted again after it expired is due at once; a live one isn’t', () => {
+        lists.importFromChat([entry({ postedAt: NOW })], 25, NOW);
+        const { id } = lists.ofUser(userOf(500)!.id)[0]!;
+        approveAndRead(id);
+        const repost = (at: number) =>
+            lists.importFromChat([entry({ postedAt: at })], 25, at).revived;
+        expect(repost(NOW + 1)).toEqual([]);
+        expect(lists.get(id)?.nextFetchAt).toBe(NOW + DAY);
+
+        const later = NOW + (CHAT_LIST_DAYS + 2) * DAY;
+        lists.saveFailure(id, 'unavailable', later + DAY);
+        expect(repost(later)).toEqual([id]);
+        expect(lists.dueList(id, later)?.id).toBe(id);
+        expect(repost(later)).toEqual([]);
+
+        // one that isn't approved has nothing to read
+        lists.review(id, 'rejected', later);
+        expect(repost(later + (CHAT_LIST_DAYS + 2) * DAY)).toEqual([]);
     });
 
     test('skips posters who opted out or are banned, lists someone else has, and lists past the limit', () => {
@@ -536,7 +574,8 @@ describe('ListStore.importFromChat', () => {
         );
         expect(result).toEqual({
             outcomes: ['opted-out', 'banned', 'taken', 'added', 'too-many'],
-            newUsers: 1
+            newUsers: 1,
+            revived: []
         });
         expect(lists.ofUser(alice.id)).toHaveLength(1);
     });
@@ -560,7 +599,11 @@ describe('ListStore.importFromChat', () => {
                 25,
                 NOW
             )
-        ).toEqual({ outcomes: ['added', 'reposted'], newUsers: 0 });
+        ).toEqual({
+            outcomes: ['added', 'reposted'],
+            newUsers: 0,
+            revived: []
+        });
         expect(userOf(1)?.username).toBe('alice');
         expect(
             lists.ofUser(alice.id).map((l) => [l.source, l.status, l.postUrl])

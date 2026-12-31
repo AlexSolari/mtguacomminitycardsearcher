@@ -1,5 +1,10 @@
 import { Ban, Check, Undo2, X } from 'lucide-react';
-import { telegramHandle, type ModeratedList } from '@/shared/account';
+import {
+    CHAT_LIST_DAYS,
+    telegramHandle,
+    type ModeratedList
+} from '@/shared/account';
+import { DAYS, plural } from '@/shared/i18n';
 import { formatDate } from '@/lib/format';
 import {
     ListName,
@@ -44,6 +49,14 @@ export function ModeratedListItem({
                     <ListName list={list} />
                     <ListStatusLine list={list} />
                     <ListPost list={list} />
+                    {list.expired && list.status !== 'rejected' && (
+                        <p className='text-sm text-amber-700 dark:text-amber-400'>
+                            Останній допис зі списком старший за{' '}
+                            {plural(CHAT_LIST_DAYS, DAYS)}: у пошуку його не
+                            буде, доки продавець не увійде на сайт або не
+                            опублікує список знову.
+                        </p>
+                    )}
                     <Owner list={list} />
                 </div>
             </div>

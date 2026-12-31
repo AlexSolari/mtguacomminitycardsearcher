@@ -50,7 +50,7 @@ Where: `ChatFeedIngest` in `src/server/lists/chat-feed-ingest.ts` (`ChatListLoad
 
 ### 4. A list from a chat shows for 30 days after its latest post, until its poster signs in
 
-The poster didn't choose to list here and can't update or remove the list on the site, so it counts as current only while they keep posting it. After `CHAT_LIST_DAYS` without a new post, the list leaves search and the refresh schedule: the `LIVE` condition in `offers`, `due`, `dueList` and `refreshNow`. Signing in lifts the limit. Until then, search marks the offer "з чату" with a link to the post (`Seller.fromChat`).
+The poster didn't choose to list here and can't update or remove the list on the site, so it counts as current only while they keep posting it. After `CHAT_LIST_DAYS` without a new post, the list leaves search and the refresh schedule: the `LIVE` condition in `offers`, `due`, `dueList` and `refreshNow`. Signing in lifts the limit. A new list whose post is already that old isn't added for review (`expired`), since approving it would do nothing; `/admin` marks the ones that have expired since. An approved list posted again after it expired is read at once, whatever the hour, as its cards are from before. Until then, search marks the offer "з чату" with a link to the post (`Seller.fromChat`).
 
 ### 5. Removal: by a moderator on request, or by the poster, and remembered
 

@@ -56,6 +56,7 @@ describe('admin routes', () => {
             {
                 ...a,
                 reviewedAt: null,
+                expired: false,
                 owner: {
                     id: alice.id,
                     username: 'alice',
@@ -68,6 +69,7 @@ describe('admin routes', () => {
             {
                 ...b,
                 reviewedAt: null,
+                expired: false,
                 owner: {
                     id: bob.id,
                     username: 'bob',
@@ -392,9 +394,16 @@ describe('lists from chats (ADR 0015)', () => {
                     url: 'https://t.me/mtgtradeukraine/10',
                     chat: 'Торговий майданчик MTG'
                 },
+                expired: false,
                 owner: { username: 'poster', joined: false }
             }
         ]);
+    });
+
+    test('a list whose post is over 30 days old by now is marked expired', async () => {
+        const posted = 1000 - 31 * 24 * 60 * 60_000;
+        lists.importFromChat([{ ...ENTRY, postedAt: posted }], 10, posted);
+        expect((await queue())[0]?.expired).toBe(true);
     });
 
     test('a moderator removes a user made from a chat post, and the next import skips them', async () => {

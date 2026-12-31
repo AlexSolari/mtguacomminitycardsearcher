@@ -127,6 +127,7 @@ export type ModeratedSeller = {
 // A list in the moderation queue, with its owner (GET /api/admin/lists?status=…).
 export type ModeratedList = MyList & {
     reviewedAt: number | null;
+    expired: boolean; // from a chat, with no post in CHAT_LIST_DAYS: approved or not, it isn't in search
     owner: {
         id: number;
         username: string | null;

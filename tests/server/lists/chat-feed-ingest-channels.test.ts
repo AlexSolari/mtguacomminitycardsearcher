@@ -40,7 +40,7 @@ const LIST = {
     link: 'https://www.mtggoldfish.com/deck/6906342#paper',
     postUrl: 'https://t.me/mtgtradeukraine/10',
     chatTitle: 'Торговий майданчик MTG',
-    postedAt: 1_765_000_000_000
+    postedAt: Date.now() - 3_600_000 // recent, or its list would be too old to add
 };
 const UNCLEAR = {
     postUrl: 'https://t.me/mtg_tradepost/3418',

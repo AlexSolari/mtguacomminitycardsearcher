@@ -45,6 +45,7 @@ const list = (
     usdRate: null,
     post: null,
     reviewedAt: null,
+    expired: false,
     ...over,
     owner: { ...owner, displayName: 'Trader', joined: true, usdRate: null }
 });
@@ -103,6 +104,25 @@ const pressed = (view: ReturnType<typeof render>) =>
     view.getAllByRole('button', { pressed: true }).map((b) => b.textContent);
 
 describe('Moderation', () => {
+    test('a list whose post is too old says why it isn’t in search, unless it was rejected', async () => {
+        const old = (id: number, status: ListStatus) =>
+            list(id, status, undefined, { expired: true });
+        server({
+            queues: {
+                pending: [old(1, 'pending'), list(2, 'pending')],
+                approved: [],
+                rejected: [old(3, 'rejected')]
+            }
+        });
+        history.replaceState(null, '', '/admin');
+        const view = render(<Moderation />);
+        await view.findByText('List 1');
+        expect(view.getAllByText(/старший за 30 днів/)).toHaveLength(1);
+        fireEvent.click(view.getByRole('button', { name: 'Відхилені' }));
+        await view.findByText('List 3');
+        expect(view.queryByText(/старший за/)).toBeNull();
+    });
+
     test('opens on the tab in the address, and keeps the tab picked there', async () => {
         server();
         history.replaceState(null, '', '/admin?tab=approved#top');

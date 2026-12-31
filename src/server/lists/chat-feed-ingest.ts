@@ -243,7 +243,9 @@ export class ChatFeedIngest {
     constructor(
         private readonly store: Pick<ListStore, 'importFromChat'>,
         private readonly onAdded: OnAdded,
-        private readonly channels?: ChannelFeed
+        private readonly channels?: ChannelFeed,
+        // told the lists to read now (ListStore.importFromChat's `revived`)
+        private readonly onRevived?: (ids: number[]) => void
     ) {}
 
     // Takes one snapshot: checks it, imports its lists at once and queues its channels, whose names go through
@@ -282,9 +284,10 @@ export class ChatFeedIngest {
             });
         const entries = lists.slice(0, MAX_CHAT_LISTS).map(chatListEntry);
         const valid = entries.filter((e) => e !== null);
-        const { outcomes, newUsers } = this.store.importFromChat(
+        const { outcomes, newUsers, revived } = this.store.importFromChat(
             valid,
-            MAX_LISTS_PER_USER
+            MAX_LISTS_PER_USER,
+            now
         );
         // only now: if the import throws, the bot's retry of this snapshot must not be stale
         this.lastGeneratedAt = generatedAt;
@@ -299,6 +302,7 @@ export class ChatFeedIngest {
             newUsers,
             ...counts
         });
+        if (revived.length) this.onRevived?.(revived);
         if (counts.added) this.onAdded(counts.added);
         if (channels) this.queue(channels);
         return { result: 'accepted', counts, channels: channels !== null };

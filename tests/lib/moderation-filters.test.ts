@@ -26,6 +26,7 @@ const list = (
     usdRate: null,
     post: null,
     reviewedAt: null,
+    expired: false,
     ...over,
     owner: {
         id: 7,

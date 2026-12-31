@@ -18,7 +18,7 @@ const ENTRY = {
     link: 'https://www.mtggoldfish.com/deck/6906342#paper',
     postUrl: 'https://t.me/mtgtradeukraine/10',
     chatTitle: 'Торговий майданчик MTG',
-    postedAt: 1_765_000_000_000
+    postedAt: Date.now() - 3_600_000 // recent, or its list would be too old to add
 };
 
 describe('chatListEntry', () => {
@@ -129,6 +129,24 @@ describe('ChatFeedIngest lists', () => {
         });
         expect(store.withStatus('pending')).toEqual([]);
         expect(added).toEqual([1]);
+    });
+
+    test('an expired list posted again is handed over to be read at once', () => {
+        const revived: number[][] = [];
+        const feed = new ChatFeedIngest(
+            {
+                importFromChat: () => ({
+                    outcomes: ['reposted'],
+                    newUsers: 0,
+                    revived: [7]
+                })
+            },
+            () => {},
+            undefined,
+            (ids) => revived.push(ids)
+        );
+        feed.accept(snapshot([ENTRY]));
+        expect(revived).toEqual([[7]]);
     });
 
     test('invalid lists are counted and left out', () => {

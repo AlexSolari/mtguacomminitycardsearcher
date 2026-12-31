@@ -221,7 +221,8 @@ const chatFeed = chatListsKey
                       logger.info('sale channel waiting for review', {
                           channels
                       })
-              }
+              },
+              (ids) => void refresher.run(ids)
           ),
           chatListsKey
       )
