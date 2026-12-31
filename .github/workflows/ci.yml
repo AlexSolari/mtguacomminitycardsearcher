@@ -1,0 +1,35 @@
+name: CI
+
+on:
+    push:
+    pull_request:
+
+permissions:
+    contents: read
+
+jobs:
+    # offline and without any API keys, so it needs no secrets
+    test:
+        name: Types, tests and coverage
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        steps:
+            - uses: actions/checkout@v7
+            - uses: oven-sh/setup-bun@v2
+              with:
+                  # the version in bun.lock; coverage numbers differ between versions
+                  bun-version: 1.4.4
+            - run: bun install --frozen-lockfile
+            - run: bun run test:coverage
+
+    format:
+        name: Formatting
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        steps:
+            - uses: actions/checkout@v7
+            - uses: oven-sh/setup-bun@v2
+              with:
+                  bun-version: 1.4.4
+            - run: bun install --frozen-lockfile
+            - run: bunx prettier --check .

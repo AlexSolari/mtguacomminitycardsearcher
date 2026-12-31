@@ -72,15 +72,15 @@ Magic World's API allows 12 inventory downloads an hour per key, so the server s
 Traders' lists are stored in SQLite at `DB_PATH` (default `data/cardsearcher.db`, gitignored), created on first start.
 Signing in needs a Telegram bot with Login Widget set up in @BotFather, with `<site URL>/api/auth/callback` as a redirect URI:
 
-| Variable                                       | What                                                                                             |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `TELEGRAM_CLIENT_ID`, `TELEGRAM_CLIENT_SECRET` | the bot's client ID and secret; without them sign-in is off and the rest of the site works       |
-| `ADMIN_TELEGRAM_IDS`                           | comma-separated numeric Telegram ids of the moderators                                           |
-| `TELEGRAM_BOT_TOKEN`                           | the bot's API token; the bot messages moderators about new lists, and users about watched cards  |
+| Variable                                       | What                                                                                                 |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `TELEGRAM_CLIENT_ID`, `TELEGRAM_CLIENT_SECRET` | the bot's client ID and secret; without them sign-in is off and the rest of the site works           |
+| `ADMIN_TELEGRAM_IDS`                           | comma-separated numeric Telegram ids of the moderators                                               |
+| `TELEGRAM_BOT_TOKEN`                           | the bot's API token; the bot messages moderators about new lists, and users about watched cards      |
 | `CHATLISTS_API_KEY`                            | the key the trade chats' bot sends when it pushes its feed; without it lists from chats aren't taken |
-| `CRAWLORA_API_KEY`                             | Crawlora's key, for MTGGoldfish lists; without it they're read from MTGGoldfish, which refuses   |
-| `PUBLIC_URL`                                   | the site's address for the redirect; defaults to Railway's domain, else `http://localhost:$PORT` |
-| `DB_PATH`                                      | the database file; Magic World's saved inventory goes in the same folder                         |
+| `CRAWLORA_API_KEY`                             | Crawlora's key, for MTGGoldfish lists; without it they're read from MTGGoldfish, which refuses       |
+| `PUBLIC_URL`                                   | the site's address for the redirect; defaults to Railway's domain, else `http://localhost:$PORT`     |
+| `DB_PATH`                                      | the database file; Magic World's saved inventory goes in the same folder                             |
 
 Telegram may not accept a `localhost` redirect; a tunnel (VS Code's port forwarding, for one) gives an `https` address to use as `PUBLIC_URL`.
 For the messages, each moderator (and each user watching cards) presses Start in the bot once: a bot can't write to someone who hasn't.

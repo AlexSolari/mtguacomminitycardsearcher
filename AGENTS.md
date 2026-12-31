@@ -22,6 +22,9 @@ See [README.md](README.md) for what the app does and the request flow.
 **Type-check baseline:** zero errors. `bun dev`, `bun run build`, `bun run test` and `bun run test:coverage` run `bun check` first and stop on any type error.
 TypeScript isn't a dependency: don't use `bunx tsc`, which fetches an unrelated npm package named `tsc`.
 
+**CI** (`.github/workflows/ci.yml`) runs `bun run test:coverage` and `prettier --check .` on every push and pull request, on Linux and without any API keys, so tests must not need `.env`.
+It pins Bun to the version in `bun.lock`; change both together.
+
 **Tests** live in `tests/`, mirroring `src/` (`src/server/outbound/shop-client.ts` → `tests/server/outbound/shop-client.test.ts`), import with `@/`, and never touch the real shops.
 
 - **Parsers** run against saved shop pages in `tests/fixtures/`, checked by snapshots.
