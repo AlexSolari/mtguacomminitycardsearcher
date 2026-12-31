@@ -1,12 +1,11 @@
-import { useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { DayStat } from '@/shared/stats';
 import { CLICKS, SEARCHES, plural, type PluralForms } from '@/shared/i18n';
+import { useChartDay } from '@/hooks/use-chart-day';
 import { formatDate, formatShortDate } from '@/lib/format';
 import {
     CHART_BOX,
     chartPaths,
     dayTime,
-    nearestIndex,
     niceTicks,
     tooltipPosition,
     tickLabel
@@ -77,8 +76,8 @@ export function DailyCharts({ days }: { days: DayStat[] | undefined }) {
 }
 
 // One series over the days: a 2px line over a 10% wash, a hairline grid, and a crosshair that snaps to the nearest
-// day on hover, or moves with the arrow keys once the plot has focus. On a touch screen a sideways swipe moves it, and
-// the page keeps the vertical ones, to scroll (touch-pan-y).
+// day on hover, or moves with the arrow keys once the plot has focus (useChartDay). On a touch screen a tap or a
+// sideways swipe moves it, and the page keeps the vertical swipes, to scroll (touch-pan-y).
 function DailyChart({
     title,
     days,
@@ -90,7 +89,7 @@ function DailyChart({
     values: number[];
     forms: PluralForms;
 }) {
-    const [active, setActive] = useState<number | null>(null);
+    const { day: active, plot, moveDay } = useChartDay(days.length);
     const ticks = niceTicks(Math.max(...values));
     const top = ticks.at(-1)!;
     const { line, area } = chartPaths(values, top);
@@ -98,26 +97,6 @@ function DailyChart({
     // a single day sits mid-plot
     const x = (i: number) => (last === 0 ? 50 : (i / last) * 100);
     const y = (v: number) => (v / top) * 100;
-
-    const point = (e: PointerEvent<HTMLDivElement>) => {
-        const box = e.currentTarget.getBoundingClientRect();
-        if (box.width > 0)
-            setActive(
-                nearestIndex((e.clientX - box.left) / box.width, days.length)
-            );
-    };
-    const key = (e: KeyboardEvent<HTMLDivElement>) => {
-        const moves: Record<string, (i: number) => number> = {
-            ArrowLeft: (i) => i - 1,
-            ArrowRight: (i) => i + 1,
-            Home: () => 0,
-            End: () => last
-        };
-        const move = moves[e.key];
-        if (!move) return;
-        e.preventDefault();
-        setActive((i) => Math.min(last, Math.max(0, move(i ?? last))));
-    };
 
     const peak = values.indexOf(Math.max(...values));
     const label = `${title}: від ${formatShortDate(dayTime(days[0]!.day))} до сьогодні; найбільше ${plural(values[peak]!, forms)}, ${formatDate(dayTime(days[peak]!.day))}`;
@@ -145,12 +124,10 @@ function DailyChart({
                     aria-label={label}
                     tabIndex={0}
                     className='relative h-36 touch-pan-y touch-pinch-zoom rounded-sm text-chart-1 outline-none focus-visible:ring-2 focus-visible:ring-ring'
-                    onPointerMove={point}
-                    onPointerDown={point}
-                    onPointerLeave={() => setActive(null)}
-                    onFocus={() => setActive((i) => i ?? last)}
-                    onBlur={() => setActive(null)}
-                    onKeyDown={key}
+                    {...plot}
+                    onKeyDown={(e) => {
+                        if (moveDay(e.key)) e.preventDefault();
+                    }}
                 >
                     {ticks.map((t) => (
                         <div

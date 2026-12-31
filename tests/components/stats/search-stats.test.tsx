@@ -185,6 +185,38 @@ describe('SearchStats', () => {
         ).toEqual(['1/0', '7/2', '4/1']);
     });
 
+    test.each([
+        ['a daily chart', /^Пошуки:/],
+        ['the top cards’ chart', /^Топ-10/]
+    ])(
+        '%s: a touched day stays until a tap elsewhere or a scroll',
+        async (_, name) => {
+            fetches.respond(() => json(STATS));
+            const view = render(<SearchStats onError={() => false} />);
+            const plot = await view.findByRole('img', { name });
+            plot.getBoundingClientRect = () =>
+                ({ left: 0, width: 200 }) as DOMRect;
+            const shown = () => view.queryByRole('status')?.textContent;
+            const touch = { clientX: 90, pointerType: 'touch' };
+
+            // a tap: the finger lifts, and then the plot gets the focus, which alone would show today
+            for (let tap = 0; tap < 2; tap++) {
+                fireEvent.pointerDown(plot, touch);
+                fireEvent.pointerLeave(plot, touch);
+                if (tap === 0) fireEvent.focus(plot);
+                expect(shown()).toContain('13 груд.');
+            }
+            fireEvent.pointerDown(document.body, touch);
+            expect(shown()).toBeUndefined();
+
+            // a swipe the browser takes, to scroll the page
+            fireEvent.pointerDown(plot, touch);
+            expect(shown()).toContain('13 груд.');
+            fireEvent.pointerCancel(plot, touch);
+            expect(shown()).toBeUndefined();
+        }
+    );
+
     test("each day's top cards' searches per day: a line each, one picked in the legend, a crosshair over the day's top", async () => {
         fetches.respond(() => json(STATS));
         const view = render(<SearchStats onError={() => false} />);

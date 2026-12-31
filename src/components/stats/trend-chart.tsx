@@ -1,8 +1,4 @@
-import {
-    useState,
-    type KeyboardEvent,
-    type PointerEvent as ReactPointerEvent
-} from 'react';
+import { useState, type KeyboardEvent } from 'react';
 import {
     TREND_CARDS,
     type CardTrend,
@@ -10,13 +6,13 @@ import {
     type TrendMeasure
 } from '@/shared/stats';
 import { CARDS, CLICKS, SEARCHES, plural } from '@/shared/i18n';
+import { useChartDay } from '@/hooks/use-chart-day';
 import { formatDate, formatShortDate } from '@/lib/format';
 import {
     CHART_BOX,
     chartPaths,
     dayTime,
     dayTop,
-    nearestIndex,
     niceTicks,
     tooltipPosition,
     tickLabel
@@ -30,7 +26,7 @@ const LEGEND_CARDS = 20;
 // day (ADR 0021). Many lines are more than colours can tell apart, so they're all grey but one, the card picked in the
 // legend (the most active at first), in the chart's colour; pointing at a card in the legend shows its line for as
 // long. A crosshair snaps to the nearest day on hover, or moves with ←/→ once the plot has focus, and its tooltip lists
-// that day's top cards, and the picked one if it isn't among them; ↑/↓ pick the card. Swipes work as on DailyChart.
+// that day's top cards, and the picked one if it isn't among them; ↑/↓ pick the card. Touch works as on DailyChart.
 // The section's Excel has every figure.
 export function TrendChart({
     days,
@@ -44,7 +40,7 @@ export function TrendChart({
     // the picked card by name, so it stays picked when the toggle changes the lines, if it has one there
     const [pickedCard, setPickedCard] = useState<string | null>(null);
     const [pointed, setPointed] = useState<number | null>(null);
-    const [active, setActive] = useState<number | null>(null);
+    const { day: active, plot, moveDay } = useChartDay(days.length);
     const [expanded, setExpanded] = useState(false);
     const picked = Math.max(
         0,
@@ -66,27 +62,11 @@ export function TrendChart({
     const y = (v: number) => (v / top) * 100;
     const totals = trend.map((t) => t[measure].reduce((a, b) => a + b, 0));
 
-    const point = (e: ReactPointerEvent<HTMLDivElement>) => {
-        const box = e.currentTarget.getBoundingClientRect();
-        if (box.width > 0)
-            setActive(
-                nearestIndex((e.clientX - box.left) / box.width, days.length)
-            );
-    };
     const key = (e: KeyboardEvent<HTMLDivElement>) => {
-        const dayMoves: Record<string, (i: number) => number> = {
-            ArrowLeft: (i) => i - 1,
-            ArrowRight: (i) => i + 1,
-            Home: () => 0,
-            End: () => last
-        };
         const cards: Record<string, number> = { ArrowUp: -1, ArrowDown: 1 };
-        if (dayMoves[e.key]) {
-            const move = dayMoves[e.key]!;
-            setActive((i) => Math.min(last, Math.max(0, move(i ?? last))));
-        } else if (cards[e.key]) {
+        if (cards[e.key])
             pick((picked + cards[e.key]! + trend.length) % trend.length);
-        } else return;
+        else if (!moveDay(e.key)) return;
         e.preventDefault();
     };
 
@@ -118,11 +98,7 @@ export function TrendChart({
                         aria-label={label}
                         tabIndex={0}
                         className='relative h-56 touch-pan-y touch-pinch-zoom rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring'
-                        onPointerMove={point}
-                        onPointerDown={point}
-                        onPointerLeave={() => setActive(null)}
-                        onFocus={() => setActive((i) => i ?? last)}
-                        onBlur={() => setActive(null)}
+                        {...plot}
                         onKeyDown={key}
                     >
                         {ticks.map((t) => (
