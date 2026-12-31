@@ -48,9 +48,10 @@ export function ChannelPick({
                     size='sm'
                     variant='outline'
                     disabled={busy}
-                    onClick={() =>
-                        act(() => unpickCard(post.post, post.caption))
-                    }
+                    onClick={() => {
+                        setOpen(false);
+                        act(() => unpickCard(post.post, post.caption));
+                    }}
                 >
                     <Undo2 />
                     Скасувати вибір

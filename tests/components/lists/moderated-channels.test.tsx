@@ -333,6 +333,29 @@ describe('picking the card of an unclear post', () => {
         await view.findByText('Карту вибрано.');
     });
 
+    test('the posts stay open after a pick, and after taking it back its form is closed', async () => {
+        const view = await form(post());
+        const posts = view
+            .getByText('Дописи, які не вдалося розібрати')
+            .closest('details')!;
+        posts.open = true;
+        fireEvent.click(view.getByRole('button', { name: 'Вибрати карту' }));
+        fireEvent.change(view.getByLabelText('Карта'), {
+            target: { value: 'Sol Ring' }
+        });
+        fireEvent.change(view.getByLabelText(/Ціна/), {
+            target: { value: '150' }
+        });
+        fireEvent.click(view.getByRole('button', { name: 'Зберегти' }));
+        fireEvent.click(
+            await view.findByRole('button', { name: 'Скасувати вибір' })
+        );
+        await view.findByRole('button', { name: 'Вибрати карту' });
+        expect(posts.isConnected).toBe(true);
+        expect(posts.open).toBe(true);
+        expect(view.queryByLabelText('Карта')).toBeNull();
+    });
+
     test('says why a card was refused, and keeps the form', async () => {
         const view = await form(post());
         fireEvent.click(view.getByRole('button', { name: 'Вибрати карту' }));

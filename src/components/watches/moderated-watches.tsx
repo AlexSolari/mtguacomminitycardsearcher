@@ -33,8 +33,9 @@ export function ModeratedWatches({
 }) {
     const data = useLoader(
         () => fetchWatchers(query),
-        [query, reloads],
-        onError
+        [query],
+        onError,
+        reloads
     );
     const now = useNow(60_000);
 

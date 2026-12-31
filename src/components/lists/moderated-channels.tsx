@@ -33,7 +33,7 @@ export function ModeratedChannels({
     act: Act;
     onError: (err: unknown) => boolean;
 }) {
-    const channels = useLoader(() => fetchChannels(), [reloads], onError);
+    const channels = useLoader(() => fetchChannels(), [], onError, reloads);
 
     if (channels === undefined) return <Loading />;
     if (channels === null) return <Notice tone='error'>{SERVER_ERROR}</Notice>;

@@ -128,8 +128,9 @@ export function Moderation() {
     // the sellers' and watches' tabs load their own
     const lists = useLoader(
         isListTab(tab) ? () => fetchQueue(tab, query) : null,
-        [tab, query, reloads],
-        fail
+        [tab, query],
+        fail,
+        reloads
     );
     const shown = useMemo(
         () =>
@@ -378,8 +379,9 @@ function Sellers({
 }) {
     const sellers = useLoader(
         () => fetchSellers(query),
-        [query, reloads],
-        reloadIfSignedOut
+        [query],
+        reloadIfSignedOut,
+        reloads
     );
 
     if (sellers === undefined) return <Loading />;
