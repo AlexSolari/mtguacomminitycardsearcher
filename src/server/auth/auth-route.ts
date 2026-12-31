@@ -40,8 +40,8 @@ const SITE = 'https://site.invalid'; // a base for parsing paths; never requeste
 export function returnPage(next: string | null): string | null {
     if (!next || next.length > MAX_NEXT_LENGTH || !next.startsWith('/'))
         return null;
-    const url = new URL(next, SITE);
-    return url.origin === SITE && RETURN_PAGES.has(url.pathname)
+    const url = URL.parse(next, SITE); // null when it doesn't parse ("//[")
+    return url?.origin === SITE && RETURN_PAGES.has(url.pathname)
         ? url.pathname + url.search
         : null;
 }

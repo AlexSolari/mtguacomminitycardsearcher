@@ -284,9 +284,10 @@ describe('auth routes', () => {
 
     test('a `next` that is not one of our sign-in pages is ignored', async () => {
         for (const next of [
+            '//[', // not even a URL
             '//evil.example/watches',
             'https://evil.example/watches',
-            '/\evil.example/watches',
+            '/\\evil.example/watches',
             '/admin',
             'watches',
             `/watches?${'a'.repeat(600)}`
