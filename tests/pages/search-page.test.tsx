@@ -50,6 +50,71 @@ describe('SearchPage', () => {
         );
     });
 
+    describe('the address stays the search on screen', () => {
+        const address = () => location.search + location.hash;
+        const searchFor = (view: ReturnType<typeof render>, text: string) => {
+            fireEvent.click(listBar(view));
+            fireEvent.change(cardList(view), { target: { value: text } });
+            fireEvent.click(searchButton(view));
+        };
+        // the browser moves between its entries a moment after it's asked to
+        const settle = () => act(() => Bun.sleep(20));
+        const show = async (
+            view: ReturnType<typeof render>,
+            name: 'Розподіл по магазинах' | 'Плитки'
+        ) => {
+            fireEvent.click(view.getByRole('radio', { name }));
+            await settle();
+        };
+        const planShown = (view: ReturnType<typeof render>) =>
+            view.queryByRole('heading', { name: 'Розподіл по магазинах' }) !==
+            null;
+        const searched = async (url: string) => {
+            searching();
+            history.replaceState(null, '', url);
+            const view = render(<SearchPage />);
+            await waitFor(() => expect(searchBodies()).toHaveLength(1));
+            return view;
+        };
+
+        test.each(['Back', 'the view switch'])(
+            'after a search made in the order plan, which %s closes',
+            async (how) => {
+                const view = await searched('/?q=Opt');
+                await show(view, 'Розподіл по магазинах');
+                expect(address()).toBe('?q=Opt#plan');
+                searchFor(view, '2 Daze');
+                expect(address()).toBe('?q=2+Daze#plan');
+
+                if (how === 'Back') {
+                    history.back();
+                    await settle();
+                } else await show(view, 'Плитки');
+                expect(planShown(view)).toBe(false);
+                expect(address()).toBe('?q=2+Daze');
+                // moving about never searches again
+                expect(searchBodies()).toHaveLength(2);
+            }
+        );
+
+        test('after a search made in the results, when Forward opens the plan again', async () => {
+            const view = await searched('/?q=Opt');
+            await show(view, 'Розподіл по магазинах');
+            await show(view, 'Плитки');
+            searchFor(view, 'Daze');
+            // Forward, by hand: happy-dom's replaceState drops the entries ahead, which browsers keep
+            history.pushState({ plan: true }, '', '?q=Opt#plan');
+            act(() => void dispatchEvent(new PopStateEvent('popstate')));
+            expect(planShown(view)).toBe(true);
+            expect(address()).toBe('?q=Daze#plan');
+            // and the plan still closes to the results
+            await show(view, 'Плитки');
+            expect(planShown(view)).toBe(false);
+            expect(address()).toBe('?q=Daze');
+            expect(searchBodies()).toHaveLength(2);
+        });
+    });
+
     test('a link from the statistics searches marked, so it is not counted; the address drops the mark, and searching again counts', async () => {
         searching();
         history.replaceState(null, '', '/?q=Sol+Ring&from=stats');

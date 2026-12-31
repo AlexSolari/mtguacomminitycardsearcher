@@ -16,7 +16,9 @@ Where: `searchQuery`, `cardListFromQuery` in `src/lib/search-url.ts`.
 ### 2. The order planner is a view of the search page, marked by `#plan`
 
 A page of its own would have to search again. With the hash, Back returns to the results, and a shared `?q=…#plan` link opens on the plan. Closing the plan undoes the history entry opening it added (`history.back()`); on a link that opened on the plan, there's no such entry, so it replaces the URL without the hash instead.
-Where: `usePlanView` in `src/hooks/use-plan-view.ts`.
+
+A new search writes only the current history entry, so the other one, with or without the hash, may still hold the search before it. Going there with Back, Forward or the view switch searches nothing, so the page writes the search on screen into the entry it arrives at (_added 2026-12-31_). Otherwise the address, once shared or reloaded, would give another list.
+Where: `usePlanView` in `src/hooks/use-plan-view.ts`, `useSearchAddress` in `src/hooks/use-search-address.ts`.
 
 ### 3. Filters run in the browser, on the results already received
 

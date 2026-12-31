@@ -13,12 +13,9 @@ import { useResultsView } from '@/components/search/view-toggle';
 import { useCardSearch } from '@/hooks/use-card-search';
 import { usePreventFileDropNavigation } from '@/hooks/use-file-drop';
 import { useLoginFailure } from '@/hooks/use-login-failure';
+import { useSearchAddress } from '@/hooks/use-search-address';
 import { LoginFailureNotice } from '@/components/account';
-import {
-    cardListFromQuery,
-    openedFromStats,
-    searchQuery
-} from '@/lib/search-url';
+import { cardListFromQuery, openedFromStats } from '@/lib/search-url';
 import { parseCardList, type CardEntry } from '@/lib/decklist';
 
 export function SearchPage() {
@@ -27,6 +24,7 @@ export function SearchPage() {
     const { cards, links } = parseCardList(text);
     const cardNames = cards.map((c) => c.name);
     const { entries, submitting, search } = useCardSearch();
+    const writeAddress = useSearchAddress();
     const [view, setView] = useResultsView();
     usePreventFileDropNavigation();
     // a sign-in from the results that failed comes back here with its cards and `?login=<reason>`
@@ -48,12 +46,7 @@ export function SearchPage() {
     const mainRef = useRef<HTMLElement>(null);
     const startSearch = (toSearch: CardEntry[] = cards, fromStats = false) => {
         if (!search(toSearch, fromStats)) return;
-        // the search goes into the address bar, so copying it shares the search; the hash (#plan) stays
-        history.replaceState(
-            history.state,
-            '',
-            searchQuery(toSearch) + location.hash
-        );
+        writeAddress(toSearch);
         setListCollapsed(true);
         easterEgg.play(toSearch.map((c) => c.name));
         requestAnimationFrame(() =>
