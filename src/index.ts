@@ -54,6 +54,7 @@ import {
     ChatFeedIngest,
     MAX_CHAT_FEED_BYTES
 } from '@/server/lists/chat-feed-ingest';
+import { ROBOTS_TXT } from '@/server/http/robots';
 import { chatFeedHandler } from '@/server/lists/chat-feed-route';
 import { WatchStore } from '@/server/watches/watch-store';
 import { watchesHandlers } from '@/server/watches/watches-route';
@@ -279,6 +280,10 @@ const server = serve({
 
         // API paths that match no route answer 404, not the page (ADR 0004)
         '/api/*': () => Response.json({ error: 'Not found' }, { status: 404 }),
+
+        '/robots.txt': new Response(ROBOTS_TXT, {
+            headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+        }),
 
         // the link preview image that index.html's og:image points at
         '/og-image.png': new Response(
