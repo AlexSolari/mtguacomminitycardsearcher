@@ -375,23 +375,35 @@ export class ListStore {
         const countLists = this.db.query<{ n: number }, [number]>(
             'SELECT COUNT(*) AS n FROM lists WHERE user_id = ?'
         );
+        // each poster's name on their latest post, since they may have changed it, and the username last known: a post
+        // the bot has none for doesn't say they dropped it
+        const names = new Map<
+            number,
+            Pick<ChatListEntry, 'username' | 'displayName'>
+        >();
+        for (const e of entries.toSorted((a, b) => a.postedAt - b.postedAt))
+            names.set(e.telegramId, {
+                username:
+                    e.username ?? names.get(e.telegramId)?.username ?? null,
+                displayName: e.displayName
+            });
         let newUsers = 0;
         const importOne = (e: ChatListEntry): ChatImportOutcome => {
             if (optedOut.get(e.telegramId)) return 'opted-out';
             let user = findUser.get(e.telegramId);
             if (user?.banned) return 'banned';
-            // the latest post's name: they may have changed it; a username the bot doesn't know keeps ours. One who
-            // has signed in keeps the name their sign-in gave
+            const { username, displayName } = names.get(e.telegramId)!;
+            // a username the bot doesn't know keeps ours; one who has signed in keeps the name their sign-in gave
             if (user && !user.joined)
                 this.db.run(
                     'UPDATE users SET username = coalesce(?, username), display_name = ? WHERE id = ?',
-                    [e.username, e.displayName, user.id]
+                    [username, displayName, user.id]
                 );
             else if (!user) {
                 const { id } = addUser.get(
                     e.telegramId,
-                    e.username,
-                    e.displayName,
+                    username,
+                    displayName,
                     now,
                     now
                 )!;

@@ -470,10 +470,25 @@ describe('ListStore.importFromChat', () => {
             newUsers: 0
         });
         const user = userOf(500)!;
-        expect(user.username).toBe('poster'); // the older entry came last
+        expect(user.username).toBe('renamed'); // whichever entry came last
         expect(lists.ofUser(user.id)).toMatchObject([
             { postUrl: 'https://t.me/mtgtradeukraine/20', postedAt: NOW }
         ]);
+    });
+
+    test('a new poster gets the name on their latest post, and the username last known', () => {
+        const other = { source: 'mtggoldfish', ref: '7' } as const;
+        lists.importFromChat(
+            [
+                entry({ username: null, displayName: 'New', postedAt: NOW }),
+                entry({ username: 'mid', displayName: 'Mid', link: other }),
+                entry({ username: 'old', postedAt: NOW - 5 * DAY })
+            ],
+            25,
+            NOW
+        );
+        expect(userOf(500)?.username).toBe('mid');
+        expect(lists.withStatus('pending')[0]?.displayName).toBe('New');
     });
 
     test('skips posters who opted out or are banned, lists someone else has, and lists past the limit', () => {
