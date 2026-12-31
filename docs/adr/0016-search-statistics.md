@@ -12,7 +12,7 @@ The site has no cookie for anonymous visitors and needs no consent banner, becau
 
 ### 1. Raw rows in SQLite, saying what and never who
 
-Migration 6 adds two tables. `searches` has a row per finished card search: time, Scryfall's name and its `name_key`, the typed name when it was corrected, whether the name was placed as a card, and what the search found (shops with an exact fixed-price offer, traders' offers, failed shops, the cheapest exact price). `clicks` has a row per opened offer: time, shop, card and its `name_key` (so the tab can count each card's clicks), group, view, best price, price.
+Migration 6 adds two tables. `searches` has a row per finished card search: time, Scryfall's name (`properName`; rows from before 2027 may have it as typed) and its `name_key`, the typed name when it was corrected, whether the name was placed as a card, and what the search found (shops with an exact fixed-price offer, traders' offers, failed shops, the cheapest exact price). `clicks` has a row per opened offer: time, shop, card and its `name_key` (so the tab can count each card's clicks), group, view, best price, price.
 
 No row holds an IP, user agent, `visitor.id`, user id or Telegram id, and no row links a search to the other cards of the same request: a whole list with a timestamp is close to a fingerprint. Raw rows rather than daily counts, so later questions can be asked of past data.
 

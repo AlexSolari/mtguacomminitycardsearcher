@@ -1,4 +1,5 @@
 import type { Database } from 'bun:sqlite';
+import { properName } from '@/shared/matching';
 import type { Watch } from '@/shared/watches';
 import type { User } from '@/server/auth/user-store';
 
@@ -142,6 +143,28 @@ export class WatchStore {
                 )
                 .get({ ...watch, userId, now, expiresAt })!
         );
+    }
+
+    // Watches saved before names were stored as Scryfall writes them kept the name as typed. Returns how many it
+    // corrected; `name_key` is the same either way.
+    correctNames(): number {
+        const typed = this.db
+            .query<{ id: number; name: string; fullName: string }, []>(
+                'SELECT id, name, full_name AS fullName FROM watches'
+            )
+            .all()
+            .flatMap(({ id, name, fullName }) => {
+                const proper = properName(name, fullName);
+                return proper === name ? [] : [{ id, proper }];
+            });
+        this.db.transaction(() => {
+            for (const { id, proper } of typed)
+                this.db.run('UPDATE watches SET name = ? WHERE id = ?', [
+                    proper,
+                    id
+                ]);
+        })();
+        return typed.length;
     }
 
     remove(id: number, userId: number): boolean {

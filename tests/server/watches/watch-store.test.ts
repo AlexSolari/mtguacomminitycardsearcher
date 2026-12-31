@@ -37,6 +37,27 @@ describe('WatchStore', () => {
         );
     });
 
+    test('names saved as typed are corrected to Scryfall’s, once', () => {
+        const typed = { ...solRing, name: '!!!sol ring???' };
+        const { id } = watches.save(alice.id, typed, 10, 100);
+        watches.save(bob.id, solRing, 10, 100);
+        watches.save(
+            bob.id,
+            { ...bonecrusher, name: 'STOMP', nameKey: 'stomp' },
+            20,
+            100
+        );
+        expect(watches.correctNames()).toBe(2);
+        expect(watches.ofUser(alice.id)).toMatchObject([
+            { id, card: 'Sol Ring', nameKey: 'sol ring' }
+        ]);
+        expect(watches.ofUser(bob.id).map((w) => w.card)).toEqual([
+            'Stomp',
+            'Sol Ring'
+        ]);
+        expect(watches.correctNames()).toBe(0);
+    });
+
     test('saves a watch, and saving it again sets its price and renews it without forgetting what was seen', () => {
         const added = watches.save(alice.id, solRing, 10, 100);
         expect(added).toEqual({

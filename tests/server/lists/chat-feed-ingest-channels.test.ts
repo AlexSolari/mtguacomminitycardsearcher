@@ -223,6 +223,21 @@ describe('ChatFeedIngest with channels', () => {
         expect(newChannels).toHaveLength(1);
     });
 
+    test('a name written in another case is stored as Scryfall writes it', async () => {
+        resolved = (name) => ({
+            name,
+            fullName: 'Stormwing Entity',
+            foundBy: 'index'
+        });
+        await push({
+            ...feed(),
+            offers: [{ ...OFFER, name: 'STORMWING ENTITY' }]
+        });
+        expect(channels.channels()[0]!.cards).toMatchObject([
+            { card: 'Stormwing Entity' }
+        ]);
+    });
+
     test('the answer comes before the names are placed', async () => {
         let release = () => {};
         const gate = new Promise<void>((r) => (release = r));

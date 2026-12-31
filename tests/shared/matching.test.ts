@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'bun:test';
-import { isArtSeries, isExactMatch, normalize } from '@/shared/matching';
+import {
+    isArtSeries,
+    isExactMatch,
+    normalize,
+    properName
+} from '@/shared/matching';
 import type { CardResult } from '@/shared/search-result';
 
 describe('normalize', () => {
@@ -69,6 +74,23 @@ describe('isExactMatch', () => {
         ['School Daze', 'Daze', 'Daze']
     ])('%p is not %p, the card %p', (listing, query, fullName) => {
         expect(isExactMatch(listing, query, fullName)).toBe(false);
+    });
+});
+
+describe('properName', () => {
+    const delver = 'Delver of Secrets // Insectile Aberration';
+    test.each([
+        ['!!!sol ring???', 'Sol Ring', 'Sol Ring'],
+        ['LIM-DUL’S VAULT', "Lim-Dûl's Vault", "Lim-Dûl's Vault"],
+        // the face or the whole card, whichever was named
+        ['insectile aberration', delver, 'Insectile Aberration'],
+        ['delver of secrets', delver, 'Delver of Secrets'],
+        ['delver of secrets / insectile aberration', delver, delver],
+        // not this card's: left alone
+        ['sol rng', 'Sol Ring', 'sol rng'],
+        ['сол ринг', 'сол ринг', 'сол ринг']
+    ])('%p of %p is %p', (name, fullName, expected) => {
+        expect(properName(name, fullName)).toBe(expected);
     });
 });
 

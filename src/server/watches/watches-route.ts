@@ -13,7 +13,7 @@ import {
     type WatchError,
     type WatchImportError
 } from '@/shared/watches';
-import { normalize } from '@/shared/matching';
+import { normalize, properName } from '@/shared/matching';
 import { MAX_SEARCH_RESULTS } from '@/shared/account';
 import type {
     NameResolver,
@@ -225,18 +225,20 @@ export function watchesHandlers(
                         error: 'too-soon' satisfies WatchError
                     });
             }
-            const { name, fullName, foundBy, unavailable }: ResolvedName = known
+            const placed: ResolvedName = known
                 ? {
                       name: known.card,
                       fullName: known.fullName,
                       foundBy: 'scryfall'
                   }
                 : await names.resolve(typed, req.signal);
-            if (unavailable)
+            if (placed.unavailable)
                 return error('lookup-unavailable' satisfies WatchError, 503);
             // a name nothing could place would be checked forever for a card that doesn't exist
-            if (!foundBy)
+            if (!placed.foundBy)
                 return error('unknown-card' satisfies WatchError, 400);
+            const { fullName } = placed;
+            const name = properName(placed.name, fullName);
             const nameKey = normalize(name);
             const existing = mine.some((w) => w.nameKey === nameKey);
             // counted again: another request may have added one during the lookup

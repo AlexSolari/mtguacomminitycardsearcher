@@ -7,7 +7,12 @@ import {
     type TrendMeasure
 } from '@/shared/stats';
 import type { OfferClick, SearchResult } from '@/shared/search-result';
-import { isArtSeries, isExactMatch, normalize } from '@/shared/matching';
+import {
+    isArtSeries,
+    isExactMatch,
+    normalize,
+    properName
+} from '@/shared/matching';
 import { daysEnding, kyivDay } from '@/server/time/kyiv-time';
 
 // Rows older than this are deleted (ADR 0016)
@@ -112,7 +117,7 @@ export class StatsStore {
             )
             .run(
                 at,
-                result.card,
+                properName(result.card, result.fullName ?? result.card),
                 nameKey,
                 result.typed ?? null,
                 known ? 1 : 0,

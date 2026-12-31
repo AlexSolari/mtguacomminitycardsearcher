@@ -36,6 +36,17 @@ export function isExactMatch(
     return faces.every((f) => own.includes(f));
 }
 
+// A card's name as Scryfall writes it: "!!!sol ring???" → "Sol Ring". A search keeps the name as typed when it's the
+// card's already (ADR 0001); this is for storing one. `fullName` is the whole card's name ("Fire // Ice"), and the
+// answer is it or the face `name` is of. A name that's neither comes back as it is.
+export function properName(name: string, fullName: string): string {
+    const q = normalize(name);
+    return (
+        [fullName, ...fullName.split(' // ')].find((n) => normalize(n) === q) ??
+        name
+    );
+}
+
 const facesOf = (name: string) => name.split(' // ').map(normalize);
 
 // Art Series cards are art cards, not playable copies (ADR 0010).

@@ -18,10 +18,12 @@ describe('channel moderation routes', () => {
     let auth: ReturnType<typeof xUserAuth>;
     let resolved: (name: string) => ResolvedName;
     let image: string | null | Error;
+    let priced: string[]; // the names an image was last asked for
     const picking = () => ({
         names: { resolve: async (name: string) => resolved(name) },
         images: {
             price: async (cards: ListCard[]) => {
+                priced = cards.map((c) => c.name);
                 const answer = image;
                 if (answer instanceof Error) throw answer;
                 return cards.map((c): StoredCard =>
@@ -202,6 +204,19 @@ describe('channel moderation routes', () => {
                 card: 'Sol Ring',
                 moderator: mod.id
             });
+        });
+
+        test('a name typed in another case is saved, and its image asked for, as Scryfall writes it', async () => {
+            resolved = (name) => ({
+                name,
+                fullName: 'Sol Ring',
+                foundBy: 'index'
+            });
+            expect((await pick(mod, POST)).status).toBe(204);
+            expect(store.channels()[0]!.unclear[0]!.pick).toMatchObject({
+                card: 'Sol Ring'
+            });
+            expect(priced).toEqual(['Sol Ring']);
         });
 
         test('a card with no image, or an image lookup that failed, is still saved', async () => {

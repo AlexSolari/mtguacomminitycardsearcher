@@ -9,6 +9,7 @@ import type {
     ChannelUnclearEntry
 } from '@/server/lists/channel-store';
 import { MAX_CHANNEL_PRICE, MAX_CHANNEL_QUANTITY } from '@/shared/account';
+import { properName } from '@/shared/matching';
 import type { ListPrices } from '@/server/lists/list-prices';
 import type { NameResolver } from '@/server/scryfall/name-resolver';
 import { parseListLink } from '@/server/lists/list-link';
@@ -385,7 +386,7 @@ export class ChatFeedIngest {
                 if (r.foundBy)
                     placed.push({
                         ...o,
-                        card: r.name,
+                        card: properName(r.name, r.fullName),
                         fullName: r.fullName,
                         image: null
                     });

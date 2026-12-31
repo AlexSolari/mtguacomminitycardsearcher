@@ -243,6 +243,8 @@ else
         reason: 'TELEGRAM_BOT_TOKEN or ADMIN_TELEGRAM_IDS is not set'
     });
 const watchStore = new WatchStore(db);
+const corrected = watchStore.correctNames();
+if (corrected > 0) logger.info('watch names corrected', { watches: corrected });
 // Searches watched cards every few hours and tells their watchers in Telegram; without the bot, nobody could be told,
 // so watches are only stored.
 const watchNotifier = bot ? new WatchNotifier(bot, publicOrigin()) : null;

@@ -39,6 +39,11 @@ const CARDS: Record<string, { name: string; fullName: string }> = {
     'bonecrusher giant': {
         name: 'Bonecrusher Giant',
         fullName: 'Bonecrusher Giant // Stomp'
+    },
+    // the resolver keeps the typed spelling when it's the card's name already
+    'lim-dul s vault!!': {
+        name: 'LIM-DUL S VAULT!!',
+        fullName: "Lim-Dûl's Vault"
     }
 };
 let scryfallDown: boolean;
@@ -145,6 +150,14 @@ describe('watches routes', () => {
         expect((await mine(bob)).watches).toEqual([]);
         expect(logs.map((l) => [l.message, l.user, l.card])).toEqual([
             ['watch added', alice.id, 'Bonecrusher Giant']
+        ]);
+    });
+
+    test('a card typed right but for its case, accents or punctuation is stored as Scryfall writes it', async () => {
+        const res = await save(alice, { card: 'LIM-DUL S VAULT!!' });
+        expect(await res.json()).toMatchObject({ card: "Lim-Dûl's Vault" });
+        expect(watches.ofUser(alice.id)).toMatchObject([
+            { card: "Lim-Dûl's Vault", nameKey: 'lim dul s vault' }
         ]);
     });
 

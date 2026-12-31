@@ -133,6 +133,19 @@ describe('StatsStore', () => {
         expect(JSON.stringify(rows())).not.toContain('visitor1');
     });
 
+    test('a card is named as Scryfall writes it, however it was typed; an unplaced name stays', () => {
+        stats.recordSearch(
+            'a',
+            { ...found('!!!SOL RING???'), fullName: 'Sol Ring' },
+            true
+        );
+        stats.recordSearch('a', found('sol rnig qq'), false);
+        expect(rows()).toMatchObject([
+            { name: 'Sol Ring', name_key: 'sol ring', typed: null },
+            { name: 'sol rnig qq' }
+        ]);
+    });
+
     test("counts a visitor's searches for a card once a day", () => {
         expect(stats.recordSearch('a', found('Sol Ring'), true)).toBe(true);
         expect(stats.recordSearch('a', found('sol ring'), true)).toBe(false);

@@ -4,6 +4,7 @@ import {
     type ModeratedChannel,
     type PickError
 } from '@/shared/account';
+import { properName } from '@/shared/matching';
 import type { ChannelStore } from '@/server/lists/channel-store';
 import type { ListPrices } from '@/server/lists/list-prices';
 import type { NameResolver } from '@/server/scryfall/name-resolver';
@@ -94,11 +95,12 @@ export function channelsHandlers(
             const resolved = await picking.names.resolve(name);
             if (resolved.unavailable) return pickError('unavailable', 503);
             if (!resolved.foundBy) return pickError('unknown-card', 422);
+            const card = properName(resolved.name, resolved.fullName);
             let image: string | null = null;
             try {
                 const [priced] =
                     (await picking.images?.price([
-                        { name: resolved.name, quantity: 1, finish: 'nonfoil' }
+                        { name: card, quantity: 1, finish: 'nonfoil' }
                     ])) ?? [];
                 image = priced?.image ?? null;
             } catch (err) {
@@ -110,7 +112,7 @@ export function channelsHandlers(
                     {
                         post,
                         caption,
-                        card: resolved.name,
+                        card,
                         fullName: resolved.fullName,
                         image,
                         quantity,
@@ -124,7 +126,7 @@ export function channelsHandlers(
                 return pickError('no-post', 404);
             logger.info('channel post picked', {
                 post,
-                card: resolved.name,
+                card,
                 moderator: user.id
             });
             return noContent();

@@ -21,7 +21,7 @@ export type ChannelOfferEntry = {
     channelTitle: string;
     postUrl: string;
     name: string; // as the post wrote it
-    card: string; // the name shops are searched by (ResolvedName.name)
+    card: string; // Scryfall's name for the card, or the face the post named (properName)
     fullName: string; // Scryfall's name for the whole card (ResolvedName.fullName)
     quantity: number;
     priceUah: number; // per copy

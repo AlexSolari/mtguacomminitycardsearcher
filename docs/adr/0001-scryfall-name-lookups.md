@@ -48,6 +48,7 @@ Where: `scripts/update-card-names.ts` (`SKIP_LAYOUTS`: `art_series`, `token`, `d
 
 - The cache lives in process memory, one more reason the app runs as one instance.
 - A name Scryfall didn't know when first looked up (a card newer than its data) stays unresolved until the process restarts or the entry ages out.
+- What's stored (watches, statistics, channels' offers) must not depend on it either: it goes through `properName` (`src/shared/matching.ts`), which gives Scryfall's spelling of the card or the face that was named. Only a search keeps the typed one.
 - Anything added to the cache must not depend on how a search typed the name.
 - A list whose names mostly fail the exact lookup costs one fuzzy request per miss at 2 a second; the log line is how to spot it.
 - When Scryfall adds a layout or set type for non-paper cards, add it to the exclusions and refresh the index.
