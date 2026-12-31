@@ -67,7 +67,8 @@ export type WatchError =
     | 'unknown-card' // Scryfall knows no such card
     | 'lookup-unavailable' // Scryfall couldn't be asked just now (503): the card may exist, try again later
     | 'invalid-price' // not a whole number from 1 to MAX_WATCH_PRICE (or null)
-    | 'too-many'; // the user has MAX_WATCHES_PER_USER already
+    | 'too-many' // the user has MAX_WATCHES_PER_USER already
+    | 'too-soon'; // too many new names in a short time (429, WATCH_BUCKETS)
 
 // Each distinct watched card costs a request or more per shop at every check, so the number is capped.
 export const MAX_WATCHES_PER_USER = 30;

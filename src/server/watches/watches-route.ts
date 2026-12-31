@@ -43,12 +43,17 @@ import {
     searchQuery
 } from '@/server/http/json-route';
 import { readJson, SMALL_BODY_BYTES } from '@/server/http/read-body';
+import {
+    RateLimiter,
+    tooManyRequests,
+    type Bucket
+} from '@/server/http/rate-limiter';
 import { HttpError } from '@/server/outbound/shop-client';
 import type { WatchNotifier } from '@/server/watches/watch-notifier';
 
 // A user's card watches:
 //   GET    /api/watches                    → MyWatches
-//   POST   /api/watches {card, maxPrice?}  → Watch: added, or updated and renewed | 400/503 {error: WatchError}
+//   POST   /api/watches {card, maxPrice?}  → Watch: added, or updated and renewed | 400/429/503 {error: WatchError}
 //   DELETE /api/watches/:id                → 204
 //   POST   /api/watches/test               → 204: a message from the bot | 4xx/5xx {error: TestMessageError}
 //   POST   /api/watches/import {link}      → ImportedCards: a list's cards, to pick from | 4xx/5xx {error: WatchImportError}
@@ -57,6 +62,13 @@ import type { WatchNotifier } from '@/server/watches/watch-notifier';
 // Everything needs a session; writes take JSON only (see lists-route.ts).
 
 const WATCH_MS = WATCH_DAYS * 24 * 60 * 60_000;
+
+// New names one user may have looked up over time: those the card index can't place go to Scryfall, whose 2 requests a
+// second every search shares. /watches adds a list's cards one request at a time, up to MAX_WATCHES_PER_USER.
+export const WATCH_BUCKETS: Bucket[] = [
+    { capacity: 60, refillMs: 60_000 },
+    { capacity: 300, refillMs: 3_600_000 }
+];
 
 // A moderator's search: "@name" or a piece of a username or Telegram name finds a user with all their watches;
 // anything else also finds the watches on cards whose name has it.
@@ -171,7 +183,8 @@ export function watchesHandlers(
     bot: Pick<WatchNotifier, 'botUsername' | 'sendTest'> | null,
     now = () => Date.now(),
     // reads lists to import; the traders' lists' reader, so each source's rate limit is shared
-    reader: Pick<ListReader, 'read'> | null = null
+    reader: Pick<ListReader, 'read'> | null = null,
+    rate = new RateLimiter(WATCH_BUCKETS, now)
 ) {
     const signedIn = sessionGuard(auth);
     const mayTest = cooldown(TEST_MESSAGE_EVERY_MS);
@@ -202,6 +215,16 @@ export function watchesHandlers(
             const mine = watches.ofUser(user.id);
             // a card already watched, as /watches sends it to change its price, is known: Scryfall isn't asked again
             const known = mine.find((w) => w.nameKey === normalize(typed));
+            if (!known) {
+                // before the lookup, so a full list costs none; a watched card typed another way is refused too
+                if (mine.length >= MAX_WATCHES_PER_USER)
+                    return error('too-many' satisfies WatchError, 400);
+                const taken = rate.take(String(user.id));
+                if (!taken.ok)
+                    return tooManyRequests(taken.retryAfterMs, {
+                        error: 'too-soon' satisfies WatchError
+                    });
+            }
             const { name, fullName, foundBy, unavailable }: ResolvedName = known
                 ? {
                       name: known.card,
@@ -216,6 +239,7 @@ export function watchesHandlers(
                 return error('unknown-card' satisfies WatchError, 400);
             const nameKey = normalize(name);
             const existing = mine.some((w) => w.nameKey === nameKey);
+            // counted again: another request may have added one during the lookup
             if (!existing && watches.count(user.id) >= MAX_WATCHES_PER_USER)
                 return error('too-many' satisfies WatchError, 400);
             const at = now();

@@ -1,6 +1,6 @@
 # 0014. Card watches: telling users in Telegram when a card turns up
 
-Status: Accepted, 2026-12-03. Decisions 3, 4 and 8 amended 2026-12-31.
+Status: Accepted, 2026-12-03. Decisions 1, 3, 4 and 8 amended 2026-12-31.
 
 ## Context
 
@@ -13,6 +13,8 @@ The pieces were mostly there: Telegram sign-in (ADR 0007), a bot that already wr
 ### 1. A watch is a card by Scryfall's name, one check for all its watchers
 
 `POST /api/watches` resolves the typed name the way a search does (the local index, then Scryfall) and stores Scryfall's name, its full name, and `normalize(name)` as `name_key`. Every user's watch on a card shares one search, and the checker never asks Scryfall again. A name nothing could place is refused (`unknown-card`): it would be searched for ever for a card that doesn't exist. When the index can't place it and Scryfall can't be asked (paused after a 429, down, failing), it's a 503 `lookup-unavailable` instead, since the card may well exist (one newer than `card-names.json`); a card the user already watches is updated from its stored names, without asking either.
+
+One user may have 60 new names looked up a minute and 300 an hour (`WATCH_BUCKETS`), then gets a 429 `too-soon`: names the index can't place share Scryfall's 2 requests a second with every search. A user with `MAX_WATCHES_PER_USER` watches is refused before the lookup, so a watched card typed another way (in Ukrainian, say) is refused then too.
 
 ### 2. Pace: every 4 hours, 20 cards per 10-minute run
 

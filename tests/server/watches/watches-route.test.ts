@@ -15,7 +15,12 @@ import { UserStore, type User } from '@/server/auth/user-store';
 import type { SessionAuth } from '@/server/auth/signed-in';
 import type { NameResolver } from '@/server/scryfall/name-resolver';
 import { WatchStore } from '@/server/watches/watch-store';
-import { myWatch, watchesHandlers } from '@/server/watches/watches-route';
+import {
+    myWatch,
+    WATCH_BUCKETS,
+    watchesHandlers
+} from '@/server/watches/watches-route';
+import type { Bucket } from '@/server/http/rate-limiter';
 import { HttpError } from '@/server/outbound/shop-client';
 import { ListRefreshFailure } from '@/server/lists/list-reader';
 import type { ListLink } from '@/server/lists/list-link';
@@ -389,9 +394,48 @@ describe('watches routes', () => {
         const res = await save(alice, { card: 'Sol Ring' });
         expect(res.status).toBe(400);
         expect(await res.json()).toEqual({ error: 'too-many' });
+        // refused before its name is looked up
+        expect(resolved).toEqual([]);
         watches.remove(watches.ofUser(alice.id)[0]!.id, alice.id);
-        expect((await save(alice, { card: 'Sol Ring' })).status).toBe(201);
+        // two at once, with room for one
+        const both = await Promise.all([
+            save(alice, { card: 'Sol Ring' }),
+            save(alice, { card: 'Bonecrusher Giant' })
+        ]);
+        expect(both.map((r) => r.status)).toEqual([201, 400]);
+        expect(watches.count(alice.id)).toBe(MAX_WATCHES_PER_USER);
         expect((await save(alice, { card: 'Sol Ring' })).status).toBe(200);
+    });
+
+    test('a user looks up only so many new names in a while; the cards they watch need none', async () => {
+        const [{ capacity }] = WATCH_BUCKETS as [Bucket];
+        await save(alice, { card: 'Sol Ring' });
+        for (let i = 1; i < capacity; i++)
+            expect((await save(alice, { card: `Made up ${i}` })).status).toBe(
+                400
+            );
+        expect(resolved).toHaveLength(capacity);
+
+        const res = await save(alice, { card: 'Bonecrusher Giant' });
+        expect(res.status).toBe(429);
+        expect(res.headers.get('Retry-After')).toBe('1');
+        expect(await res.json()).toEqual({ error: 'too-soon' });
+        expect(resolved).toHaveLength(capacity);
+
+        // a price change asks nobody, and others have their own limit
+        expect(
+            (await save(alice, { card: 'Sol Ring', maxPrice: 50 })).status
+        ).toBe(200);
+        expect((await save(bob, { card: 'Sol Ring' })).status).toBe(201);
+        time += 1000;
+        expect((await save(alice, { card: 'Bonecrusher Giant' })).status).toBe(
+            201
+        );
+    });
+
+    test('a whole list of cards fits in the limit twice over', () => {
+        for (const { capacity } of WATCH_BUCKETS)
+            expect(capacity).toBeGreaterThanOrEqual(2 * MAX_WATCHES_PER_USER);
     });
 
     test('a user deletes only their own watches', async () => {

@@ -98,6 +98,15 @@ describe('useMyWatches', () => {
         );
     });
 
+    test('too many new cards in a row says to wait', async () => {
+        server(() => json({ error: 'too-soon' }, 429));
+        const { result } = await loaded();
+        await act(() => result.current.save('Ponder', null));
+        expect(result.current.error).toStartWith(
+            'Забагато нових карт поспіль.'
+        );
+    });
+
     test('watching many sends each card at any price, and goes on past a failure', async () => {
         server((card) =>
             card === 'Sol Rnig'
