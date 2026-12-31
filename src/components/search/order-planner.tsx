@@ -24,7 +24,7 @@ import {
     STATS_PANEL,
     WarningChip
 } from '@/components/search/stat';
-import { FailedCards, FailedShops } from '@/components/search/failed-searches';
+import { FailedSearches } from '@/components/search/failed-searches';
 import { OfferFilters } from '@/components/search/offer-filters';
 import { formatPrice } from '@/lib/format';
 import { optionKey, PlanOptions } from '@/components/search/plan-options';
@@ -38,11 +38,13 @@ export function OrderPlanner({
     entries,
     filters,
     onFiltersChange,
+    onRetry,
     viewToggle
 }: {
     entries: SearchEntry[];
     filters: Filters;
     onFiltersChange: (f: Filters) => void;
+    onRetry?: () => void; // searches what failed again
     viewToggle: ReactNode; // the results' view switch, which also leaves the plan
 }) {
     // every shop's offers, filtered by finish and language only: the shops are the plan's to choose
@@ -127,8 +129,11 @@ export function OrderPlanner({
             )}
 
             {/* before the plan: a shop that wasn't checked may have what the plan lacks, or have it cheaper */}
-            <FailedShops shops={failures.shops} className={WARNING} />
-            <FailedCards reasons={failures.reasons} className={WARNING} />
+            <FailedSearches
+                {...failures}
+                onRetry={onRetry}
+                className={WARNING}
+            />
 
             {options.length > 1 && (
                 <PlanOptions

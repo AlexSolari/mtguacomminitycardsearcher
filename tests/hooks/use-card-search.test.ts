@@ -263,6 +263,117 @@ describe('useCardSearch', () => {
         ).toEqual([null, 'B', 'C', null, null, 'F']);
     });
 
+    describe('retry', () => {
+        const down = { shop: 'carton' as const, message: 'HTTP 503' };
+        const failedOpt = { ...done('Opt', offer('Opt', 10)), errors: [down] };
+        const ponder = done('Ponder', offer('Ponder', 5));
+
+        // a finished search for Ponder, Opt and Daze: CartOn failed for Opt, and Daze's answer never came
+        async function searched(fromStats = false) {
+            const opened = streams();
+            const hook = renderHook(() => useCardSearch());
+            act(
+                () =>
+                    void hook.result.current.search(
+                        cards('Ponder', 'Opt', 'Daze'),
+                        fromStats
+                    )
+            );
+            opened[0]!.write(line(0, ponder) + line(1, failedOpt));
+            opened[0]!.end();
+            await settle();
+            expect(hook.result.current.submitting).toBe(false);
+            const retry = () =>
+                act(() =>
+                    hook.result.current.retry(
+                        hook.result.current.entries!,
+                        [1, 2]
+                    )
+                );
+            return { ...hook, opened, retry };
+        }
+
+        test('sends only the failed cards, keeps their offers meanwhile, and leaves the rest alone', async () => {
+            const { result, opened, retry } = await searched();
+            const untouched = result.current.entries![0]!.result;
+            retry();
+
+            expect(fetches.calls).toHaveLength(2);
+            expect(fetches.calls[1]!.body).toEqual({ cards: ['Opt', 'Daze'] });
+            expect(result.current.submitting).toBe(true);
+            expect(result.current.entries![1]!.result).toEqual({
+                ...done('Opt', offer('Opt', 10)),
+                pending: ['carton']
+            });
+            expect(result.current.entries![2]!.result).toBeNull();
+
+            const opt = done('Opt', offer('Opt', 9), offer('Opt', 10));
+            const daze = done('Daze', offer('Daze', 7));
+            // indexes are within the retry's own request
+            opened[1]!.write(line(1, daze) + line(0, opt));
+            opened[1]!.end();
+            await settle();
+            expect(result.current.entries!.map((e) => e.result)).toEqual([
+                ponder,
+                opt,
+                daze
+            ]);
+            // the same object, so its section doesn't render again
+            expect(result.current.entries![0]!.result === untouched).toBe(true);
+            expect(result.current.submitting).toBe(false);
+        });
+
+        test('one refused by the limit says so, and takes nothing away', async () => {
+            const { result, retry } = await searched();
+            fetches.respond(
+                () =>
+                    new Response(null, {
+                        status: 429,
+                        headers: { 'Retry-After': '30' }
+                    })
+            );
+            retry();
+            await settle();
+
+            const refused = {
+                message: 'забагато пошуків, спробуйте ще раз за 30 с'
+            };
+            const [first, opt, daze] = result.current.entries!;
+            expect(first!.result).toEqual(ponder);
+            expect(opt!.result?.links).toEqual([offer('Opt', 10)]);
+            expect(opt!.result?.errors).toEqual([down, refused]);
+            expect(daze!.result?.errors).toEqual([refused]);
+            expect(result.current.submitting).toBe(false);
+        });
+
+        test('a new search aborts it', async () => {
+            const { result, retry } = await searched();
+            retry();
+            act(() => void result.current.search(cards('Brainstorm')));
+            expect(fetches.calls[1]!.signal?.aborted).toBe(true);
+            await settle();
+            expect(result.current.entries).toEqual([
+                { card: 'Brainstorm', count: 1, result: null }
+            ]);
+        });
+
+        test('one of a search the statistics opened is marked too', async () => {
+            const { retry } = await searched(true);
+            retry();
+            expect(fetches.calls[1]!.body).toEqual({
+                cards: ['Opt', 'Daze'],
+                fromStats: true
+            });
+        });
+
+        test('is the same function on every render', async () => {
+            const { result, rerender } = await searched();
+            const before = result.current.retry;
+            rerender();
+            expect(result.current.retry === before).toBe(true);
+        });
+    });
+
     test('an empty list, or one over a request, starts nothing', () => {
         const { result } = renderHook(() => useCardSearch());
         let started = true;

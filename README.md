@@ -40,7 +40,7 @@ A shop redesign can break its parser. If one shop stops returning results, that'
 - **Order plan** ("Розподіл по магазинах", beside tiles and table in the view switch): which shop to buy each card from, among the shops ticked, with the foil and language filters applied. One block per shop with its cards, links and subtotal, and what leaving that shop out would cost.
   Delivery isn't counted yet; instead, a table gives the cheapest plan for each number of shops (every combination is tried), so the trade-off between price and number of orders is visible. Traders who have cards of the list are listed under it, outside the totals.
   It's a view of the search page (`#plan`), so it needs no second search, and Back returns to the results.
-- **Summary**: how many cards have an exact match, the number of offers, the cheapest total and which shops failed.
+- **Summary**: how many cards have an exact match, the number of offers, the cheapest total and what couldn't be checked, with a button that searches only that again.
   The total counts exact matches only, for the quantity in the list, within each shop's stock. Cards with no exact match or too few copies are listed separately.
 - Results for each card appear as soon as each shop answers; there's no waiting for the whole list or the slowest shop.
 - **Shareable links**: the search is kept in the page's URL (`?q=Fatal+Push&q=2+Consider`), so a link opens the same list and searches it.
@@ -161,6 +161,7 @@ src/
   lib/                      browser logic
     decklist.ts, deckfile.ts  card list / deck file parsing, with counts
     results.ts              grouping offers per card, best price, the cheapest total
+    retry.ts                searching again only the cards whose search failed
     format.ts               prices, dates and countdowns as the UI shows them
     filters.ts              offer filters (shops, foil, language, condition…)
     order-plan.ts           which shops to buy each card from

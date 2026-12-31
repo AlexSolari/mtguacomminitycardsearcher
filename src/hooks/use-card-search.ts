@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CardEntry } from '@/lib/decklist';
 import { tooManySearches } from '@/shared/i18n';
 import { isComplete } from '@/lib/results';
+import { cutShort, startRetry, withEarlier } from '@/lib/retry';
 import type { SearchResult, SearchUpdate } from '@/shared/search-result';
 import {
     MAX_CARDS_PER_REQUEST,
@@ -40,9 +41,10 @@ async function readUpdates(
 
 // Searches a list of cards in one request, calling `onResult` with every snapshot the server streams for card `i`.
 // Each card's last call has its complete result; a failure becomes a card-level error on every card not yet
-// complete, so every card always ends complete.
+// complete, so every card always ends complete. `earlier`: in a retry, each card's result before it.
 async function searchCards(
     request: SearchRequest,
+    earlier: (SearchResult | null)[],
     signal: AbortSignal,
     onResult: (i: number, result: SearchResult) => void
 ) {
@@ -52,13 +54,7 @@ async function searchCards(
         cards.forEach((card, i) => {
             const r = last[i];
             if (r && !r.pending?.length) return;
-            onResult(i, {
-                card: r?.card ?? card,
-                fullName: r?.fullName,
-                typed: r?.typed,
-                links: r?.links ?? [],
-                errors: [...(r?.errors ?? []), { message }]
-            });
+            onResult(i, cutShort(card, r ?? null, earlier[i] ?? null, message));
         });
     try {
         const res = await fetch('/api/search', {
@@ -72,8 +68,9 @@ async function searchCards(
             throw new Error(tooManySearches(res.headers.get('Retry-After')));
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         await readUpdates(res, ({ index, result }) => {
-            last[index] = result;
-            onResult(index, result);
+            const merged = withEarlier(result, earlier[index] ?? null);
+            last[index] = merged;
+            onResult(index, merged);
         });
         // the stream ended before every card did (server restart, dropped connection)
         fail('connection closed');
@@ -87,6 +84,7 @@ async function searchCards(
 export function useCardSearch() {
     const [entries, setEntries] = useState<SearchEntry[] | null>(null);
     const searchRef = useRef<AbortController | null>(null);
+    const fromStatsRef = useRef(false); // the search on screen, for its retries
 
     const submitting = entries?.some((e) => !isComplete(e)) ?? false;
 
@@ -103,6 +101,7 @@ export function useCardSearch() {
         searchRef.current?.abort();
         const controller = new AbortController();
         searchRef.current = controller;
+        fromStatsRef.current = fromStats;
 
         setEntries(
             cards.map(({ name, count }) => ({
@@ -111,30 +110,66 @@ export function useCardSearch() {
                 result: null
             }))
         );
-        const requests = searchRequests(
-            cards.map((c) => c.name),
-            fromStats
+        send(
+            cards.map(({ name }, at) => ({ name, at, earlier: null })),
+            controller.signal
         );
-        // sent in list order, one right after another: the first request's names reach the name lookup's queue first
-        const send = (k: number) => {
-            const next = requests[k];
-            if (!next) return;
-            const { start, request } = next;
-            searchCards(request, controller.signal, (i, result) => {
-                if (controller.signal.aborted) return;
-                setEntries(
-                    (prev) =>
-                        prev &&
-                        prev.map((e, j) =>
-                            j === start + i ? { ...e, result } : e
-                        )
-                );
-            }).catch(() => {}); // aborted
-            send(k + 1);
-        };
-        send(0);
         return true;
     }
 
-    return { entries, submitting, search };
+    // Searches the cards at `failed` (indexes in `entries`) again, as part of the search on screen: a new search aborts
+    // it too. The same function every render, so ResultsPanel (memoized) doesn't re-render while the list is typed.
+    const retry = useCallback((entries: SearchEntry[], failed: number[]) => {
+        const signal = searchRef.current?.signal;
+        if (!signal || signal.aborted || failed.length === 0) return;
+        const again = new Set(failed);
+        setEntries(
+            (prev) =>
+                prev &&
+                prev.map((e, i) =>
+                    again.has(i) && e.result
+                        ? { ...e, result: startRetry(e.result) }
+                        : e
+                )
+        );
+        send(
+            failed.map((at) => ({
+                name: entries[at]!.card,
+                at,
+                earlier: entries[at]!.result
+            })),
+            signal
+        );
+    }, []);
+
+    // Sends cards to search, each with its place in the list, and puts the answers there.
+    function send(
+        cards: { name: string; at: number; earlier: SearchResult | null }[],
+        signal: AbortSignal
+    ) {
+        // in list order, one right after another: the first request's names reach the name lookup's queue first
+        for (const { start, request } of searchRequests(
+            cards.map((c) => c.name),
+            fromStatsRef.current
+        )) {
+            const sent = cards.slice(start, start + request.cards.length);
+            searchCards(
+                request,
+                sent.map((c) => c.earlier),
+                signal,
+                (i, result) => {
+                    if (signal.aborted) return;
+                    setEntries(
+                        (prev) =>
+                            prev &&
+                            prev.map((e, j) =>
+                                j === sent[i]!.at ? { ...e, result } : e
+                            )
+                    );
+                }
+            ).catch(() => {}); // aborted
+        }
+    }
+
+    return { entries, submitting, search, retry };
 }

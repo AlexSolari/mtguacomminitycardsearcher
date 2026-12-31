@@ -10,7 +10,8 @@ import {
     languageCounts,
     shopCounts
 } from '@/lib/filters';
-import { isNotFound } from '@/lib/results';
+import { isComplete, isNotFound } from '@/lib/results';
+import { hasFailed } from '@/lib/retry';
 import { CardSection } from '@/components/search/card-section';
 import { CardSectionSkeleton } from '@/components/search/card-section-skeleton';
 import { NotFoundSection } from '@/components/search/not-found-section';
@@ -19,6 +20,13 @@ import { OrderPlanner } from '@/components/search/order-planner';
 import { OrderToggle } from '@/components/search/order-toggle';
 import { SearchSummary } from '@/components/search/search-summary';
 import { ViewToggle, type ResultsView } from '@/components/search/view-toggle';
+
+// what the focus can move to in either view, with a name for screen readers
+const RESULTS_GROUP = {
+    role: 'group',
+    'aria-label': 'Результати пошуку',
+    tabIndex: -1
+} as const;
 
 // The summary, the filters and one section per searched card (a skeleton until its first shop answers). As soon
 // as every shop has answered for a card and none has it, the card moves out of the list into one compact block at
@@ -30,11 +38,13 @@ import { ViewToggle, type ResultsView } from '@/components/search/view-toggle';
 export const ResultsPanel = memo(function ResultsPanel({
     entries,
     view,
-    onViewChange
+    onViewChange,
+    onRetry
 }: {
     entries: SearchEntry[];
     view: ResultsView;
     onViewChange: (view: ResultsView) => void;
+    onRetry: (entries: SearchEntry[], failed: number[]) => void;
 }) {
     const [filters, setFilters] = useOfferFilters();
     const [order, setOrder] = useOfferOrder();
@@ -80,6 +90,19 @@ export const ResultsPanel = memo(function ResultsPanel({
         refocus.current = false;
     }, [planOpen]);
 
+    // Once everything has answered, what failed can be searched again, but not for a shop the user hid. The button goes
+    // away with the failures, so the focus moves to the results it's in.
+    const failed = entries.every(isComplete)
+        ? filtered.flatMap((e, i) => (hasFailed(e.result) ? [i] : []))
+        : [];
+    const retry =
+        failed.length > 0
+            ? () => {
+                  onRetry(entries, failed);
+                  top.current?.focus({ preventScroll: true });
+              }
+            : undefined;
+
     // tiles, table and the plan are one switch; picking tiles or table from the plan also closes it
     const viewToggle = (
         <ViewToggle
@@ -96,11 +119,16 @@ export const ResultsPanel = memo(function ResultsPanel({
 
     if (planOpen)
         return (
-            <div ref={top} className='scroll-mt-4'>
+            <div
+                ref={top}
+                {...RESULTS_GROUP}
+                className='scroll-mt-4 outline-none'
+            >
                 <OrderPlanner
                     entries={entries}
                     filters={filters}
                     onFiltersChange={setFilters}
+                    onRetry={retry}
                     viewToggle={viewToggle}
                 />
             </div>
@@ -113,10 +141,15 @@ export const ResultsPanel = memo(function ResultsPanel({
 
     return (
         <>
-            <div ref={top} className='flex scroll-mt-4 flex-col gap-3'>
+            <div
+                ref={top}
+                {...RESULTS_GROUP}
+                className='flex scroll-mt-4 flex-col gap-3 outline-none'
+            >
                 <SearchSummary
                     entries={filtered}
                     filtered={isFiltering(filters)}
+                    onRetry={retry}
                 />
                 <div className='flex flex-wrap items-start justify-between gap-2'>
                     <div className='flex flex-wrap items-center gap-2'>

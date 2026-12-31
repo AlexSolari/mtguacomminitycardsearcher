@@ -23,7 +23,7 @@ export function SearchPage() {
     const [text, setText] = useState(() => cardListFromQuery(location.search));
     const { cards, links } = parseCardList(text);
     const cardNames = cards.map((c) => c.name);
-    const { entries, submitting, search } = useCardSearch();
+    const { entries, submitting, search, retry } = useCardSearch();
     const writeAddress = useSearchAddress();
     const [view, setView] = useResultsView();
     usePreventFileDropNavigation();
@@ -171,6 +171,7 @@ export function SearchPage() {
                             entries={entries}
                             view={view}
                             onViewChange={setView}
+                            onRetry={retry}
                         />
                         {foundOffers && <SupportLine />}
                     </div>

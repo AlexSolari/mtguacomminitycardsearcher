@@ -4,7 +4,7 @@ import { summarize } from '@/lib/results';
 import type { SearchEntry } from '@/hooks/use-card-search';
 import { formatPrice } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { FailedShops } from '@/components/search/failed-searches';
+import { FailedSearches } from '@/components/search/failed-searches';
 import {
     PANEL,
     Stat,
@@ -16,22 +16,17 @@ import {
 // every figure is for the offers shown.
 export function SearchSummary({
     entries,
-    filtered
+    filtered,
+    onRetry
 }: {
     entries: SearchEntry[];
     filtered?: boolean;
+    onRetry?: () => void; // searches what failed again
 }) {
-    const {
-        cards,
-        finished,
-        found,
-        offers,
-        total,
-        missing,
-        short,
-        failedShops
-    } = summarize(entries);
+    const { cards, finished, found, offers, total, missing, short, failures } =
+        summarize(entries);
     const remaining = cards - finished;
+    const unchecked = failures.shops.size + failures.reasons.size > 0;
 
     return (
         <div
@@ -47,7 +42,7 @@ export function SearchSummary({
             <p role='status' className='sr-only'>
                 {remaining > 0
                     ? 'Шукаємо в магазинах…'
-                    : `Пошук завершено. Знайдено ${found} із ${cards}.`}
+                    : `Пошук завершено. Знайдено ${found} із ${cards}.${unchecked ? ' Не все вдалося перевірити.' : ''}`}
             </p>
             <div className='grid grid-cols-3 gap-3 sm:gap-4'>
                 <Stat label='Знайдено'>
@@ -74,7 +69,11 @@ export function SearchSummary({
                     </div>
                 </div>
             )}
-            <FailedShops shops={failedShops} className='border-t pt-4' />
+            <FailedSearches
+                {...failures}
+                onRetry={onRetry}
+                className='border-t pt-4'
+            />
             {short.length > 0 && (
                 <div className='flex flex-wrap items-center gap-2 border-t pt-4 text-sm'>
                     <span className='text-muted-foreground'>

@@ -65,6 +65,12 @@ Where: `splitCsvRow` in `src/lib/deckfile.ts`.
 Chrome's native lazy loading starts 1250–2500 px early, which on a results page means nearly every image loads at once. `watchNearViewport` calls back once an element is within `NEAR_VIEWPORT_MARGIN` (500 px). One `IntersectionObserver` serves every element, since a page can hold hundreds of images. Without `IntersectionObserver`, the callback runs at once.
 Where: `src/lib/near-viewport.ts`.
 
+### 12. Only the cards that failed are searched again
+
+Added 2026-12-31. Once a search has finished, "Спробувати ще раз" beside the failures (in the summary and the order plan) sends only the cards with an error, by a shop that isn't hidden or of their whole request. The server caches the shops that answered for 30 minutes and never a failure, so the retry reaches only the shops that failed. While it runs, and if it fails too, a card keeps the offers it had: only a shop's new answer replaces that shop's offers. A retry is part of the search on screen, so a new search aborts it, and it keeps the statistics' `fromStats` mark (ADR 0016).
+There's no automatic retry: a shop that timed out is likely still struggling, and its circuit breaker holds for a minute.
+Where: `src/lib/retry.ts`, `retry` in `src/hooks/use-card-search.ts`.
+
 ## Consequences
 
 - Changing the query-string format breaks shared links; keep reading the old forms.

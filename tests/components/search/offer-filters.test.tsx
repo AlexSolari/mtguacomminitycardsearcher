@@ -181,6 +181,7 @@ describe('ResultsPanel filters', () => {
                 entries={entries}
                 view='grid'
                 onViewChange={() => {}}
+                onRetry={() => {}}
             />
         );
         expect(view.getByText('3 пропозиції')).toBeTruthy();
@@ -202,6 +203,7 @@ describe('ResultsPanel filters', () => {
                 entries={entries}
                 view='grid'
                 onViewChange={() => {}}
+                onRetry={() => {}}
             />
         );
         expect(again.getByText(/приховано 1/)).toBeTruthy();

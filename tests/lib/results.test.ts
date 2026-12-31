@@ -8,7 +8,6 @@ import {
     mergeSameCard,
     offerGroup,
     offerKey,
-    searchFailures,
     sellerUah,
     splitMatches,
     summarize
@@ -507,14 +506,12 @@ describe('summarize', () => {
         ];
         const s = summarize(entries);
         expect(s.missing).toEqual([]);
-        expect([...s.failedShops]).toEqual([
+        expect([...s.failures.shops]).toEqual([
             ['gin', 2],
             ['carton', 1]
         ]);
-        // the order plan also says which searches failed as a whole, and why
-        expect([...searchFailures(entries).reasons]).toEqual([
-            ['whole request failed', 1]
-        ]);
+        // and which searches failed as a whole, and why
+        expect([...s.failures.reasons]).toEqual([['whole request failed', 1]]);
     });
 
     test('a card on two lines is one card, wanted as many times as both say', () => {

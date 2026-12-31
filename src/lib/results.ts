@@ -175,7 +175,7 @@ export type Summary = {
     total: number;
     missing: string[]; // no exact match, and every shop answered
     short: { card: string; copies: number; count: number }[];
-    failedShops: Map<ShopId, number>; // shop → cards whose search failed there
+    failures: ReturnType<typeof searchFailures>;
 };
 export function summarize(
     entries: { card: string; count: number; result: SearchResult | null }[]
@@ -189,7 +189,7 @@ export function summarize(
         total: 0,
         missing: [],
         short: [],
-        failedShops: searchFailures(cards).shops
+        failures: searchFailures(cards)
     };
     for (const entry of cards) {
         const { card, count, result } = entry;
