@@ -13,6 +13,7 @@ import type { ListPrices } from '@/server/lists/list-prices';
 import type { NameResolver } from '@/server/scryfall/name-resolver';
 import { parseListLink } from '@/server/lists/list-link';
 import { MAX_LISTS_PER_USER } from '@/server/lists/lists-route';
+import { findWipe, type Wipe } from '@/server/lists/wipe-guard';
 import { logger } from '@/server/observability/logger';
 
 // Takes the snapshots the trade chats' bot pushes (POST /api/chat-feed, chat-feed-route.ts, ADR 0022): the sale
@@ -31,15 +32,12 @@ import { logger } from '@/server/observability/logger';
 // `offers` and `unclear` are the single-card offers of public sale channels. Unlike the lists, a good snapshot
 // replaces them: the channel's owner deletes a post when the card is sold. `generatedAt` is when the bot made it.
 // A snapshot that isn't newer than the last one taken (a retry that arrives late) is ignored. One that would wipe
-// the channels' offers (WIPE_GUARD_MIN) is refused, unless the bot sets `force`.
+// a channel's offers or the moderators' picks (wipe-guard.ts) is refused, unless the bot sets `force`.
 
 // The biggest body the route reads: 500 lists, 2000 offers and 500 captions come to about 2 MB.
 export const MAX_CHAT_FEED_BYTES = 4 * 1024 * 1024;
 // The feed's lists past this many are left out: they're newest first, and a few hundred bytes each.
 export const MAX_CHAT_LISTS = 500;
-// With this many offers stored, a snapshot with fewer than half as many is refused as a wipe. Below it a channel
-// may sell out freely. Worth refusing: a bot whose parser broke would otherwise empty the channels' stock.
-export const WIPE_GUARD_MIN = 10;
 
 // A list in the feed, as the bot writes it.
 type ChatList = {
@@ -199,7 +197,7 @@ export function channelUnclearEntry(
 // What loading channel offers needs: where they go, and how card names are placed (the name resolver, so the index
 // answers most and Scryfall the rest, within its limits).
 export type ChannelFeed = {
-    store: Pick<ChannelStore, 'replaceAll' | 'offerCount'>;
+    store: Pick<ChannelStore, 'replaceAll' | 'offerCounts' | 'pickedPosts'>;
     names: Required<NameResolver>;
     // gives the cards their Scryfall images (the lists' prices, which are cached); without it, offers have none
     images?: Pick<ListPrices, 'price'>;
@@ -222,7 +220,7 @@ export type Accepted =
     | { result: 'invalid' }
     // not newer than the last snapshot taken
     | { result: 'stale' }
-    | { result: 'refused'; stored: number; incoming: number }
+    | ({ result: 'refused' } & Wipe)
     | {
           result: 'accepted';
           counts: Partial<Record<ChatImportOutcome | 'invalid', number>>;
@@ -252,14 +250,15 @@ export class ChatFeedIngest {
         if (generatedAt <= this.lastGeneratedAt) return { result: 'stale' };
         const channels = this.channelSnapshot(feed);
         if (channels && feed.force !== true) {
-            const stored = this.channels!.store.offerCount();
-            const incoming = channels.offers.length;
-            if (stored >= WIPE_GUARD_MIN && incoming * 2 < stored) {
-                logger.error('chat feed snapshot refused as a wipe', {
-                    stored,
-                    incoming
-                });
-                return { result: 'refused', stored, incoming };
+            const { store } = this.channels!;
+            const wipe = findWipe(
+                store.offerCounts(),
+                store.pickedPosts(),
+                channels
+            );
+            if (wipe) {
+                logger.error('chat feed snapshot refused as a wipe', wipe);
+                return { result: 'refused', ...wipe };
             }
         }
         this.lastGeneratedAt = generatedAt;

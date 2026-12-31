@@ -3,12 +3,12 @@ import { openDatabase } from '@/server/db/database';
 import {
     ChatFeedIngest,
     MAX_CHANNEL_OFFERS,
-    WIPE_GUARD_MIN,
     channelOfferEntry,
     channelUnclearEntry
 } from '@/server/lists/chat-feed-ingest';
 import { ChannelStore } from '@/server/lists/channel-store';
 import { ListStore } from '@/server/lists/list-store';
+import { WIPE_GUARD_MIN } from '@/server/lists/wipe-guard';
 import type { ResolvedName } from '@/server/scryfall/name-resolver';
 import { captureLogs } from '../capture-logs';
 
@@ -155,11 +155,18 @@ describe('ChatFeedIngest with channels', () => {
         await to.idle();
         return outcome;
     };
-    const offers = (n: number) =>
+    const offers = (n: number, channel = 'mtg_tradepost') =>
         Array.from({ length: n }, (_, i) => ({
             ...OFFER,
-            postUrl: `https://t.me/mtg_tradepost/${3000 + i}`
+            channel,
+            postUrl: `https://t.me/${channel}/${3000 + i}`
         }));
+    const offerCount = () =>
+        db
+            .query<{ n: number }, []>(
+                'SELECT count(*) AS n FROM channel_offers'
+            )
+            .get()!.n;
 
     beforeEach(() => {
         db = openDatabase(':memory:');
@@ -395,7 +402,7 @@ describe('ChatFeedIngest with channels', () => {
             feed = () => ({ lists: [], offers: offers(n), unclear: [] });
             await push();
             channels.review('mtg_tradepost', 'approved');
-            expect(channels.offerCount()).toBe(n);
+            expect(offerCount()).toBe(n);
             logs.length = 0;
         };
 
@@ -408,14 +415,91 @@ describe('ChatFeedIngest with channels', () => {
             });
             expect(outcome).toEqual({
                 result: 'refused',
+                lost: 'offers',
+                channel: 'mtg_tradepost',
                 stored: WIPE_GUARD_MIN,
                 incoming: 0
             });
-            expect(channels.offerCount()).toBe(WIPE_GUARD_MIN);
+            expect(offerCount()).toBe(WIPE_GUARD_MIN);
             expect(new ListStore(db).withStatus('pending')).toEqual([]);
-            expect(logged('chat feed snapshot refused as a wipe')?.level).toBe(
-                'error'
+            expect(
+                logged('chat feed snapshot refused as a wipe')
+            ).toMatchObject({
+                level: 'error',
+                lost: 'offers',
+                channel: 'mtg_tradepost'
+            });
+        });
+
+        test('one channel emptied behind a bigger one is refused, and forcing it goes through', async () => {
+            const both = [...offers(10), ...offers(40, 'big_channel')];
+            await push({ lists: [], offers: both, unclear: [] });
+            const broken = {
+                lists: [],
+                offers: offers(40, 'big_channel'),
+                unclear: []
+            };
+            expect(await push(broken)).toMatchObject({
+                result: 'refused',
+                channel: 'mtg_tradepost',
+                stored: 10,
+                incoming: 0
+            });
+            expect(offerCount()).toBe(50);
+            expect((await push({ ...broken, force: true })).result).toBe(
+                'accepted'
             );
+            expect(offerCount()).toBe(40);
+        });
+
+        test('a rejected channel’s offers don’t stand in for another’s lost ones', async () => {
+            await push({
+                lists: [],
+                offers: [...offers(10), ...offers(40, 'spam_channel')],
+                unclear: []
+            });
+            channels.review('spam_channel', 'rejected');
+            expect(
+                await push({
+                    lists: [],
+                    offers: offers(40, 'spam_channel'),
+                    unclear: []
+                })
+            ).toMatchObject({ result: 'refused', channel: 'mtg_tradepost' });
+            expect(offerCount()).toBe(10);
+        });
+
+        test('losing moderators’ picks is refused unless forced', async () => {
+            const posts = [1, 2, 3].map((i) => ({
+                ...UNCLEAR,
+                postUrl: `https://t.me/mtg_tradepost/${i}`
+            }));
+            await push({ lists: [], offers: [], unclear: posts });
+            channels.review('mtg_tradepost', 'approved');
+            for (const { postUrl, caption } of posts)
+                channels.pick(
+                    {
+                        post: postUrl,
+                        caption,
+                        card: 'Sol Ring',
+                        fullName: 'Sol Ring',
+                        image: null,
+                        quantity: 1,
+                        priceUah: 100,
+                        foil: false
+                    },
+                    1
+                );
+            const broken = { lists: [], offers: [], unclear: [] };
+            expect(await push(broken)).toMatchObject({
+                result: 'refused',
+                lost: 'picks',
+                stored: 3,
+                incoming: 0
+            });
+            expect(channels.offers('Sol Ring')).toHaveLength(3);
+            await push({ ...broken, force: true });
+            expect(channels.offers('Sol Ring')).toEqual([]);
         });
 
         test('losing more than half is refused; half or fewer lost passes', async () => {
@@ -428,7 +512,7 @@ describe('ChatFeedIngest with channels', () => {
                 (await push({ lists: [], offers: offers(5), unclear: [] }))
                     .result
             ).toBe('accepted');
-            expect(channels.offerCount()).toBe(5);
+            expect(offerCount()).toBe(5);
         });
 
         test('a refused snapshot isn’t counted: the same date can be pushed again, forced', async () => {
@@ -442,7 +526,7 @@ describe('ChatFeedIngest with channels', () => {
                 ingest.accept({ generatedAt: at, ...wipe, force: true }).result
             ).toBe('accepted');
             await ingest.idle();
-            expect(channels.offerCount()).toBe(0);
+            expect(offerCount()).toBe(0);
         });
 
         test('below WIPE_GUARD_MIN a channel may sell out freely', async () => {
@@ -450,13 +534,13 @@ describe('ChatFeedIngest with channels', () => {
             expect(
                 (await push({ lists: [], offers: [], unclear: [] })).result
             ).toBe('accepted');
-            expect(channels.offerCount()).toBe(0);
+            expect(offerCount()).toBe(0);
         });
 
         test('a snapshot without offers is not a wipe', async () => {
             await stock(WIPE_GUARD_MIN);
             expect((await push({ lists: [] })).result).toBe('accepted');
-            expect(channels.offerCount()).toBe(WIPE_GUARD_MIN);
+            expect(offerCount()).toBe(WIPE_GUARD_MIN);
         });
     });
 

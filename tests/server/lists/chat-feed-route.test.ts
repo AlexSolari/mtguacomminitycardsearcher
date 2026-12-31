@@ -124,11 +124,19 @@ describe('POST /api/chat-feed', () => {
     });
 
     test('a wipe is a 409 saying what the guard saw', async () => {
-        const { post } = setup({ result: 'refused', stored: 40, incoming: 3 });
+        const { post } = setup({
+            result: 'refused',
+            lost: 'offers',
+            channel: 'mtg_tradepost',
+            stored: 40,
+            incoming: 3
+        });
         const res = await post();
         expect(res.status).toBe(409);
         expect(await res.json()).toEqual({
             error: 'wipe-guard',
+            lost: 'offers',
+            channel: 'mtg_tradepost',
             stored: 40,
             incoming: 3
         });

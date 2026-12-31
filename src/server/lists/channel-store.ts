@@ -191,13 +191,25 @@ export class ChannelStore {
             .map((r) => ({ ...r, foil: r.foil === 1 }));
     }
 
-    // How many offers are stored, for the feed's wipe guard (ADR 0022).
-    offerCount(): number {
+    // How many offers each channel has, for the feed's wipe guard (ADR 0022).
+    offerCounts(): Map<string, number> {
+        return new Map(
+            this.db
+                .query<{ channel: string; n: number }, []>(
+                    'SELECT channel, count(*) AS n FROM channel_offers GROUP BY channel'
+                )
+                .all()
+                .map((r) => [r.channel, r.n])
+        );
+    }
+
+    // The unclear posts moderators picked cards for, for the same guard.
+    pickedPosts(): { post: string; caption: string }[] {
         return this.db
-            .query<{ n: number }, []>(
-                'SELECT COUNT(*) AS n FROM channel_offers'
+            .query<{ post: string; caption: string }, []>(
+                'SELECT post_url AS post, caption FROM channel_picks'
             )
-            .get()!.n;
+            .all();
     }
 
     // Every channel, pending ones first, with the cards it offers and its newest unclear posts (for /admin).

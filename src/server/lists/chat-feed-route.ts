@@ -31,7 +31,8 @@ function keyMatches(given: string | null, key: string) {
 //   202 {counts, channels}  taken: the lists imported, the channels' offers queued (names go through Scryfall)
 //   200 {ignored: 'stale'}  not newer than the last snapshot: a late retry; nothing to do
 //   400 invalid, 413 too large (the bot doesn't retry these)
-//   409 {error: 'wipe-guard', stored, incoming}  would empty the channels' offers; send `force` to mean it
+//   409 {error: 'wipe-guard', lost, channel, stored, incoming}  would wipe a channel's offers or the moderators'
+//       picks (wipe-guard.ts); send `force` to mean it
 export function chatFeedHandler(
     ingest: Pick<ChatFeedIngest, 'accept'>,
     apiKey: string,
@@ -58,6 +59,8 @@ export function chatFeedHandler(
                 return Response.json(
                     {
                         error: 'wipe-guard',
+                        lost: outcome.lost,
+                        channel: outcome.channel,
                         stored: outcome.stored,
                         incoming: outcome.incoming
                     },
