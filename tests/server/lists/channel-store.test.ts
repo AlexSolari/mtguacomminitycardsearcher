@@ -309,6 +309,47 @@ describe('ChannelStore', () => {
             expect(store.channels()[0]!.cards).toEqual([]);
         });
 
+        describe('for a post that named the card and its price', () => {
+            const said = { quantity: 4, priceUah: 15, foil: false };
+            const post = (suggestion = said) =>
+                unclear(1, { reason: 'name-not-found', suggestion });
+
+            test.each([
+                ['price', { ...said, priceUah: 20 }],
+                ['quantity', { ...said, quantity: 3 }],
+                ['finish', { ...said, foil: true }]
+            ])('goes when the post’s %s changes', (_, now) => {
+                approved(post());
+                store.pick(PICK, 7);
+                store.replaceAll([], [post(now)]);
+                expect(store.offers('Sol Ring')).toEqual([]);
+                // the moderator's form starts from what the post says now
+                expect(store.channels()[0]!.unclear[0]).toMatchObject({
+                    pick: null,
+                    suggestion: now
+                });
+            });
+
+            test('stays at the moderator’s own price while the post says the same', () => {
+                approved(post());
+                store.pick({ ...PICK, priceUah: 12 }, 7);
+                for (let i = 0; i < 2; i++) store.replaceAll([], [post()]);
+                expect(store.offers('Sol Ring')).toMatchObject([
+                    { priceUah: 12 }
+                ]);
+            });
+
+            test('named twice in the post, a change to either drops it; their order doesn’t matter', () => {
+                const foil = post({ ...said, priceUah: 50, foil: true });
+                approved(post(), foil);
+                store.pick(PICK, 7);
+                store.replaceAll([], [foil, post()]);
+                expect(store.offers('Sol Ring')).toHaveLength(1);
+                store.replaceAll([], [post()]);
+                expect(store.offers('Sol Ring')).toEqual([]);
+            });
+        });
+
         test('is taken back, and the post is unclear again', () => {
             approved(unclear(1));
             store.pick(PICK, 7);

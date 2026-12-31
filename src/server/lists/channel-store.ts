@@ -12,7 +12,8 @@ import { normalize } from '@/shared/matching';
 // is authoritative: each good load replaces a channel's offers and unclear posts, so a post the owner deleted (the
 // card sold) disappears. A channel seen for the first time waits for a moderator; only approved channels' offers
 // reach search. A moderator can pick the card an unclear post offers: a pick survives the reloads for as long as the
-// post stays unclear, and is dropped with it (the owner deleted the post, or edited it so the bot reads it).
+// post stays unclear and says the same, and is dropped with it (the owner deleted the post, or edited it so the bot
+// reads it) or when its price, quantity or finish changes.
 
 // An offer of the feed, with the card Scryfall's names make of it (the loader resolves them).
 export type ChannelOfferEntry = {
@@ -116,6 +117,7 @@ export class ChannelStore {
                     newChannels.push(username);
                 }
             }
+            const saidBefore = this.saidOfPicks();
             this.db.run('DELETE FROM channel_offers');
             this.db.run('DELETE FROM channel_unclear');
             const addOffer = this.db.query(
@@ -165,8 +167,27 @@ export class ChannelStore {
                      SELECT 1 FROM channel_unclear u
                      WHERE u.post_url = channel_picks.post_url AND u.caption = channel_picks.caption)`
             );
+            // and says the same: a new price is the owner's, so the moderator's is out of date
+            for (const [key, { post, caption, said }] of this.saidOfPicks())
+                if (said !== saidBefore.get(key)?.said)
+                    this.unpick(post, caption);
         })();
         return { newChannels };
+    }
+
+    // What each picked post says of its price: the quantity, price and finish of its unclear entries with the pick's
+    // caption (a post may name a card twice, say in foil too). Null when it says none.
+    private saidOfPicks() {
+        const rows = this.db
+            .query<{ post: string; caption: string; said: string | null }, []>(
+                `SELECT p.post_url AS post, p.caption, (
+                     SELECT group_concat(line, ' ' ORDER BY line) FROM (
+                         SELECT u.quantity || '/' || u.price_uah || '/' || u.foil AS line FROM channel_unclear u
+                         WHERE u.post_url = p.post_url AND u.caption = p.caption)) AS said
+                 FROM channel_picks p`
+            )
+            .all();
+        return new Map(rows.map((r) => [`${r.post}\n${r.caption}`, r]));
     }
 
     // What approved channels offer of a card, what the bot read from posts and what moderators picked. `card` and
