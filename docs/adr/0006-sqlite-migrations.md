@@ -1,6 +1,6 @@
 # 0006. SQLite migrations
 
-Status: Accepted. Recorded 2026-12-01 from code comments; the decisions predate this record.
+Status: Accepted. Recorded 2026-12-01 from code comments; the decisions predate this record. Decision 6 added 2026-12-31.
 
 ## Context
 
@@ -27,6 +27,10 @@ Searches read the database while the list refresher writes it; in WAL mode the w
 ### 5. Comments inside a shipped migration's SQL are frozen with it
 
 A migration string is never edited once shipped, comments included. A comment there that goes out of date stays; the current meaning belongs in the code that reads the column, or in a later migration.
+
+### 6. A deleted row's id is never given out again
+
+A plain `INTEGER PRIMARY KEY` gives the highest id out again once its row is deleted. A page left open, or a job already running, could then act on a different row: approve a list nobody looked at, ban another person, or save one list's cards under another. So `users`, `lists` and `watches` have `AUTOINCREMENT` ids since migration 14, which keeps the last id given in SQLite's own `sqlite_sequence` table. Tables whose ids never leave the database (`searches`, `clicks`, the channels' offers and posts) don't need it.
 
 ## Consequences
 

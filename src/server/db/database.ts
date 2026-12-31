@@ -285,6 +285,71 @@ export const MIGRATIONS = [
         deleted_at INTEGER NOT NULL,
         PRIMARY KEY (user_id, source, ref)
     ) STRICT;
+    `,
+    // AUTOINCREMENT, so a deleted row's id is never given to a new one: an open page or a running job may still hold
+    // it (ADR 0006). It can't be added in place, so the tables are rebuilt, same columns in the same order.
+    `
+    CREATE TABLE users_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        telegram_id INTEGER NOT NULL UNIQUE,
+        username TEXT,                  -- without the @; the contact link is t.me/<username>; null: none known
+        display_name TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        last_login_at INTEGER NOT NULL,
+        banned INTEGER NOT NULL DEFAULT 0,
+        usd_rate REAL CHECK (usd_rate IS NULL OR usd_rate > 0),
+        joined_at INTEGER,              -- null: made from a chat post, never signed in
+        photo_url TEXT
+    ) STRICT;
+    INSERT INTO users_new SELECT * FROM users;
+    DROP TABLE users;
+    ALTER TABLE users_new RENAME TO users;
+
+    CREATE TABLE lists_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        source TEXT NOT NULL CHECK (source IN ('mtggoldfish', 'manabox', 'moxfield')),
+        ref TEXT NOT NULL,              -- the source's id for the list
+        title TEXT,                     -- the list's name at the source, when it has one
+        status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+        created_at INTEGER NOT NULL,
+        reviewed_at INTEGER,
+        edited_at INTEGER,              -- when the owner last changed it, when the source says
+        fetched_at INTEGER,             -- last successful refresh
+        next_fetch_at INTEGER,          -- null unless approved
+        last_error TEXT,
+        failures INTEGER NOT NULL DEFAULT 0,  -- refreshes failed in a row
+        card_count INTEGER NOT NULL DEFAULT 0, -- copies, all rows added up
+        usd_rate REAL CHECK (usd_rate IS NULL OR usd_rate > 0), -- UAH per USD, over the owner's
+        post_url TEXT,                  -- the chat post that linked it
+        chat_title TEXT,
+        posted_at INTEGER,              -- the latest such post
+        UNIQUE (source, ref)
+    ) STRICT;
+    INSERT INTO lists_new SELECT * FROM lists;
+    DROP TABLE lists;
+    ALTER TABLE lists_new RENAME TO lists;
+    CREATE INDEX lists_user ON lists (user_id);
+    CREATE INDEX lists_due ON lists (next_fetch_at) WHERE status = 'approved';
+
+    CREATE TABLE watches_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        name TEXT NOT NULL,             -- what shops search for: Scryfall's name, the front face of a double-faced card
+        name_key TEXT NOT NULL,         -- normalize(name): one check serves every user watching the card
+        full_name TEXT NOT NULL,        -- Scryfall's name for the whole card, for APIs that match only that
+        max_price INTEGER CHECK (max_price IS NULL OR max_price > 0), -- UAH
+        created_at INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL,
+        checked_at INTEGER,
+        notified_at INTEGER,
+        seen TEXT NOT NULL DEFAULT '{}', -- JSON: the offers last found, key → UAH price, so each is announced once
+        UNIQUE (user_id, name_key)
+    ) STRICT;
+    INSERT INTO watches_new SELECT * FROM watches;
+    DROP TABLE watches;
+    ALTER TABLE watches_new RENAME TO watches;
+    CREATE INDEX watches_key ON watches (name_key);
     `
 ];
 

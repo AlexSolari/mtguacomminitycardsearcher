@@ -15,10 +15,11 @@ const logs = captureLogs();
 const version = (db: Database) =>
     db.query<{ user_version: number }, []>('PRAGMA user_version').get()!
         .user_version;
+// ours, without SQLite's own (sqlite_sequence)
 const tables = (db: Database) =>
     db
         .query<{ name: string }, []>(
-            "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name"
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
         )
         .all()
         .map((t) => t.name);
@@ -235,6 +236,85 @@ describe('migrate', () => {
         // the lists still belong to their user, and still go with them
         db.run('DELETE FROM users WHERE id = 1');
         expect(db.query('SELECT * FROM lists').all()).toEqual([]);
+    });
+
+    test('migration 14 stops ids from being given out again, keeping every row and its id (ADR 0006)', () => {
+        const db = new Database(':memory:', { strict: true });
+        db.run('PRAGMA foreign_keys = ON');
+        migrate(db, MIGRATIONS.slice(0, 13));
+        const addUser = (telegramId: number) =>
+            db
+                .query<{ id: number }, [number]>(
+                    `INSERT INTO users (telegram_id, username, display_name, created_at, last_login_at, banned, usd_rate,
+                                        joined_at, photo_url)
+                     VALUES (?, 'trader', 'Trader', 7, 9, 1, 41.5, 8, 'https://t.me/i/p.jpg') RETURNING id`
+                )
+                .get(telegramId)!.id;
+        const addList = (userId: number, ref: string) =>
+            db
+                .query<{ id: number }, [number, string]>(
+                    `INSERT INTO lists (user_id, source, ref, title, status, created_at, reviewed_at, edited_at, fetched_at,
+                                        next_fetch_at, last_error, failures, card_count, usd_rate, post_url, chat_title,
+                                        posted_at)
+                     VALUES (?, 'moxfield', ?, 'Sale', 'approved', 1, 2, 3, 4, 5, 'unavailable', 6, 7, 42.5,
+                             'https://t.me/chat/1', 'Chat', 8) RETURNING id`
+                )
+                .get(userId, ref)!.id;
+        const addWatch = (userId: number, name: string) =>
+            db
+                .query<{ id: number }, [number, string, string, string]>(
+                    `INSERT INTO watches (user_id, name, name_key, full_name, max_price, created_at, expires_at, checked_at,
+                                          notified_at, seen)
+                     VALUES (?, ?, ?, ?, 100, 1, 2, 3, 4, '{"a":5}') RETURNING id`
+                )
+                .get(userId, name, name, name)!.id;
+        const all = () =>
+            [
+                'users',
+                'sessions',
+                'lists',
+                'list_cards',
+                'watches',
+                'deleted_lists'
+            ].map((t) => db.query(`SELECT * FROM ${t}`).all());
+
+        const user = addUser(1);
+        db.run(`INSERT INTO sessions VALUES ('hash', ?, 99)`, [user]);
+        db.run(`INSERT INTO deleted_lists VALUES (?, 'manabox', 'x', 1)`, [
+            user
+        ]);
+        // a gap in the ids, which must survive too
+        const first = addList(user, 'a');
+        const list = addList(user, 'b');
+        db.run('DELETE FROM lists WHERE id = ?', [first]);
+        db.run(
+            `INSERT INTO list_cards (list_id, name, name_key, quantity, finish)
+             VALUES (?, 'Sol Ring', 'sol ring', 2, 'nonfoil')`,
+            [list]
+        );
+        const watch = addWatch(user, 'sol ring');
+        const before = all();
+        const indexes = () =>
+            db
+                .query(
+                    "SELECT name, tbl_name, sql FROM sqlite_master WHERE type = 'index' AND sql IS NOT NULL ORDER BY name"
+                )
+                .all();
+        const indexesBefore = indexes();
+
+        migrate(db);
+        expect(all()).toEqual(before);
+        expect(indexes()).toEqual(indexesBefore);
+
+        // the newest row of each deleted: the next one gets a new id
+        db.run('DELETE FROM watches WHERE id = ?', [watch]);
+        expect(addWatch(user, 'opt')).toBe(watch + 1);
+        db.run('DELETE FROM lists WHERE id = ?', [list]);
+        expect(addList(user, 'c')).toBe(list + 1);
+        db.run('DELETE FROM users WHERE id = ?', [user]);
+        // everything of theirs still goes with them
+        expect(all()).toEqual([[], [], [], [], [], []]);
+        expect(addUser(2)).toBe(user + 1);
     });
 
     test('a migration that leaves rows pointing at nothing is rolled back, foreign keys back as they were', () => {
