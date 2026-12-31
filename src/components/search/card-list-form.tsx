@@ -1,4 +1,11 @@
-import { Fragment, useRef, type KeyboardEvent, type Ref } from 'react';
+import {
+    Fragment,
+    useRef,
+    type Dispatch,
+    type KeyboardEvent,
+    type Ref,
+    type SetStateAction
+} from 'react';
 import {
     AlertTriangle,
     FileCheck,
@@ -37,7 +44,7 @@ export function CardListForm({
     textareaRef
 }: {
     text: string;
-    onTextChange: (text: string) => void;
+    onTextChange: Dispatch<SetStateAction<string>>;
     cardNames: string[];
     links: string[]; // URLs found in the text: lists to import; the search leaves them out
     submitting: boolean;
@@ -49,7 +56,7 @@ export function CardListForm({
     const deckImport = useDeckImport((cards) =>
         onTextChange(formatCardList(cards))
     );
-    const listImport = useListImport(text, onTextChange);
+    const listImport = useListImport(onTextChange);
     const drop = useFileDrop(deckImport.importFiles);
     const note = listImport.note ?? deckImport.note;
     const tooMany = cardNames.length > MAX_CARDS_PER_REQUEST;

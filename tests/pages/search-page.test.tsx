@@ -339,6 +339,39 @@ describe('SearchPage', () => {
         expect(view.queryByRole('button', { name: 'Імпортувати' })).toBeNull();
     });
 
+    test('a list that arrives after a search keeps what was typed since', async () => {
+        const link = 'https://www.mtggoldfish.com/deck/123';
+        const list = Promise.withResolvers<Response>();
+        fetches.respond(({ url, signal }) =>
+            url === '/api/import-list'
+                ? list.promise
+                : url === '/api/search'
+                  ? streamed(signal).response
+                  : new Response(null, { status: 404 })
+        );
+        const view = render(<SearchPage />);
+        fireEvent.paste(cardList(view), {
+            clipboardData: { getData: () => link }
+        });
+        fireEvent.change(cardList(view), {
+            target: { value: `Opt\n${link}` }
+        });
+        // the search folds the form away while the list is still being read
+        fireEvent.click(searchButton(view));
+        expect(view.queryByLabelText('Список карт')).toBeNull();
+        fireEvent.click(listBar(view));
+        fireEvent.change(cardList(view), {
+            target: { value: `Opt\n${link}\nDaze` }
+        });
+
+        list.resolve(
+            json({ title: null, cards: [{ name: 'Shock', count: 2 }] })
+        );
+        await waitFor(() =>
+            expect(cardList(view).value).toBe('Opt\n2 Shock\nDaze')
+        );
+    });
+
     test('a link typed in offers to import it; one that isn’t a list is skipped by the search', async () => {
         const link = 'https://www.mtggoldfish.com/deck/123';
         fetches.respond(({ url }) =>

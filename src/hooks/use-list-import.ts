@@ -19,13 +19,12 @@ const IMPORT_ERRORS: Record<ListImportError, string> = {
 
 // Lists linked in the card list (MTGGoldfish, Moxfield, ManaBox): the server reads each, one at a time, and its cards
 // take the link's line in the text. `note` says what happened until the next import or `clearNote`.
+//
+// `updateText` gets a function of the text as it is when a list comes back: the user may have typed on meanwhile, even
+// in another form, as a search folds this one away.
 export function useListImport(
-    text: string,
-    onTextChange: (text: string) => void
+    updateText: (update: (text: string) => string) => void
 ) {
-    // the text as it is when a list comes back: the user may have typed on meanwhile
-    const latest = useRef(text);
-    latest.current = text;
     const busy = useRef(false);
     const [importing, setImporting] = useState(false);
     const [note, setNote] = useState<ImportNote | null>(null);
@@ -44,8 +43,7 @@ export function useListImport(
                     problems.push('У списку немає карт.');
                     continue;
                 }
-                latest.current = replaceLink(latest.current, link, list.cards);
-                onTextChange(latest.current);
+                updateText((text) => replaceLink(text, link, list.cards));
                 done.push(
                     `Імпортовано ${plural(list.cards.length, CARDS)}` +
                         (list.title ? ` зі списку «${list.title}»` : '')
