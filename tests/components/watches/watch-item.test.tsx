@@ -24,7 +24,9 @@ const watch = (patch: Partial<Watch> = {}): Watch => ({
 
 function renderItem(
     w: Watch,
-    onSave: (maxPrice: number | null) => Promise<unknown> = async () => {}
+    onSave: (maxPrice: number | null) => Promise<Watch | null> = async (
+        maxPrice
+    ) => ({ ...w, maxPrice })
 ) {
     const save = mock(onSave);
     const remove = mock(() => {});
@@ -95,10 +97,10 @@ describe('WatchItem', () => {
     });
 
     test('saving waits for the answer, and saves once however often it is pressed', async () => {
-        let answer!: () => void;
+        let answer!: (saved: Watch) => void;
         const { view, save } = renderItem(
             watch(),
-            () => new Promise<void>((resolve) => (answer = resolve))
+            () => new Promise<Watch>((resolve) => (answer = resolve))
         );
         fireEvent.click(view.getByRole('button', { name: /будь-яка ціна/ }));
         fireEvent.change(priceField(view), { target: { value: '90' } });
@@ -107,8 +109,39 @@ describe('WatchItem', () => {
         fireEvent.submit(priceField(view).form!);
         expect(save).toHaveBeenCalledTimes(1);
 
-        await act(async () => answer());
+        await act(async () => answer(watch({ maxPrice: 90 })));
         expect(view.queryByLabelText(/Найвища ціна/)).toBeNull();
+    });
+
+    test('a failed save keeps the field open with what was typed, to try again', async () => {
+        let works = false;
+        const { view, save } = renderItem(watch({ maxPrice: 200 }), async () =>
+            works ? watch({ maxPrice: 150 }) : null
+        );
+        fireEvent.click(view.getByRole('button', { name: /до 200 ₴/ }));
+        fireEvent.change(priceField(view), { target: { value: '150' } });
+        await act(async () => fireEvent.click(saveButton(view)));
+        expect(priceField(view).value).toBe('150');
+        expect(saveButton(view).disabled).toBe(false);
+
+        works = true;
+        await act(async () => fireEvent.click(saveButton(view)));
+        expect(save.mock.calls).toEqual([[150], [150]]);
+        expect(view.queryByLabelText(/Найвища ціна/)).toBeNull();
+    });
+
+    test('a price changed again while the last one is being saved stays in the field', async () => {
+        let answer!: (saved: Watch) => void;
+        const { view } = renderItem(
+            watch(),
+            () => new Promise<Watch>((resolve) => (answer = resolve))
+        );
+        fireEvent.click(view.getByRole('button', { name: /будь-яка ціна/ }));
+        fireEvent.change(priceField(view), { target: { value: '90' } });
+        fireEvent.submit(priceField(view).form!);
+        fireEvent.change(priceField(view), { target: { value: '95' } });
+        await act(async () => answer(watch({ maxPrice: 90 })));
+        expect(priceField(view).value).toBe('95');
     });
 
     test('Escape or the cross cancels, saving nothing', () => {

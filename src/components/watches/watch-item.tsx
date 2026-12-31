@@ -107,13 +107,14 @@ export function WatchStatus({
     );
 }
 
-// The price limit, changed in place. Saving it renews the watch, as adding the card again does.
+// The price limit, changed in place. Saving it renews the watch, as adding the card again does. The field closes once
+// it's saved; if that fails, or the price was changed again meanwhile, it stays open with what was typed.
 function PriceLimit({
     maxPrice,
     onSave
 }: {
     maxPrice: number | null;
-    onSave: (maxPrice: number | null) => Promise<unknown>;
+    onSave: (maxPrice: number | null) => Promise<Watch | null>; // null: it failed
 }) {
     const [text, setText] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
@@ -138,9 +139,9 @@ function PriceLimit({
         e.preventDefault();
         if (price === undefined || saving) return;
         setSaving(true);
-        await onSave(price);
+        const saved = await onSave(price);
         setSaving(false);
-        setText(null);
+        if (saved) setText((now) => (now === text ? null : now));
     }
     return (
         <form onSubmit={save} className='flex items-center gap-1'>
@@ -188,7 +189,7 @@ export function WatchItem({
 }: {
     watch: Watch;
     now: number;
-    onSave: (maxPrice: number | null) => Promise<unknown>;
+    onSave: (maxPrice: number | null) => Promise<Watch | null>; // null: it failed
     onRemove: () => void;
 }) {
     const expired = watch.expiresAt <= now;
