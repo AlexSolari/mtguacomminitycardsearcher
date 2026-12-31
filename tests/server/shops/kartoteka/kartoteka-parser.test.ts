@@ -46,6 +46,30 @@ describe('kartoteka', () => {
         ]);
     });
 
+    test('a discounted single has its old price', () => {
+        const withOld = (old: string) =>
+            parseKartoteka(
+                page(
+                    [{ ...single, price: 1560 }],
+                    `<div class="catalogCard j-catalog-card"><a href='/twin-bolt/'></a>
+                    <div class="catalogCard-priceBox">
+            <div class="catalogCard-oldPrice">
+            ${old}        </div>
+        <div class="catalogCard-price __light">
+        1 560 грн    </div>        </div></div>`
+                ),
+                base
+            )[0];
+        expect(withOld('1 950 грн')).toMatchObject({
+            price: 1560,
+            oldPrice: 1950
+        });
+        expect(withOld('1&nbsp;950,50 грн.')?.oldPrice).toBe(1950.5);
+        // not a discount, or not a price
+        for (const old of ['1 560 грн', '900 грн', '0 грн', 'грн'])
+            expect(withOld(old)?.oldPrice).toBeUndefined();
+    });
+
     test('skips out-of-stock items, other brands and sealed products', () => {
         expect(
             parseKartoteka(

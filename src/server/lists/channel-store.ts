@@ -191,7 +191,6 @@ export class ChannelStore {
             .map((r) => ({ ...r, foil: r.foil === 1 }));
     }
 
-    // Every channel, pending ones first, with the cards it offers and its newest unclear posts (for /admin).
     // How many offers are stored, for the feed's wipe guard (ADR 0022).
     offerCount(): number {
         return this.db
@@ -201,6 +200,7 @@ export class ChannelStore {
             .get()!.n;
     }
 
+    // Every channel, pending ones first, with the cards it offers and its newest unclear posts (for /admin).
     channels(): ModeratedChannel[] {
         const rows = this.db
             .query<

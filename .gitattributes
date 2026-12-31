@@ -1,0 +1,4 @@
+# LF everywhere, on Windows too, as Prettier writes it: with CRLF, `prettier --check .` flags every file
+* text=auto eol=lf
+# saved shop pages stay byte for byte as the shops sent them
+tests/fixtures/** -text

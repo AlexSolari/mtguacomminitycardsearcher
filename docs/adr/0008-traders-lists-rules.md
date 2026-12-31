@@ -16,7 +16,7 @@ The ban endpoint refuses a target who is a moderator (400, "Moderators cannot be
 
 ### 2. One list, one owner
 
-A list (its source and ref) can be submitted once, by anyone. A second submission of the same list, by its owner or by another trader, is skipped with the reason `taken`, so a list's cards show under one trader only. Where: `ListStore.submit` in `src/server/lists/list-store.ts` (`ON CONFLICT (source, ref) DO NOTHING`, returning `null`), and the submit route in `src/server/lists/lists-route.ts`.
+A list (its source and ref) can be submitted once, by anyone. A second submission of the same list is skipped, with the reason `mine` for its owner and `taken` for another trader, so a list's cards show under one trader only. Where: `ListStore.submit` in `src/server/lists/list-store.ts` (`ON CONFLICT (source, ref) DO NOTHING`, returning `null`), and the submit route in `src/server/lists/lists-route.ts`.
 
 ### 3. A list may have at most 2000 rows
 

@@ -11,6 +11,7 @@ import type { CardResult } from '@/shared/search-result';
 //   var products = [{ article: "TDM-128f", brand_title: "Wizards of the Coast", title: "Twin Bolt", price: 13, url, in_stock }]
 // and renders a catalogCard per product, whose image alt carries the treatment/finish ("Twin Bolt, Normal, Regular Foil").
 // MTG singles are WotC products with a SET-NUMBER article ("f" suffix = foil); sealed MTG and board games are skipped.
+// A discounted product's card also has its old price: <div class="catalogCard-oldPrice"> 1 950 грн </div>.
 // Product pages sit behind a bot challenge, so everything comes from the search page.
 // Every field is checked: a product that isn't what we expect (no title or link, a link that isn't one) is skipped,
 // not allowed to fail the whole page.
@@ -20,6 +21,15 @@ type Product = Partial<
         unknown
     >
 >;
+
+// "1 950,50 грн" → 1950.5; null when the card has no old price
+function oldPriceOf(card: string): number | null {
+    const text = card.match(/class="catalogCard-oldPrice">([^<]+)</)?.[1];
+    const digits = text
+        ?.replace(/\s|&nbsp;/g, '')
+        .match(/^\d+(?:[.,]\d+)?/)?.[0];
+    return toPrice(digits?.replace(',', '.'));
+}
 
 export function parseKartoteka(html: string, base: string): CardResult[] {
     // `var products = [...],` — one line, part of a multi-variable declaration
@@ -33,8 +43,11 @@ export function parseKartoteka(html: string, base: string): CardResult[] {
     }
     if (!Array.isArray(products)) return [];
 
-    // url path → { image, alt } from the rendered cards
-    const cards = new Map<string, { image?: string; alt?: string }>();
+    // url path → what only the rendered cards have
+    const cards = new Map<
+        string,
+        { image?: string; alt?: string; oldPrice: number | null }
+    >();
     for (const block of html
         .split('<div class="catalogCard j-catalog-card">')
         .slice(1)) {
@@ -45,7 +58,8 @@ export function parseKartoteka(html: string, base: string): CardResult[] {
         if (href)
             cards.set(href, {
                 alt: img?.[1] && decodeEntities(img[1]),
-                image: img?.[2]
+                image: img?.[2],
+                oldPrice: oldPriceOf(block)
             });
     }
 
@@ -61,9 +75,9 @@ export function parseKartoteka(html: string, base: string): CardResult[] {
         const url = abs(base, asString(p.url));
         if (!title || !url) return [];
 
-        const card = cards.get(new URL(url).pathname) ?? {};
+        const card = cards.get(new URL(url).pathname);
         // alt = "<title>, Normal[, Regular Foil]" — keep treatments other than "Normal"/foil for the name
-        const tags = card.alt?.startsWith(title)
+        const tags = card?.alt?.startsWith(title)
             ? card.alt
                   .slice(title.length)
                   .split(',')
@@ -75,6 +89,8 @@ export function parseKartoteka(html: string, base: string): CardResult[] {
             (t) => t !== 'Normal' && !/foil/i.test(t)
         );
         const number = code[2]!.replace(/f$/, '');
+        const price = toPrice(p.price);
+        const old = card?.oldPrice ?? null;
 
         return [
             {
@@ -87,8 +103,12 @@ export function parseKartoteka(html: string, base: string): CardResult[] {
                     ...treatments
                 ),
                 url,
-                image: abs(base, card.image),
-                price: toPrice(p.price),
+                image: abs(base, card?.image),
+                price,
+                oldPrice:
+                    price !== null && old !== null && old > price
+                        ? old
+                        : undefined,
                 foil: foil || undefined
             }
         ];

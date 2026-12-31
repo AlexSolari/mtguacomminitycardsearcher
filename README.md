@@ -129,7 +129,7 @@ browser ──POST /api/search {cards:[…]}──▶ Bun server
 - **Grouping:** the browser groups the results.
 - **Card watches:** a job in the server searches up to 20 watched cards every 10 minutes, each at most every 4 hours and once for all its watchers, one card at a time at each scraped shop, through the same pipeline and cache as searches. Offers it hasn't seen for that watch go to its owner in one Telegram message.
 - **Traders' lists:** a job in the server reads each approved list right after approval and then every night, 02:00–07:00 Kyiv time, when traffic is lowest (one request every 5 s per source), prices rows from Scryfall in USD, and stores them in SQLite. Search reads them from there alongside the shops, uncached.
-  Another job loads the lists posted in public trade chats from the chats' bot's feed hourly; new ones wait for review. The feed's host has power outages: a load that fails is tried at the next hour, and loads only add lists, so an outage removes nothing.
+  The lists posted in trade chats come from the chats' bot, which pushes its whole feed to `POST /api/chat-feed`; new ones wait for review. The bot's host has power outages: a push only adds lists, so an outage removes nothing.
 
 ## Project layout
 
