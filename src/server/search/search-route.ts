@@ -8,6 +8,7 @@ import {
     isSearchableName,
     MAX_NAME_LENGTH
 } from '@/server/search/searchable-name';
+import { properName } from '@/shared/matching';
 import type { SearchResult, SearchUpdate } from '@/shared/search-result';
 import type { ShopLimit } from '@/server/search/card-search-service';
 import type { InFlightLimiter } from '@/server/http/in-flight-limiter';
@@ -127,8 +128,12 @@ export function searchHandler(
             counted: boolean
         ): Promise<SearchResult> => {
             const { name, fullName, foundBy } = await resolved;
+            // some shops find a card only as Scryfall writes it, accents included; the result says it as typed
+            // (ADR 0001)
+            const shopName = foundBy ? properName(name, fullName) : name;
             const named = (result: SearchResult): SearchResult => ({
                 ...result,
+                card: name,
                 ...(foundBy && { fullName }),
                 ...(name !== card && { typed: card })
             });
@@ -149,7 +154,7 @@ export function searchHandler(
             }
             const result = named(
                 await cardSearch.search(
-                    name,
+                    shopName,
                     req.signal,
                     (partial) => onUpdate(named(partial)),
                     fullName,

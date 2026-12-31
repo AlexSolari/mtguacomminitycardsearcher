@@ -185,7 +185,7 @@ A signed-in user lists cards on `/watches` (a search's 🔔 links there with `?a
   Use `isExactMatch` / `normalize` for every name comparison, never raw string equality.
   "Æther Vial" vs "Aether Vial" and "Lim-Dûl" vs "Lim-Dul" both depend on it.
   Give `isExactMatch` the whole card's name (`fullName`) wherever it's known: a face can have another card's name ("Emeritus of Woe // Demonic Tutor" isn't Demonic Tutor), and without it that offer takes the best price (ADR 0010).
-  Store a card's name through `properName(name, fullName)`: the resolver keeps the typed spelling when it's the card's already ("!!!sol ring???").
+  Ask shops for a card, and store its name, through `properName(name, fullName)` (ADR 0001): the resolver keeps the typed spelling when it's the card's already ("!!!sol ring???", "Lorien Revealed"), and MTGin and CartOn find accented cards only with their accents.
 - **Every price goes through `toPrice`:** it gives `null` for anything unknown, including 0. Don't use `Number(...)` alone or a bare `typeof` check: they turn `null` or `""` into 0, or let a listed 0 through, and 0 ₴ wins best price.
   It reads JSON numbers and decimal strings (`"183.00"`), not formatted text (`"1 234 ₴"`). Only Kartoteka's old prices come that way; its parser strips them to a decimal string first.
 - **MTGin batches its searches:** the API key allows 60 requests a minute, shared by every user. `GinCardSearcher` sends concurrent searches as one request (up to 100 cards), one request at a time, at most one a second. Don't turn it back into a request per card.

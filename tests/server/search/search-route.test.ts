@@ -449,6 +449,61 @@ describe('searchHandler', () => {
         ]);
     });
 
+    test('asks the shops for Scryfall’s spelling, and answers with the typed one', async () => {
+        const searched: string[] = [];
+        const handle = searchHandler(
+            {
+                search: async (card, _signal, onUpdate) => {
+                    searched.push(card);
+                    onUpdate?.({ ...result(card), pending: ['kartoteka'] });
+                    return result(card);
+                }
+            },
+            limits(),
+            {
+                resolve: async (card) =>
+                    card === 'Lorien Revealed'
+                        ? {
+                              name: card,
+                              fullName: 'Lórien Revealed',
+                              foundBy: 'index'
+                          }
+                        : card === 'insectile aberration'
+                          ? {
+                                name: card,
+                                fullName:
+                                    'Delver of Secrets // Insectile Aberration',
+                                foundBy: 'index'
+                            }
+                          : { name: card, fullName: card }
+            }
+        );
+        const res = await handle(
+            post({
+                cards: ['Lorien Revealed', 'insectile aberration', 'sol rnig']
+            }),
+            'a'
+        );
+        // a face stays that face; a name nothing placed goes out as typed
+        const lines = await updates(res);
+        expect(searched.sort()).toEqual([
+            'Insectile Aberration',
+            'Lórien Revealed',
+            'sol rnig'
+        ]);
+        expect(lines).toHaveLength(6);
+        for (const { index, result } of lines) {
+            expect(result.card).toBe(
+                ['Lorien Revealed', 'insectile aberration', 'sol rnig'][index]!
+            );
+            // not a correction: the name was right
+            expect(result.typed).toBeUndefined();
+        }
+        expect(
+            logs.filter((l) => l.message.startsWith('name corrected'))
+        ).toEqual([]);
+    });
+
     test("passes the card's full name along for the shops that need it", async () => {
         const cardSearch = fakeSearch();
         const handle = searchHandler(cardSearch, limits(), {

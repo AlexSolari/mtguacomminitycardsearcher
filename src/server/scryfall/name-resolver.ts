@@ -12,11 +12,12 @@ import {
 // Names already looked up, kept for the life of the process; past this, the oldest go first (ADR 0001).
 const MAX_CACHED = 10_000;
 
-// `name` is what shops search for: the typed name when it already is the card or one of its faces, else the front
-// face. `fullName` is Scryfall's name for the whole card ("Bonecrusher Giant // Stomp"), for APIs that match only
-// that (Nerdik's batch search). Both are the typed name when Scryfall can't place it. `foundBy` says what placed it:
-// the local index or Scryfall's API (or its answer, cached); absent when nothing did. `unavailable`: Scryfall wasn't
-// asked or didn't answer (paused after a 429, down, failing), so the name may still be a card.
+// `name` is the card as the user sees it: the typed name when it already is the card or one of its faces, else the
+// front face. Shops are asked for it as Scryfall writes it (properName). `fullName` is Scryfall's name for the whole
+// card ("Bonecrusher Giant // Stomp"), for APIs that match only that (Nerdik's batch search). Both are the typed name
+// when Scryfall can't place it. `foundBy` says what placed it: the local index or Scryfall's API (or its answer,
+// cached); absent when nothing did. `unavailable`: Scryfall wasn't asked or didn't answer (paused after a 429, down,
+// failing), so the name may still be a card.
 export type ResolvedName = {
     name: string;
     fullName: string;

@@ -44,11 +44,16 @@ Where: `SCRYFALL_HEADERS` in `src/server/scryfall/scryfall-client.ts`; `scripts/
 Nobody buys singles by these names, and they get in the way of the cards people do buy. Tokens' and emblems' names ("Demon", "Treasure") would shadow real cards'. Art cards are named like the card ("Ragavan // Ragavan"). Arena-only designs and rebalanced copies ("A-Ragavan, Nimble Pilferer") are never on paper and would make the paper card's name ambiguous. The filter is by set type `alchemy`, not by whether a card's listed printing is digital: Tundra's listed printing is an MTGO one.
 Where: `scripts/update-card-names.ts` (`SKIP_LAYOUTS`: `art_series`, `token`, `double_faced_token`, `emblem`; `SKIP_SET_TYPES`: `alchemy`).
 
+### 8. Shops are asked for Scryfall's spelling, and the page shows the typed one
+
+A name that already is the card's isn't rewritten on the page, but shops get it as Scryfall writes it (`properName`). MTGin and CartOn find an accented card only with its accents: on 2026-12-31 "Dunedain Blade" and "Nazgul" found nothing there and "Dúnedain Blade" and "Nazgûl" did. Mana Vault and Kartoteka find it either way, even though Kartoteka lists it without them. Nerdik and Magic Swamp are asked by the full name, always Scryfall's. Citadel and PayToWin had no such card in stock to compare. About 100 cards have accents. A name nothing placed goes out as typed.
+Where: `searchCard` in `src/server/search/search-route.ts`; card watches search by the stored name, which is Scryfall's too (ADR 0014).
+
 ## Consequences
 
 - The cache lives in process memory, one more reason the app runs as one instance.
 - A name Scryfall didn't know when first looked up (a card newer than its data) stays unresolved until the process restarts or the entry ages out.
-- What's stored (watches, statistics, channels' offers) must not depend on it either: it goes through `properName` (`src/shared/matching.ts`), which gives Scryfall's spelling of the card or the face that was named. Only a search keeps the typed one.
+- What's stored (watches, statistics, channels' offers) must not depend on it either: it goes through `properName` (`src/shared/matching.ts`), which gives Scryfall's spelling of the card or the face that was named. Only what the search page shows keeps the typed one.
 - Anything added to the cache must not depend on how a search typed the name.
 - A list whose names mostly fail the exact lookup costs one fuzzy request per miss at 2 a second; the log line is how to spot it.
 - When Scryfall adds a layout or set type for non-paper cards, add it to the exclusions and refresh the index.
