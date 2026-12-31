@@ -1,48 +1,34 @@
-import { Monitor, Moon, Sun } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { Monitor, Moon, Sun, type LucideIcon } from 'lucide-react';
+import { Segments, type Segment } from '@/components/segments';
 import { useTheme } from '@/hooks/use-theme';
 import type { ThemePreference } from '@/lib/theme';
 
-const OPTIONS: {
-    value: ThemePreference;
-    label: string;
-    icon: typeof Monitor;
-}[] = [
-    { value: 'system', label: 'Як у системі', icon: Monitor },
-    { value: 'light', label: 'Світла тема', icon: Sun },
-    { value: 'dark', label: 'Темна тема', icon: Moon }
+const option = (
+    value: ThemePreference,
+    label: string,
+    Icon: LucideIcon
+): Segment<ThemePreference> => ({
+    value,
+    label,
+    title: label,
+    content: <Icon className='size-4.5' />
+});
+const OPTIONS = [
+    option('system', 'Як у системі', Monitor),
+    option('light', 'Світла тема', Sun),
+    option('dark', 'Темна тема', Moon)
 ];
 
 export function ThemeToggle({ className }: { className?: string }) {
     const [preference, setPreference] = useTheme();
     return (
-        <div
-            role='radiogroup'
-            aria-label='Тема'
-            className={cn(
-                'inline-flex rounded-lg border bg-card p-0.5',
-                className
-            )}
-        >
-            {OPTIONS.map(({ value, label, icon: Icon }) => (
-                <button
-                    key={value}
-                    type='button'
-                    role='radio'
-                    aria-checked={preference === value}
-                    aria-label={label}
-                    title={label}
-                    onClick={() => setPreference(value)}
-                    className={cn(
-                        'grid size-8 cursor-pointer sm:size-9 place-items-center rounded-md transition',
-                        preference === value
-                            ? 'bg-primary-fill text-primary-foreground shadow'
-                            : 'text-muted-foreground hover:text-foreground'
-                    )}
-                >
-                    <Icon className='size-4.5' />
-                </button>
-            ))}
-        </div>
+        <Segments
+            label='Тема'
+            value={preference}
+            options={OPTIONS}
+            onChange={setPreference}
+            className={className}
+            segmentClassName='size-8 cursor-pointer justify-center sm:size-9'
+        />
     );
 }

@@ -42,18 +42,17 @@ function renderBar({
     return { view: render(<Bar />), changes };
 }
 
+const isPicked = (view: ReturnType<typeof render>, name: string) =>
+    (view.getByRole('radio', { name }) as HTMLInputElement).checked;
+
 describe('OfferFilters', () => {
     test('the finish is one of three, and picking one sets it', () => {
         const { view, changes } = renderBar();
         const foil = view.getByRole('radio', { name: 'Foil' });
-        expect(
-            view
-                .getByRole('radio', { name: 'Усі' })
-                .getAttribute('aria-checked')
-        ).toBe('true');
+        expect(isPicked(view, 'Усі')).toBe(true);
         fireEvent.click(foil);
         expect(changes).toEqual([{ ...NO_FILTERS, foil: 'foil' }]);
-        expect(foil.getAttribute('aria-checked')).toBe('true');
+        expect(isPicked(view, 'Foil')).toBe(true);
     });
 
     test("on phones the finish is a menu: it names the finish picked, and 'any' reads as the filter's name", () => {
@@ -65,11 +64,7 @@ describe('OfferFilters', () => {
         expect(changes).toEqual([{ ...NO_FILTERS, foil: 'nonfoil' }]);
         expect(button.textContent).toBe('Non-foil');
         // the segments, shown on wider screens, follow it
-        expect(
-            view
-                .getByRole('radio', { name: 'Non-foil' })
-                .getAttribute('aria-checked')
-        ).toBe('true');
+        expect(isPicked(view, 'Non-foil')).toBe(true);
     });
 
     test('a single language is no choice, so it has no menu', () => {

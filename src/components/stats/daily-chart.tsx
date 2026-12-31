@@ -101,6 +101,10 @@ function DailyChart({
     const peak = values.indexOf(Math.max(...values));
     const label = `${title}: від ${formatShortDate(dayTime(days[0]!.day))} до сьогодні; найбільше ${plural(values[peak]!, forms)}, ${formatDate(dayTime(days[peak]!.day))}`;
 
+    const dayName = (i: number) =>
+        i === last ? 'сьогодні' : formatDate(dayTime(days[i]!.day));
+    const read = active ?? last;
+
     return (
         <figure className='grid gap-2 rounded-md border bg-card p-3'>
             <figcaption className='text-sm font-medium'>{title}</figcaption>
@@ -120,8 +124,14 @@ function DailyChart({
                     ))}
                 </div>
                 <div
-                    role='img'
+                    // a slider over the days: a screen reader passes it the arrow keys and reads out the value after
+                    // each one. In an image it would keep the keys, and read out nothing inside it (ADR 0018)
+                    role='slider'
                     aria-label={label}
+                    aria-valuemin={0}
+                    aria-valuemax={last}
+                    aria-valuenow={read}
+                    aria-valuetext={`${dayName(read)}: ${plural(values[read]!, forms)}`}
                     tabIndex={0}
                     className='relative h-36 touch-pan-y touch-pinch-zoom rounded-sm text-chart-1 outline-none focus-visible:ring-2 focus-visible:ring-ring'
                     {...plot}
@@ -167,7 +177,7 @@ function DailyChart({
                                 }}
                             />
                             <div
-                                role='status'
+                                role='tooltip'
                                 className='pointer-events-none absolute top-0 z-10 rounded-md border bg-popover px-2 py-1 text-xs whitespace-nowrap text-popover-foreground shadow-sm'
                                 style={tooltipPosition(x(active))}
                             >
@@ -175,11 +185,7 @@ function DailyChart({
                                     {plural(values[active]!, forms)}
                                 </div>
                                 <div className='text-muted-foreground'>
-                                    {active === last
-                                        ? 'сьогодні'
-                                        : formatDate(
-                                              dayTime(days[active]!.day)
-                                          )}
+                                    {dayName(active)}
                                 </div>
                             </div>
                         </>

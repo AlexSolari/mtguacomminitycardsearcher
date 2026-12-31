@@ -137,37 +137,46 @@ describe('SearchStats', () => {
     test('charts the searches and clicks per day; the arrow keys read out a day, and a table lists them all', async () => {
         fetches.respond(() => json(STATS));
         const view = render(<SearchStats onError={() => false} />);
-        const searches = await view.findByRole('img', { name: /^Пошуки:/ });
+        const searches = await view.findByRole('slider', { name: /^Пошуки:/ });
         expect(searches.getAttribute('aria-label')).toContain(
             'найбільше 7 пошуків'
         );
-        const clicks = view.getByRole('img', {
+        const clicks = view.getByRole('slider', {
             name: /^Переходи до магазинів:/
         });
-        expect(view.queryByRole('status')).toBeNull();
+        expect(view.queryByRole('tooltip')).toBeNull();
 
         // focus starts on today, the last day
         fireEvent.focus(searches);
-        expect(view.getByRole('status').textContent).toBe('1 пошуксьогодні');
+        expect(view.getByRole('tooltip').textContent).toBe('1 пошуксьогодні');
+        expect(searches.getAttribute('aria-valuetext')).toBe(
+            'сьогодні: 1 пошук'
+        );
         fireEvent.keyDown(searches, { key: 'ArrowLeft' });
-        expect(view.getByRole('status').textContent).toMatch(/^7 пошуків13/);
+        expect(view.getByRole('tooltip').textContent).toMatch(/^7 пошуків13/);
+        // what a screen reader says at each key
+        expect(searches.getAttribute('aria-valuetext')).toMatch(
+            /^13 груд\..*: 7 пошуків$/
+        );
+        expect(searches.getAttribute('aria-valuenow')).toBe('1');
+        expect(searches.getAttribute('aria-valuemax')).toBe('2');
         fireEvent.keyDown(searches, { key: 'Home' });
         fireEvent.keyDown(searches, { key: 'ArrowLeft' });
-        expect(view.getByRole('status').textContent).toMatch(/^4 пошуки12/);
+        expect(view.getByRole('tooltip').textContent).toMatch(/^4 пошуки12/);
         fireEvent.keyDown(searches, { key: 'End' });
         fireEvent.keyDown(searches, { key: 'ArrowRight' });
         fireEvent.keyDown(searches, { key: 'Tab' });
-        expect(view.getByRole('status').textContent).toBe('1 пошуксьогодні');
+        expect(view.getByRole('tooltip').textContent).toBe('1 пошуксьогодні');
         fireEvent.blur(searches);
-        expect(view.queryByRole('status')).toBeNull();
+        expect(view.queryByRole('tooltip')).toBeNull();
 
         // the pointer snaps to the nearest day; happy-dom lays nothing out, so give the plot a width
         clicks.getBoundingClientRect = () =>
             ({ left: 0, width: 200 }) as DOMRect;
         fireEvent.pointerMove(clicks, { clientX: 90 });
-        expect(view.getByRole('status').textContent).toMatch(/^2 переходи13/);
+        expect(view.getByRole('tooltip').textContent).toMatch(/^2 переходи13/);
         fireEvent.pointerLeave(clicks);
-        expect(view.queryByRole('status')).toBeNull();
+        expect(view.queryByRole('tooltip')).toBeNull();
 
         const days = within(
             view.getByText('Таблиця за днями').closest('details')!
@@ -193,10 +202,10 @@ describe('SearchStats', () => {
         async (_, name) => {
             fetches.respond(() => json(STATS));
             const view = render(<SearchStats onError={() => false} />);
-            const plot = await view.findByRole('img', { name });
+            const plot = await view.findByRole('slider', { name });
             plot.getBoundingClientRect = () =>
                 ({ left: 0, width: 200 }) as DOMRect;
-            const shown = () => view.queryByRole('status')?.textContent;
+            const shown = () => view.queryByRole('tooltip')?.textContent;
             const touch = { clientX: 90, pointerType: 'touch' };
 
             // a tap: the finger lifts, and then the plot gets the focus, which alone would show today
@@ -222,7 +231,7 @@ describe('SearchStats', () => {
         const view = render(<SearchStats onError={() => false} />);
         await view.findByText(/12 пошуків/);
         const trend = within(table(view, 'Топ-10 карт за днями'));
-        const plot = trend.getByRole('img');
+        const plot = trend.getByRole('slider');
         const legend = (card: RegExp) =>
             trend.getByRole('button', { name: card });
 
@@ -250,33 +259,40 @@ describe('SearchStats', () => {
         // the crosshair lists the day's top cards, most searched first, then the picked card if it isn't among them
         // (Daze, with none today); ↑/↓ pick another card
         fireEvent.focus(plot);
-        expect(view.getByRole('status').textContent).toBe(
+        expect(view.getByRole('tooltip').textContent).toBe(
             'сьогодні1Sol Ring0Daze'
         );
         fireEvent.keyDown(plot, { key: 'ArrowLeft' });
-        expect(view.getByRole('status').textContent).toMatch(
+        expect(view.getByRole('tooltip').textContent).toMatch(
             /^13.*4Sol Ring2Daze$/
         );
         fireEvent.keyDown(plot, { key: 'Home' });
-        expect(view.getByRole('status').textContent).toMatch(
+        expect(view.getByRole('tooltip').textContent).toMatch(
             /^12.*2Sol Ring1Daze$/
+        );
+        // what a screen reader says: the day, the picked card's figure and the day's top
+        expect(plot.getAttribute('aria-valuetext')).toMatch(
+            /^12 груд\..*: Daze, 1 пошук\. Топ дня: Sol Ring 2, Daze 1$/
         );
         fireEvent.keyDown(plot, { key: 'ArrowDown' });
         expect(legend(/^Sol Ring/).getAttribute('aria-pressed')).toBe('true');
+        expect(plot.getAttribute('aria-valuetext')).toMatch(
+            /: Sol Ring, 2 пошуки\. Топ дня/
+        );
         fireEvent.keyDown(plot, { key: 'ArrowUp' });
         expect(legend(/^Daze/).getAttribute('aria-pressed')).toBe('true');
         fireEvent.keyDown(plot, { key: 'End' });
         fireEvent.keyDown(plot, { key: 'Tab' });
-        expect(view.getByRole('status').textContent).toMatch(/^сьогодні/);
+        expect(view.getByRole('tooltip').textContent).toMatch(/^сьогодні/);
         fireEvent.blur(plot);
-        expect(view.queryByRole('status')).toBeNull();
+        expect(view.queryByRole('tooltip')).toBeNull();
 
         // the pointer snaps to the nearest day; happy-dom lays nothing out, so give the plot a width
         plot.getBoundingClientRect = () => ({ left: 0, width: 200 }) as DOMRect;
         fireEvent.pointerMove(plot, { clientX: 90 });
-        expect(view.getByRole('status').textContent).toMatch(/^13/);
+        expect(view.getByRole('tooltip').textContent).toMatch(/^13/);
         fireEvent.pointerLeave(plot);
-        expect(view.queryByRole('status')).toBeNull();
+        expect(view.queryByRole('tooltip')).toBeNull();
 
         // no table: the Excel has the figures
         expect(trend.queryByRole('table')).toBeNull();
@@ -289,7 +305,7 @@ describe('SearchStats', () => {
             const view = render(<SearchStats onError={() => false} />);
             await view.findByText(/12 пошуків/);
             const trend = within(table(view, 'Топ-10 карт за днями'));
-            const plot = trend.getByRole('img');
+            const plot = trend.getByRole('slider');
             const measure = (name: string) =>
                 within(
                     trend.getByRole('group', { name: 'Що показати' })
@@ -312,14 +328,14 @@ describe('SearchStats', () => {
                 trend.getByRole('group', { name: 'Виділити карту' }).textContent
             ).toBe('Daze4Sol Ring1Opt1');
             fireEvent.focus(plot);
-            expect(view.getByRole('status').textContent).toBe(
+            expect(view.getByRole('tooltip').textContent).toBe(
                 'сьогодні3Daze1Opt'
             );
             fireEvent.blur(plot);
             // a picked card out of the day's top follows it in the tooltip
             fireEvent.click(trend.getByRole('button', { name: /^Sol Ring/ }));
             fireEvent.focus(plot);
-            expect(view.getByRole('status').textContent).toBe(
+            expect(view.getByRole('tooltip').textContent).toBe(
                 'сьогодні3Daze1Opt0Sol Ring'
             );
             fireEvent.blur(plot);
@@ -371,7 +387,7 @@ describe('SearchStats', () => {
                 .closest('section')!
         );
         expect(trend.queryByRole('button', { name: 'Excel' })).toBeNull();
-        expect(trend.queryByRole('img')).toBeNull();
+        expect(trend.queryByRole('slider')).toBeNull();
     });
 
     test('a period without clicks has no lines of clicks, and nothing to download', async () => {
@@ -388,10 +404,10 @@ describe('SearchStats', () => {
         const trend = within(table(view, 'Топ-10 карт за днями'));
         fireEvent.click(trend.getByRole('button', { name: 'Переходи' }));
         expect(trend.getByText('Немає переходів за цей період.')).toBeTruthy();
-        expect(trend.queryByRole('img')).toBeNull();
+        expect(trend.queryByRole('slider')).toBeNull();
         expect(trend.queryByRole('button', { name: 'Excel' })).toBeNull();
         fireEvent.click(trend.getByRole('button', { name: 'Пошуки' }));
-        expect(trend.getByRole('img')).toBeTruthy();
+        expect(trend.getByRole('slider')).toBeTruthy();
     });
 
     test('the legend shows the 20 most searched cards until asked for the rest; picking a later one opens it', async () => {
@@ -424,7 +440,7 @@ describe('SearchStats', () => {
         expect(chips()).toBe(20);
 
         // ↑ from the first card picks the last, and shows it
-        const plot = trend.getByRole('img');
+        const plot = trend.getByRole('slider');
         fireEvent.keyDown(plot, { key: 'ArrowUp' });
         expect(chips()).toBe(25);
         expect(
@@ -434,7 +450,7 @@ describe('SearchStats', () => {
         ).toBe('true');
         // the tooltip has the day's top 10 only, and the picked card after them
         fireEvent.focus(plot);
-        const rows = view.getByRole('status').children;
+        const rows = view.getByRole('tooltip').children;
         expect(rows).toHaveLength(12);
         expect(rows[10]!.textContent).toBe('16Card 10');
         expect(rows[11]!.textContent).toBe('1Card 25');

@@ -8,6 +8,7 @@ import {
     X
 } from 'lucide-react';
 import { SelectMenu } from '@/components/search/select-menu';
+import { Segments } from '@/components/segments';
 import { cn } from '@/lib/utils';
 import {
     isFiltering,
@@ -62,29 +63,13 @@ export function OfferFilters({
                 onChange={(foil) => set({ foil })}
                 className='sm:hidden'
             />
-            <div
-                role='radiogroup'
-                aria-label='Фольга'
-                className={cn(group, 'max-sm:hidden')}
-            >
-                {FOIL_OPTIONS.map(({ value, label }) => (
-                    <button
-                        key={value}
-                        type='button'
-                        role='radio'
-                        aria-checked={filters.foil === value}
-                        onClick={() => set({ foil: value })}
-                        className={cn(
-                            'inline-flex items-center rounded-md px-3 py-1.5 text-xs font-medium transition',
-                            filters.foil === value
-                                ? 'bg-primary-fill text-primary-foreground shadow'
-                                : 'text-muted-foreground hover:text-foreground'
-                        )}
-                    >
-                        {label}
-                    </button>
-                ))}
-            </div>
+            <Segments
+                label='Фольга'
+                value={filters.foil}
+                options={FOIL_OPTIONS}
+                onChange={(foil) => set({ foil })}
+                className='max-sm:hidden'
+            />
 
             {/* one language is no choice; the menu shows once a search has more, or while one is hidden */}
             {languageItems.length > 1 && (

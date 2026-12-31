@@ -63,6 +63,9 @@ export const ResultsPanel = memo(function ResultsPanel({
     // switching between the results and the plan starts the new one at its top, if that's scrolled away
     const top = useRef<HTMLDivElement>(null);
     const mounted = useRef(false);
+    // the view switch is another one there, so the focus goes with the choice, or the arrow keys would stop working
+    const toggle = useRef<HTMLDivElement>(null);
+    const refocus = useRef(false);
     useEffect(() => {
         if (!mounted.current) {
             mounted.current = true;
@@ -70,13 +73,20 @@ export const ResultsPanel = memo(function ResultsPanel({
         }
         if (top.current && top.current.getBoundingClientRect().top < 0)
             top.current.scrollIntoView({ block: 'start' });
+        if (refocus.current)
+            toggle.current
+                ?.querySelector<HTMLInputElement>('input:checked')
+                ?.focus({ preventScroll: true });
+        refocus.current = false;
     }, [planOpen]);
 
     // tiles, table and the plan are one switch; picking tiles or table from the plan also closes it
     const viewToggle = (
         <ViewToggle
+            ref={toggle}
             view={planOpen ? 'plan' : view}
             onChange={(next) => {
+                refocus.current = planOpen !== (next === 'plan');
                 if (next === 'plan') return showPlan();
                 onViewChange(next);
                 if (planOpen) hidePlan();

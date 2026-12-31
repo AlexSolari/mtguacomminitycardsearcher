@@ -7,6 +7,7 @@ import {
     waitFor,
     within
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { SearchPage } from '@/pages/search-page';
 import { fakeFetch, json, streamed } from '../fake-fetch';
 
@@ -161,6 +162,60 @@ describe('SearchPage', () => {
         expect(searchButton(view).textContent).toBe('Шукати заново');
         fireEvent.click(view.getByRole('button', { name: 'Згорнути список' }));
         expect(view.queryByLabelText('Список карт')).toBeNull();
+    });
+
+    describe('keyboard focus stays on the page', () => {
+        // compared as yes or no: a failed toBe prints both elements, too slow for waitFor to try again
+        const focused = (element: () => HTMLElement) =>
+            waitFor(() =>
+                expect(document.activeElement === element()).toBe(true)
+            );
+
+        test('folding the list, by a search or by hand, moves it to the bar', async () => {
+            searching();
+            const view = render(<SearchPage />);
+            fireEvent.change(cardList(view), { target: { value: 'Opt' } });
+            fireEvent.keyDown(cardList(view), { key: 'Enter', ctrlKey: true });
+            await focused(() => listBar(view));
+
+            fireEvent.click(listBar(view));
+            await focused(() => cardList(view));
+            fireEvent.click(
+                view.getByRole('button', { name: 'Згорнути список' })
+            );
+            await focused(() => listBar(view));
+        });
+
+        test('a shared link leaves it at the top of the page', async () => {
+            searching();
+            history.replaceState(null, '', '/?q=Opt');
+            const view = render(<SearchPage />);
+            await waitFor(() => expect(searchBodies()).toHaveLength(1));
+            await act(() => Bun.sleep(40));
+            expect(document.activeElement === listBar(view)).toBe(false);
+        });
+
+        test('opening and leaving the order plan with the arrow keys keeps it on the view switch', async () => {
+            searching();
+            history.replaceState(null, '', '/?q=Opt');
+            const view = render(<SearchPage />);
+            await waitFor(() => expect(searchBodies()).toHaveLength(1));
+            const user = userEvent.setup({ document });
+            const radio = (name: string) =>
+                view.getByRole('radio', { name }) as HTMLInputElement;
+            const on = async (name: string) => {
+                await waitFor(() => expect(radio(name).checked).toBe(true));
+                await focused(() => radio(name));
+            };
+
+            act(() => radio('Плитки').focus());
+            await user.keyboard('{ArrowRight}');
+            await on('Таблиця');
+            await user.keyboard('{ArrowRight}');
+            await on('Розподіл по магазинах');
+            await user.keyboard('{ArrowLeft}');
+            await on('Таблиця');
+        });
     });
 
     test('the landing page invites to the statistics and to adding a list', () => {

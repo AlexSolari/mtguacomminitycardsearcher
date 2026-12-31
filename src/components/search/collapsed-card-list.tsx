@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import { Pencil } from 'lucide-react';
 import { CARDS, plural } from '@/shared/i18n';
 
@@ -8,13 +9,16 @@ import { CARDS, plural } from '@/shared/i18n';
 // It's 44px tall (h-11), as the site's logo beside it (LOGO_CLASS in site-header.tsx); change both together.
 export function CollapsedCardList({
     cardNames,
-    onExpand
+    onExpand,
+    ref
 }: {
     cardNames: string[];
     onExpand: () => void;
+    ref?: Ref<HTMLButtonElement>;
 }) {
     return (
         <button
+            ref={ref}
             type='button'
             onClick={onExpand}
             // no aria-controls: while this bar shows, the list's form isn't on the page for it to point at

@@ -1,7 +1,7 @@
 import { ArrowUpDown } from 'lucide-react';
-import { cn } from '@/lib/utils';
 import type { OfferOrder } from '@/lib/offer-order';
 import { SelectMenu } from '@/components/search/select-menu';
+import { Segments } from '@/components/segments';
 
 const OPTIONS: { value: OfferOrder; label: string }[] = [
     { value: 'shops', label: 'Магазини першими' },
@@ -29,29 +29,13 @@ export function OrderToggle({
                 onChange={onChange}
                 className='sm:hidden'
             />
-            <div
-                role='radiogroup'
-                aria-label='Порядок'
-                className='inline-flex items-center rounded-lg border bg-card p-0.5 max-sm:hidden'
-            >
-                {OPTIONS.map(({ value, label }) => (
-                    <button
-                        key={value}
-                        type='button'
-                        role='radio'
-                        aria-checked={order === value}
-                        onClick={() => onChange(value)}
-                        className={cn(
-                            'inline-flex items-center whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium transition',
-                            order === value
-                                ? 'bg-primary-fill text-primary-foreground shadow'
-                                : 'text-muted-foreground hover:text-foreground'
-                        )}
-                    >
-                        {label}
-                    </button>
-                ))}
-            </div>
+            <Segments
+                label='Порядок'
+                value={order}
+                options={OPTIONS}
+                onChange={onChange}
+                className='max-sm:hidden'
+            />
         </>
     );
 }

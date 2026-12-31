@@ -73,7 +73,15 @@ export function TrendChart({
     const day = (i: number) =>
         i === last ? 'сьогодні' : formatDate(dayTime(days[i]!.day));
     const what = measure === 'searches' ? 'пошуки' : 'переходи до магазинів';
-    const label = `Топ-${TREND_CARDS} карт кожного дня, ${plural(trend.length, CARDS)}, ${what}, від ${formatShortDate(dayTime(days[0]!.day))} до сьогодні. Виділено ${trend[shown]!.card}: ${plural(totals[shown]!, measure === 'searches' ? SEARCHES : CLICKS)}.`;
+    const forms = measure === 'searches' ? SEARCHES : CLICKS;
+    // what the plot, a slider over the days (see DailyChart), is read out as: the picked card first, as ↑/↓
+    // change it
+    const read = active ?? last;
+    const dayTopText = dayTop(trend, read, measure)
+        .map((r) => `${trend[r.card]!.card} ${r.value}`)
+        .join(', ');
+    const valueText = `${day(read)}: ${trend[shown]!.card}, ${plural(trend[shown]![measure][read] ?? 0, forms)}.${dayTopText && ` Топ дня: ${dayTopText}`}`;
+    const label = `Топ-${TREND_CARDS} карт кожного дня, ${plural(trend.length, CARDS)}, ${what}, від ${formatShortDate(dayTime(days[0]!.day))} до сьогодні. Виділено ${trend[shown]!.card}: ${plural(totals[shown]!, forms)}.`;
 
     return (
         <div className='grid gap-3'>
@@ -94,8 +102,12 @@ export function TrendChart({
                         ))}
                     </div>
                     <div
-                        role='img'
+                        role='slider'
                         aria-label={label}
+                        aria-valuemin={0}
+                        aria-valuemax={last}
+                        aria-valuenow={read}
+                        aria-valuetext={valueText}
                         tabIndex={0}
                         className='relative h-56 touch-pan-y touch-pinch-zoom rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring'
                         {...plot}
@@ -152,7 +164,7 @@ export function TrendChart({
                                     }}
                                 />
                                 <div
-                                    role='status'
+                                    role='tooltip'
                                     className='pointer-events-none absolute top-0 z-10 grid gap-0.5 rounded-md border bg-popover px-2 py-1 text-xs whitespace-nowrap text-popover-foreground shadow-sm'
                                     style={tooltipPosition(x(active))}
                                 >

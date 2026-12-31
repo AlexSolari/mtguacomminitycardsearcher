@@ -38,6 +38,13 @@ export function SearchPage() {
         setListCollapsed(false);
         requestAnimationFrame(() => textareaRef.current?.focus());
     };
+    // The focused field or button goes away with the form, so the focus moves to what took its place. Not for a shared
+    // link's search: nobody was in the form yet.
+    const listBarRef = useRef<HTMLButtonElement>(null);
+    const focusListBar = () =>
+        requestAnimationFrame(() =>
+            listBarRef.current?.focus({ preventScroll: true })
+        );
 
     // The landing page is just the card list, so it's ready for typing or pasting straight away.
     useEffect(() => textareaRef.current?.focus(), []);
@@ -45,7 +52,7 @@ export function SearchPage() {
     // Starting a search scrolls back to the top of the results (the full header gives way to the logo then).
     const mainRef = useRef<HTMLElement>(null);
     const startSearch = (toSearch: CardEntry[] = cards, fromStats = false) => {
-        if (!search(toSearch, fromStats)) return;
+        if (!search(toSearch, fromStats)) return false;
         writeAddress(toSearch);
         setListCollapsed(true);
         easterEgg.play(toSearch.map((c) => c.name));
@@ -55,6 +62,7 @@ export function SearchPage() {
                 block: 'start'
             })
         );
+        return true;
     };
 
     // Deferred a tick and cancelled on cleanup, so StrictMode's remount doesn't abort it (ADR 0012).
@@ -126,6 +134,7 @@ export function SearchPage() {
                         <>
                             <SiteLogo />
                             <CollapsedCardList
+                                ref={listBarRef}
                                 cardNames={cardNames}
                                 onExpand={expandList}
                             />
@@ -138,10 +147,15 @@ export function SearchPage() {
                             cardNames={cardNames}
                             links={links}
                             submitting={submitting}
-                            onSearch={() => startSearch()}
+                            onSearch={() => {
+                                if (startSearch()) focusListBar();
+                            }}
                             onCollapse={
                                 entries
-                                    ? () => setListCollapsed(true)
+                                    ? () => {
+                                          setListCollapsed(true);
+                                          focusListBar();
+                                      }
                                     : undefined
                             }
                             textareaRef={textareaRef}

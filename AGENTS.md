@@ -63,6 +63,7 @@ It pins Bun to the version in `bun.lock`; change both together.
     - a store lives with the feature that owns its tables (`lists/list-store.ts`, `auth/user-store.ts`), so `db/` depends on nothing but the logger
     - a new file goes in the folder of its kind; if none fits, add a folder rather than leaving it loose in `src/` or `src/server/`
     - tests in `tests/`, at the mirrored path
+- **Switches** (one of a few choices in a row) go through `Segments` (`src/components/segments.tsx`): real radio buttons, so the arrow keys and screen readers work. When a focused control goes away (the list folding, the order plan opening), move the focus to what took its place.
 - **Icons:** lucide-react, except brand logos. lucide is removing those, so they're inline SVGs in `components/icons.tsx`.
 - **Light and dark themes:** colours must work in both. Use the theme tokens (`text-primary`, `bg-card`, …), which `src/index.css` defines for each; give a hard-coded colour a `dark:` variant (`text-emerald-700 dark:text-emerald-400`).
   Overlays on card images (`bg-black/70 text-white`) are the exception: the image is behind them in both themes.

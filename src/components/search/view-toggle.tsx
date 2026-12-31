@@ -1,6 +1,11 @@
-import { useCallback, useState } from 'react';
-import { ClipboardList, LayoutGrid, Rows3 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { useCallback, useState, type Ref } from 'react';
+import {
+    ClipboardList,
+    LayoutGrid,
+    Rows3,
+    type LucideIcon
+} from 'lucide-react';
+import { Segments, type Segment } from '@/components/segments';
 
 // How offers are laid out (tiles / table), remembered per browser.
 export type ResultsView = 'grid' | 'table';
@@ -31,61 +36,50 @@ export function useResultsView() {
 export type ResultsLayout = ResultsView | 'plan';
 
 // `short`: the label on a phone, where the full one would wrap the switch onto two lines
-const OPTIONS: {
-    value: ResultsLayout;
-    label: string;
-    short?: string;
-    icon: typeof LayoutGrid;
-}[] = [
-    { value: 'grid', label: 'Плитки', icon: LayoutGrid },
-    { value: 'table', label: 'Таблиця', icon: Rows3 },
-    {
-        value: 'plan',
-        label: 'Розподіл по магазинах',
-        short: 'Розподіл',
-        icon: ClipboardList
-    }
+const option = (
+    value: ResultsLayout,
+    label: string,
+    Icon: LucideIcon,
+    short?: string
+): Segment<ResultsLayout> => ({
+    value,
+    label,
+    content: (
+        <>
+            <Icon className='size-3.5' />
+            {short ? (
+                <>
+                    <span className='sm:hidden'>{short}</span>
+                    <span className='hidden sm:inline'>{label}</span>
+                </>
+            ) : (
+                label
+            )}
+        </>
+    )
+});
+const OPTIONS = [
+    option('grid', 'Плитки', LayoutGrid),
+    option('table', 'Таблиця', Rows3),
+    option('plan', 'Розподіл по магазинах', ClipboardList, 'Розподіл')
 ];
 
 export function ViewToggle({
     view,
-    onChange
+    onChange,
+    ref
 }: {
     view: ResultsLayout;
     onChange: (v: ResultsLayout) => void;
+    ref?: Ref<HTMLDivElement>;
 }) {
     return (
-        <div
-            role='radiogroup'
-            aria-label='Вигляд результатів'
-            className='inline-flex rounded-lg border bg-card p-0.5'
-        >
-            {OPTIONS.map(({ value, label, short, icon: Icon }) => (
-                <button
-                    key={value}
-                    type='button'
-                    role='radio'
-                    aria-checked={view === value}
-                    aria-label={short && label}
-                    onClick={() => onChange(value)}
-                    className={cn(
-                        'inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium transition',
-                        view === value
-                            ? 'bg-primary-fill text-primary-foreground shadow'
-                            : 'text-muted-foreground hover:text-foreground'
-                    )}
-                >
-                    <Icon className='size-3.5' />
-                    {short ? (
-                        <>
-                            <span className='sm:hidden'>{short}</span>
-                            <span className='hidden sm:inline'>{label}</span>
-                        </>
-                    ) : (
-                        label
-                    )}
-                </button>
-            ))}
-        </div>
+        <Segments
+            ref={ref}
+            label='Вигляд результатів'
+            value={view}
+            options={OPTIONS}
+            onChange={onChange}
+        />
     );
 }
