@@ -17,13 +17,18 @@ import { logger } from '@/server/observability/logger';
 //
 //   [Відкрити пошук] → <site>/?q=Sol+Ring
 
-// A card's offers one message links; the rest are counted.
+// A card's offers one message links, the cheapest; the rest are counted.
 export const MAX_OFFERS_PER_CARD = 5;
 
 // The longest message, counted on the HTML: the cards that fit are listed and the rest counted (ADR 0014).
 export const MAX_MESSAGE_LENGTH = 3500;
 
 export type FoundCard = { card: string; offers: CardResult[] };
+
+// By price, those without one last: players' offers, by their USD price.
+const byPrice = (a: CardResult, b: CardResult) =>
+    (a.price ?? Infinity) - (b.price ?? Infinity) ||
+    (a.usdPrice ?? Infinity) - (b.usdPrice ?? Infinity);
 
 function offerLine(offer: CardResult): string {
     const shop = escapeHtml(SHOP_INFO[offer.shop].label);
@@ -49,7 +54,10 @@ function offerLine(offer: CardResult): string {
 
 export function foundMessage(found: FoundCard[]): string {
     const cards = found.map(({ card, offers }) => {
-        const shown = offers.slice(0, MAX_OFFERS_PER_CARD).map(offerLine);
+        const shown = offers
+            .toSorted(byPrice)
+            .slice(0, MAX_OFFERS_PER_CARD)
+            .map(offerLine);
         const more = offers.length - shown.length;
         if (more > 0) shown.push(`• і ще ${plural(more, OFFERS)}`);
         return [`<b>${escapeHtml(card)}</b>`, ...shown].join('\n');

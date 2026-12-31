@@ -81,9 +81,9 @@ describe('foundMessage', () => {
                 '🔔 <b>З’явилися в наявності</b>',
                 '',
                 '<b>Sol Ring</b>',
+                '• <a href="https://paytowin.example/sol-ring">Mana Vault</a>: від 30 ₴',
                 '• <a href="https://paytowin.example/a?b=1&amp;c=&lt;2&gt;&amp;d=&quot;3&quot;">PayToWin</a>: 45 ₴ · foil · NM · EN',
                 '• <a href="https://t.me/trader">Гравці</a>: @trader',
-                '• <a href="https://paytowin.example/sol-ring">Mana Vault</a>: від 30 ₴',
                 '',
                 '<b>Opt</b>',
                 ...Array.from(
@@ -94,6 +94,49 @@ describe('foundMessage', () => {
                 '• і ще 2 пропозиції'
             ].join('\n')
         );
+    });
+
+    test('the cheapest offers are the ones listed; players’ come after the shops’, by their USD price', () => {
+        const trader = (username: string, usdPrice?: number) =>
+            offer({
+                shop: 'traders',
+                price: null,
+                usdPrice,
+                seller: {
+                    name: username,
+                    username,
+                    list: 'https://manabox.app/decks/x',
+                    listTitle: null,
+                    updatedAt: 0,
+                    printing: null
+                }
+            });
+        const listed = (offers: CardResult[]) =>
+            foundMessage([{ card: 'Sol Ring', offers }])
+                .split('\n')
+                .filter((line) => line.startsWith('•'))
+                .map((line) => line.replace(/<[^>]+>/g, ''));
+        const shops = [90, 80, 70, 60, 50, 40].map((price) => offer({ price }));
+
+        expect(listed([trader('one', 1), ...shops])).toEqual([
+            ...[40, 50, 60, 70, 80].map((price) => `• PayToWin: ${price} ₴`),
+            '• і ще 2 пропозиції'
+        ]);
+        expect(
+            listed([
+                trader('unpriced'),
+                trader('dear', 3),
+                offer({ shop: 'carton', price: null }),
+                trader('cheap', 0.5),
+                offer({ price: 90 })
+            ])
+        ).toEqual([
+            '• PayToWin: 90 ₴',
+            '• Гравці: @cheap',
+            '• Гравці: @dear',
+            '• Гравці: @unpriced',
+            '• CartOn: '
+        ]);
     });
 
     test('a trader without a username is named by their name (ADR 0024)', () => {

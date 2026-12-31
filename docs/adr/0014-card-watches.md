@@ -34,7 +34,7 @@ Each watch keeps the offers its owner has been told of (`seen`), by key (`offerK
 
 ### 4. One message per user per pass, retried if it doesn't arrive
 
-A pass gathers each user's new offers into one Telegram message (`foundMessage`: up to 5 offers per card, the rest counted, and a button to the search). If Telegram refuses it, the watches keep their old `seen`, and the next check tries again; what's in stock (§8) is recorded all the same. Between 23:00 and 08:00 Kyiv time the message arrives silently (`isQuietHour`), rather than waiting for the morning.
+A pass gathers each user's new offers into one Telegram message (`foundMessage`: up to 5 offers per card, the cheapest first and players' after the shops', the rest counted, and a button to the search). If Telegram refuses it, the watches keep their old `seen`, and the next check tries again; what's in stock (§8) is recorded all the same. Between 23:00 and 08:00 Kyiv time the message arrives silently (`isQuietHour`), rather than waiting for the morning.
 
 A message is cut at `MAX_MESSAGE_LENGTH` (3500): Telegram refuses one over 4096 characters, and a refused message is tried again at every check, so it would never arrive. The cards that fit are listed and the rest counted ("і ще 3 карти"); the button searches them all. The length is counted on the HTML, longer than the text Telegram counts, with room for the count and, in dev, the link in the text.
 Where: `foundMessage` in `src/server/watches/watch-notifier.ts`.
