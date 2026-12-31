@@ -129,7 +129,7 @@ export function listsHandlers(
 
         remove: signedIn((user, _req, id: string) => {
             const listId = rowId(id);
-            if (!listId || !lists.remove(listId, user.id))
+            if (!listId || !lists.remove(listId, user.id, now()))
                 return error('Not found', 404);
             logger.info('list deleted', { user: user.id, list: listId });
             return noContent();

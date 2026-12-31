@@ -81,6 +81,7 @@ export type ChatListEntry = {
 export type ChatImportOutcome =
     | 'added'
     | 'reposted'
+    | 'deleted' // the poster deleted it, and hasn't posted it since
     | 'opted-out' // the poster asked to be removed
     | 'banned'
     | 'taken' // another user has this list
@@ -136,13 +137,24 @@ export class ListStore {
             .all(userId);
     }
 
-    remove(id: number, userId: number): boolean {
-        return (
-            this.db.run('DELETE FROM lists WHERE id = ? AND user_id = ?', [
-                id,
-                userId
-            ]).changes > 0
-        );
+    // Only the owner can delete a list. The deletion is remembered, so an old post doesn't bring the list back
+    // (importFromChat). Adding it by hand needn't clear that: it only matters while there's no such list, and
+    // deleting the list again moves its time on.
+    remove(id: number, userId: number, now = Date.now()): boolean {
+        return this.db.transaction(() => {
+            const list = this.db
+                .query<{ source: string; ref: string }, [number, number]>(
+                    'DELETE FROM lists WHERE id = ? AND user_id = ? RETURNING source, ref'
+                )
+                .get(id, userId);
+            if (!list) return false;
+            this.db.run(
+                `INSERT INTO deleted_lists (user_id, source, ref, deleted_at) VALUES (?, ?, ?, ?)
+                 ON CONFLICT DO UPDATE SET deleted_at = excluded.deleted_at`,
+                [userId, list.source, list.ref, now]
+            );
+            return true;
+        })();
     }
 
     // The owner's rate for one list (null: back to their own default). Only the owner can set it.
@@ -325,7 +337,8 @@ export class ListStore {
     // hasn't signed in (joined_at null), so signing in later makes their lists theirs. A poster who has signed in gets
     // their new lists added too (ADR 0025). A new list waits for review like any other; one this poster has already
     // is posted again, and its latest post kept, unless they added it themselves. Posters who opted out or are banned
-    // are skipped, as are lists someone else has and lists past `maxLists`.
+    // are skipped, as are lists someone else has, lists past `maxLists`, and lists the poster deleted and hasn't
+    // posted since.
     importFromChat(
         entries: ChatListEntry[],
         maxLists: number,
@@ -352,6 +365,12 @@ export class ListStore {
             [string, string]
         >(
             'SELECT id, user_id AS userId FROM lists WHERE source = ? AND ref = ?'
+        );
+        const deletedSince = this.db.query<
+            unknown,
+            [number, string, string, number]
+        >(
+            'SELECT 1 FROM deleted_lists WHERE user_id = ? AND source = ? AND ref = ? AND deleted_at >= ?'
         );
         const countLists = this.db.query<{ n: number }, [number]>(
             'SELECT COUNT(*) AS n FROM lists WHERE user_id = ?'
@@ -390,6 +409,10 @@ export class ListStore {
                 );
                 return 'reposted';
             }
+            if (
+                deletedSince.get(user.id, e.link.source, e.link.ref, e.postedAt)
+            )
+                return 'deleted';
             if (countLists.get(user.id)!.n >= maxLists) return 'too-many';
             this.db.run(
                 `INSERT INTO lists (user_id, source, ref, created_at, post_url, chat_title, posted_at)

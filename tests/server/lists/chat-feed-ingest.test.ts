@@ -119,6 +119,17 @@ describe('ChatFeedIngest lists', () => {
         ).toMatchObject({ reposted: 1, newUsers: 0 });
     });
 
+    test('a list its owner deleted is not added again from the same post, and nobody is told', () => {
+        ingest.accept(snapshot([ENTRY]));
+        const [list] = store.withStatus('pending');
+        store.remove(list!.id, list!.userId);
+        expect(ingest.accept(snapshot([ENTRY]))).toMatchObject({
+            counts: { deleted: 1 }
+        });
+        expect(store.withStatus('pending')).toEqual([]);
+        expect(added).toEqual([1]);
+    });
+
     test('invalid lists are counted and left out', () => {
         const done = ingest.accept(
             snapshot([ENTRY, { ...ENTRY, link: 'nope' }, 'x'])

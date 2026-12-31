@@ -559,6 +559,71 @@ describe('ListStore.importFromChat', () => {
         });
     });
 
+    test('a list its owner deleted stays deleted until they post it again (ADR 0025)', () => {
+        const alice = users.login(
+            { telegramId: 500, username: 'poster', displayName: 'Poster' },
+            0
+        );
+        const post = (postedAt: number, over: Partial<ChatListEntry> = {}) =>
+            lists.importFromChat([entry({ postedAt, ...over })], 25, NOW)
+                .outcomes;
+        expect(post(NOW - DAY)).toEqual(['added']);
+        lists.remove(lists.ofUser(alice.id)[0]!.id, alice.id, NOW);
+
+        // the bot sends the same old post with every snapshot
+        expect(post(NOW - DAY)).toEqual(['deleted']);
+        expect(post(NOW)).toEqual(['deleted']);
+        expect(lists.ofUser(alice.id)).toEqual([]);
+        // only that list, and only for them
+        expect(post(NOW - DAY, { link: manabox })).toEqual(['added']);
+        expect(post(NOW - DAY, { telegramId: 600 })).toEqual(['added']);
+        lists.remove(lists.ofUser(userOf(600)!.id)[0]!.id, userOf(600)!.id);
+
+        expect(post(NOW + 1)).toEqual(['added']);
+        expect(lists.ofUser(alice.id)).toHaveLength(2);
+    });
+
+    test('a list deleted again is remembered from the later deletion, however it was added back', () => {
+        const alice = users.login(
+            { telegramId: 500, username: 'poster', displayName: 'Poster' },
+            0
+        );
+        const byHand = lists.submit(alice.id, goldfish, NOW)!;
+        lists.remove(byHand.id, alice.id, NOW);
+        const again = lists.submit(alice.id, goldfish, NOW + 1)!;
+        lists.remove(again.id, alice.id, NOW + DAY);
+        expect(
+            lists.importFromChat([entry({ postedAt: NOW + 2 })], 25, NOW + DAY)
+                .outcomes
+        ).toEqual(['deleted']);
+    });
+
+    test('a refused deletion is not remembered, and deleting the account forgets them all', () => {
+        const alice = users.login(
+            { telegramId: 500, username: 'poster', displayName: 'Poster' },
+            0
+        );
+        const bob = users.login(
+            { telegramId: 2, username: 'bob', displayName: 'Bob' },
+            0
+        );
+        const remembered = () => db.query('SELECT * FROM deleted_lists').all();
+        const { id } = lists.submit(alice.id, goldfish, 0)!;
+        lists.remove(id, bob.id, NOW);
+        expect(remembered()).toEqual([]);
+        lists.remove(id, alice.id, NOW);
+        expect(remembered()).toEqual([
+            {
+                user_id: alice.id,
+                source: 'mtggoldfish',
+                ref: '6906342',
+                deleted_at: NOW
+            }
+        ]);
+        users.remove(alice.id, NOW);
+        expect(remembered()).toEqual([]);
+    });
+
     test(`a list from a chat shows and is read for ${CHAT_LIST_DAYS} days after its latest post, or for good once its poster signs in`, () => {
         lists.importFromChat([entry({ postedAt: NOW })], 25, NOW);
         const user = userOf(500)!;

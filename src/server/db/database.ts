@@ -274,6 +274,17 @@ export const MIGRATIONS = [
     INSERT INTO users_new SELECT * FROM users;
     DROP TABLE users;
     ALTER TABLE users_new RENAME TO users;
+    `,
+    // Lists their owners deleted, so the chats' bot, which sends every post again each time, doesn't add them back
+    // from an old one (ADR 0025).
+    `
+    CREATE TABLE deleted_lists (
+        user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        source TEXT NOT NULL,
+        ref TEXT NOT NULL,
+        deleted_at INTEGER NOT NULL,
+        PRIMARY KEY (user_id, source, ref)
+    ) STRICT;
     `
 ];
 

@@ -1,6 +1,6 @@
 # 0025. Chat lists from posters who have signed in
 
-Status: Accepted, 2026-12-22. Amends ADR 0015 §3.
+Status: Accepted, 2026-12-22. Amends ADR 0015 §3. Decision 4 added 2026-12-31.
 
 ## Context
 
@@ -22,7 +22,13 @@ The import doesn't change the name or username of a user who has signed in: `Use
 
 Posting a list in a chat that its owner added on `/lists` counts as `reposted` but leaves it without a post (`posted_at < ?` doesn't match a null `posted_at`), so it stays under "Додані продавцем" and search doesn't treat it as a chat's.
 
+### 4. A deleted list stays deleted until it's posted again
+
+The bot sends every post it knows with each snapshot, so a list deleted on `/lists` came back from the same old post with the next one, and moderators were told of it again. `ListStore.remove` now records the deletion in `deleted_lists` (migration 13), and `importFromChat` skips the list as `deleted` unless its post is newer than that. Posting a list again after deleting it is taken as wanting it back.
+
+The record is the user's, so someone else's post of the same list is still imported, and it goes with their account. Adding the list by hand doesn't clear it: the record matters only while the list doesn't exist, and deleting the list again renews it.
+
 ## Consequences
 
-- A trader who signed in sees lists in `/lists` they didn't add there, waiting for review. They can delete them; a deleted list is imported again from its next post, as before for posters who hadn't signed in. Only deleting the account stops imports (`import_optouts`).
+- A trader who signed in sees lists in `/lists` they didn't add there, waiting for review. They can delete them; a deleted list is imported again only from a later post (§4). Only deleting the account stops imports (`import_optouts`).
 - Moderators get these lists in the usual queue, marked as from a chat, without "без входу на сайт".

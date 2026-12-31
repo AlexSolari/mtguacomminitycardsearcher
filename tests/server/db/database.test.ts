@@ -35,6 +35,7 @@ describe('openDatabase', () => {
             'channel_unclear',
             'channels',
             'clicks',
+            'deleted_lists',
             'import_optouts',
             'list_cards',
             'lists',
