@@ -55,7 +55,7 @@ Where: `line`, `fromDek`, `fromCsv` in `src/lib/deckfile.ts`.
 
 ### 10. A minimal CSV row parser, no library
 
-`splitCsvRow` handles commas, quoted fields and `""` escapes, splitting rows on line breaks first. Multi-line cells aren't supported; deck exports don't have them.
+`splitCsvRow` handles separators, quoted fields and `""` escapes, splitting rows on line breaks first. The separator is the comma, semicolon or tab that gives the header row a name column (`separatorOf`): Excel writes semicolons under Ukrainian settings. Multi-line cells aren't supported; deck exports don't have them.
 Where: `splitCsvRow` in `src/lib/deckfile.ts`.
 
 ### 11. Images load near the viewport through one shared observer, not `loading='lazy'`

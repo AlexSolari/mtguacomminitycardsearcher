@@ -2,7 +2,7 @@
 //   • text exports (.txt/.dec — MTGGoldfish, Arena, MTGO): handled by parseCardList
 //   • MTGO .dek (XML): <Cards CatID="…" Quantity="4" Sideboard="false" Name="Lightning Bolt" />
 //   • CSV (Moxfield, Deckbox, spreadsheets): the column headed "Name" / "Card Name" / "Card",
-//     counts from "Count" / "Quantity" / "Qty" when there is one
+//     counts from "Count" / "Quantity" / "Qty" when there is one; split by commas, semicolons or tabs
 import { parseCardList, type CardEntry } from '@/lib/decklist';
 
 const MAX_BYTES = 1_000_000;
@@ -54,33 +54,41 @@ function fromDek(xml: string): CardEntry[] {
     return parseCardList(lines.join('\n')).cards;
 }
 
-// A CSV export starts with a header row that has a name column and at least one comma.
+// A CSV export starts with a header row that has a name column and at least one separator.
 const NAME_HEADER = /^(name|card ?name|card)$/i;
 const COUNT_HEADER = /^(count|quantity|qty)$/i;
+// Excel splits by the system's list separator, a semicolon under Ukrainian settings
+const SEPARATORS = [',', ';', '\t'];
+
+// The separator that gives the header row a name column; undefined when none does.
+const separatorOf = (header: string) =>
+    SEPARATORS.find((sep) =>
+        splitCsvRow(header, sep).some((c) => NAME_HEADER.test(c.trim()))
+    );
+
 function looksLikeCsv(head: string) {
     const first = head.split(/\r?\n/, 1)[0] ?? '';
-    return (
-        first.includes(',') &&
-        splitCsvRow(first).some((c) => NAME_HEADER.test(c.trim()))
-    );
+    const separator = separatorOf(first);
+    return separator !== undefined && first.includes(separator);
 }
 
 function fromCsv(text: string): CardEntry[] | null {
     const rows = text.split(/\r?\n/).filter((r) => r.trim());
-    const header = splitCsvRow(rows[0] ?? '').map((c) => c.trim());
+    const separator = separatorOf(rows[0] ?? '');
+    if (separator === undefined) return null;
+    const header = splitCsvRow(rows[0]!, separator).map((c) => c.trim());
     const nameCol = header.findIndex((c) => NAME_HEADER.test(c));
-    if (nameCol < 0) return null;
     const countCol = header.findIndex((c) => COUNT_HEADER.test(c));
     const lines = rows.slice(1).flatMap((r) => {
-        const cells = splitCsvRow(r);
+        const cells = splitCsvRow(r, separator);
         const name = cells[nameCol]?.trim();
         return name ? [line(name, cells[countCol]?.trim())] : [];
     });
     return parseCardList(lines.join('\n')).cards;
 }
 
-// Minimal RFC 4180 row split: commas, "quoted, fields" and "" escapes; no multi-line cells (ADR 0012).
-function splitCsvRow(row: string): string[] {
+// Minimal RFC 4180 row split: separators, "quoted, fields" and "" escapes; no multi-line cells (ADR 0012).
+function splitCsvRow(row: string, separator: string): string[] {
     const cells: string[] = [];
     let cell = '';
     let quoted = false;
@@ -91,7 +99,7 @@ function splitCsvRow(row: string): string[] {
             else if (c === '"') quoted = false;
             else cell += c;
         } else if (c === '"') quoted = true;
-        else if (c === ',') (cells.push(cell), (cell = ''));
+        else if (c === separator) (cells.push(cell), (cell = ''));
         else cell += c;
     }
     cells.push(cell);

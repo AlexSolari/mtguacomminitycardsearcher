@@ -92,6 +92,73 @@ describe('parseCardList', () => {
         ]);
     });
 
+    test.each([
+        'SIDEBOARD:',
+        'Deck:',
+        'Mainboard',
+        'Sideboard (15)',
+        'Commander (1):',
+        'Creatures (24)',
+        'Creature (1)',
+        'Lands:',
+        'Instants and Sorceries (10)',
+        'Artifacts, Enchantments & Planeswalkers (3)',
+        'Other Spells (12)',
+        'Non-Creature Spells:'
+    ])('"%s" is a section header', (header) => {
+        expect(parseCardList(`${header}\n4 Opt`).cards).toEqual([
+            { name: 'Opt', count: 4 }
+        ]);
+    });
+
+    test('a card type alone is a name: "Lands" and "Spells" are cards', () => {
+        expect(parseCardList('Lands\n2 Spells\nLand Tax').cards).toEqual([
+            { name: 'Lands', count: 1 },
+            { name: 'Spells', count: 2 },
+            { name: 'Land Tax', count: 1 }
+        ]);
+    });
+
+    test.each([
+        'Lightning Bolt x4',
+        'Lightning Bolt X4',
+        'Lightning Bolt (M10) x4',
+        'Lightning Bolt (M10) 146 x4',
+        'Lightning Bolt x4 (M10) 146',
+        'Lightning Bolt [M10] (F) x4',
+        'SB: Lightning Bolt x4',
+        'x4 Lightning Bolt',
+        // a Cyrillic х, from a Ukrainian keyboard
+        '4х Lightning Bolt',
+        'Lightning Bolt х4'
+    ])('"%s" is four copies', (line) => {
+        expect(parseCardList(line).cards).toEqual([
+            { name: 'Lightning Bolt', count: 4 }
+        ]);
+    });
+
+    test('no real card is taken for a header, or loses part of its name to a count', async () => {
+        const { cards } = (await Bun.file(
+            'src/server/scryfall/card-names.json'
+        ).json()) as { cards: (string | string[])[] };
+        // "1996 World Champion" reads as a count, "Name Dropping" as Arena's deck name, and "Captain (Rank)" as a set
+        const names = cards
+            .flat()
+            .filter((n) => /[a-z]{2}/i.test(n) && !/^(\d+|name) |\)$/i.test(n));
+        expect(names.length).toBeGreaterThan(30_000);
+        const misread = names.filter((name) =>
+            [name, `4 ${name}`, `${name} x4`].some((line, i) => {
+                const [card, ...more] = parseCardList(line).cards;
+                return (
+                    more.length > 0 ||
+                    card?.name !== name ||
+                    card.count !== (i === 0 ? 1 : 4)
+                );
+            })
+        );
+        expect(misread).toEqual([]);
+    });
+
     test('counts are capped at MAX_COUNT, whether one line is past it or repeats add up past it', () => {
         const text = [
             '100000000000000000000000000000000000000 Sol Ring',

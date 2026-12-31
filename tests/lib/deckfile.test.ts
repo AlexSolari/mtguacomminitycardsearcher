@@ -33,6 +33,34 @@ describe('deckTextToCards', () => {
         ]);
     });
 
+    test.each([
+        ['semicolons, as Excel writes under Ukrainian settings', ';'],
+        ['tabs', '\t']
+    ])('CSV split by %s', (_, sep) => {
+        const rows = [
+            ['Count', 'Name', 'Edition'],
+            ['4', 'Lightning Bolt', 'm10'],
+            ['1', 'Kenrith, the Returned King', 'eld'],
+            ['2', `"Fire // Ice"`, `"a${sep}b"`]
+        ];
+        const csv = rows.map((r) => r.join(sep)).join('\r\n');
+        const cards = [
+            { name: 'Lightning Bolt', count: 4 },
+            { name: 'Kenrith, the Returned King', count: 1 },
+            { name: 'Fire // Ice', count: 2 }
+        ];
+        expect(deckTextToCards(csv, 'deck.csv')).toEqual(cards);
+        // known by its header, whatever the file is called
+        expect(deckTextToCards(csv, 'deck.txt')).toEqual(cards);
+    });
+
+    test('a .csv with only a name column', () => {
+        expect(deckTextToCards('Name\nSol Ring\nOpt', 'deck.csv')).toEqual([
+            { name: 'Sol Ring', count: 1 },
+            { name: 'Opt', count: 1 }
+        ]);
+    });
+
     test('CSV without a count column counts rows', () => {
         expect(
             deckTextToCards('Card Name,Set\nSol Ring,C21\nSol Ring,CMR')
