@@ -2,7 +2,10 @@ import { describe, expect, test } from 'bun:test';
 import type { ShopLimit } from '@/server/search/card-search-service';
 import type { CardResult, SearchResult } from '@/shared/search-result';
 import type { ShopId } from '@/shared/shops';
-import type { CardSearcher } from '@/server/search/card-searcher';
+import {
+    partialResults,
+    type CardSearcher
+} from '@/server/search/card-searcher';
 import { CardSearchService } from '@/server/search/card-search-service';
 import { ShopUnavailableError } from '@/server/outbound/circuit-breaker';
 import { HttpError } from '@/server/outbound/shop-client';
@@ -96,6 +99,17 @@ describe('CardSearchService', () => {
                 error: { message: 'timeout after 15s' }
             }
         ]);
+    });
+
+    test('names the shops whose answer is partial, with the offers they gave', async () => {
+        const ring = [listing('carton', 'Sol Ring')];
+        const result = await new CardSearchService([
+            searcher('carton', async () => partialResults(ring)),
+            searcher('gin', async () => [listing('gin', 'Sol Ring')])
+        ]).search('Sol Ring');
+        expect(result.partial).toEqual(['carton']);
+        expect(result.links).toHaveLength(2);
+        expect(result.errors).toEqual([]);
     });
 
     test('a shop found down is reported on the card but not logged again', async () => {

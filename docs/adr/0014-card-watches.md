@@ -30,7 +30,7 @@ A user may watch `MAX_WATCHES_PER_USER` (30) cards. A watch runs `WATCH_DAYS` (6
 
 An offer counts when it's the card itself (`isExactMatch`), at a fixed price: no auctions, no Art Series, and at or under the watch's price limit if it has one. Traders' offers have no UAH price, so they count only for a watch without a limit.
 
-Each watch keeps the offers its owner has been told of (`seen`), by key (`offerKey`: shop, link, list, name, finish, condition, language; not the price). An offer the last check no longer found is dropped from it. Only offers whose key is missing from it are announced, so a shop changing a price isn't news, and an offer that sold out and came back is. A shop that failed during a check says nothing about its offers, so its keys are kept, and its offers aren't announced again when it recovers.
+Each watch keeps the offers its owner has been told of (`seen`), by key (`offerKey`: shop, link, list, name, finish, condition, language; not the price). An offer the last check no longer found is dropped from it. Only offers whose key is missing from it are announced, so a shop changing a price isn't news, and an offer that sold out and came back is. A shop that failed during a check says nothing about its offers, so its keys are kept, and its offers aren't announced again when it recovers. The same goes for the offers missing from a partial answer (`SearchResult.partial`: a follow-up request failed), while those it does have are compared as usual.
 
 ### 4. One message per user per pass, retried if it doesn't arrive
 

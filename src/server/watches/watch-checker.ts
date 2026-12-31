@@ -174,14 +174,18 @@ export class WatchChecker {
         const at = this.now();
         const found = new Map<number, Found>();
         for (const { card, result } of results) {
-            // a shop that failed says nothing about its offers: keep what it had, so they aren't announced again
-            const failed = new Set(result.errors.map((e) => e.shop));
+            // a shop that failed says nothing about its offers, and one whose answer is partial nothing about those
+            // it left out: keep what it had, so they aren't announced again
+            const unsure = new Set([
+                ...result.errors.map((e) => e.shop),
+                ...(result.partial ?? [])
+            ]);
             this.compare(
                 card,
                 inStock(result.links, card),
                 at,
                 found,
-                (k) => failed.has(keyShop(k)),
+                (k) => unsure.has(keyShop(k)),
                 true
             );
         }

@@ -3,9 +3,13 @@ import {
     type CartonProduct
 } from '@/server/shops/carton/carton-parser';
 import { isExactMatch } from '@/shared/matching';
-import type { CardResult } from '@/shared/search-result';
 import { Batcher, BATCH_WINDOW_MS } from '@/server/outbound/batcher';
-import { warnFallback, type CardSearcher } from '@/server/search/card-searcher';
+import {
+    partialResults,
+    warnFallback,
+    type CardSearcher,
+    type ShopResults
+} from '@/server/search/card-searcher';
 import { ShopClient, ShopRequestError } from '@/server/outbound/shop-client';
 
 // CartOn refuses a query scoring over this. The score counts the whole query, so lookups share a request as aliases
@@ -114,7 +118,7 @@ export class CartonCardSearcher implements CardSearcher {
         signal?: AbortSignal,
         _fullName?: string,
         urgent = false
-    ): Promise<CardResult[]> {
+    ): Promise<ShopResults> {
         if (!this.apiKey) throw new Error('CARTON_API_KEY is not set');
         const lookup = (l: CartonLookup) => this.batcher.add(l, signal, urgent);
         let found = await lookup({
@@ -123,6 +127,7 @@ export class CartonCardSearcher implements CardSearcher {
             first: FIRST_PAGE_PRODUCTS
         });
         const products = nodes(found);
+        let complete = true;
         for (let page = 1; page < MAX_SEARCH_PAGES; page++) {
             const next = found?.pageInfo;
             if (!next?.hasNextPage || !next.endCursor) break;
@@ -139,22 +144,26 @@ export class CartonCardSearcher implements CardSearcher {
                     err,
                     signal
                 );
+                complete = false;
                 break;
             }
             products.push(...nodes(found));
         }
-        await this.fetchAllOffers(card, products, lookup, signal);
-        return parseCarton(products);
+        if (!(await this.fetchAllOffers(card, products, lookup, signal)))
+            complete = false;
+        const results = parseCarton(products);
+        return complete ? results : partialResults(results);
     }
 
     // Swaps the first page of offers for all of them on the exact printings that filled it. Fuzzy "other matches"
-    // keep their first page. A failed request keeps it too.
+    // keep their first page. A failed request keeps it too, and the answer is then false.
     private async fetchAllOffers(
         card: string,
         products: CartonProduct[],
         lookup: (l: CartonLookup) => Promise<Products | undefined>,
         signal?: AbortSignal
-    ) {
+    ): Promise<boolean> {
+        let complete = true;
         const full = products
             .filter(
                 (p) =>
@@ -178,9 +187,11 @@ export class CartonCardSearcher implements CardSearcher {
                         product.offers = same.offers;
                 } catch (err) {
                     warnFallback(this.shop, product.url!, err, signal);
+                    complete = false;
                 }
             })
         );
+        return complete;
     }
 
     // One answer per lookup, from its alias. GraphQL answers a refused query (too complex, malformed) with a 200 and

@@ -244,6 +244,21 @@ describe('CartonCardSearcher', () => {
         ]);
     });
 
+    test('an answer missing a page or a printing’s offers is partial; a whole one isn’t', async () => {
+        const answers = (fails: (l: Lookup) => boolean) =>
+            searcher(
+                fakeCarton((lookup) => {
+                    if (fails(lookup)) throw new HttpError(500);
+                    return lookup.after || lookup.expansion
+                        ? page([product('Sol Ring', 5)])
+                        : page([product('Sol Ring', OFFERS_PER_PRODUCT)], 'p2');
+                }).client
+            ).search('Sol Ring');
+        expect((await answers(() => false)).partial).toBeUndefined();
+        expect((await answers((l) => !!l.after)).partial).toBe(true);
+        expect((await answers((l) => !!l.expansion)).partial).toBe(true);
+    });
+
     test('a failed first page fails the card', async () => {
         const { client } = fakeCarton(() => {
             throw new HttpError(401);

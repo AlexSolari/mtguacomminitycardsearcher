@@ -1,7 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 import type { CardResult } from '@/shared/search-result';
 import { CachedCardSearcher } from '@/server/search/cached-card-searcher';
-import type { CardSearcher } from '@/server/search/card-searcher';
+import {
+    partialResults,
+    type CardSearcher
+} from '@/server/search/card-searcher';
 import { tracer } from '@/server/observability/tracing';
 import { captureSpans } from '../capture-spans';
 
@@ -117,6 +120,24 @@ describe('CachedCardSearcher', () => {
         await expect(cache.search('Sol Ring')).rejects.toThrow('HTTP 500');
         await expect(cache.search('Sol Ring')).rejects.toThrow('HTTP 500');
         expect(stats.calls).toBe(2);
+    });
+
+    test('a partial answer isn’t cached, so the next search asks for the rest', async () => {
+        let calls = 0;
+        const cached = new CachedCardSearcher({
+            shop: 'carton',
+            search: async () =>
+                ++calls === 1 ? partialResults([...RESULT]) : RESULT
+        });
+        const [first, joined] = await Promise.all([
+            cached.search('Sol Ring'),
+            cached.search('Sol Ring')
+        ]);
+        expect(first.partial).toBe(true);
+        expect(joined).toBe(first);
+        expect((await cached.search('Sol Ring')).partial).toBeUndefined();
+        await cached.search('Sol Ring');
+        expect(calls).toBe(2);
     });
 
     test('one caller giving up leaves the shared search running for the others', async () => {

@@ -69,6 +69,7 @@ export type SearchResult = {
     typed?: string; // the name as typed, set only when it was corrected
     links: CardResult[];
     errors: SearchError[];
+    partial?: ShopId[]; // shops some of whose offers may be missing from `links`: a follow-up request failed
     pending?: ShopId[]; // shops still searching; set only on the snapshots streamed before the result is complete
 };
 

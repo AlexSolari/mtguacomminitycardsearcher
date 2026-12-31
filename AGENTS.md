@@ -91,7 +91,7 @@ It pins Bun to the version in `bun.lock`; change both together.
   Scrapers pass every parser result through `warnIfEmpty`: an empty parse is how a shop redesign shows up, so it's logged.
   API searchers don't: an empty API response just means nothing is in stock.
   Pass `search()`'s `signal` to every client call (`{ signal }`), so abandoned searches leave the shop's queue.
-  An optional follow-up request that falls back on failure goes through `warnFallback` in its `catch`, never a silent catch.
+  An optional follow-up request that falls back on failure goes through `warnFallback` in its `catch`, never a silent catch, and the searcher answers with `partialResults(…)`: the answer isn't cached, and card watches don't take what's missing for sold.
   Prefer a page or API that lists every offer at once (Mana Vault's `/api/v1/prices`, CartOn's GraphQL) over fetching each printing's page.
 - **Wiring:** searchers are registered in `src/index.ts`, each shop's wrapped in `CachedCardSearcher`. `MwsinglesCardSearcher` and `TraderListSearcher` are the exceptions: they read what's already here (Magic World's synced inventory, see Traps; the database, see Traders' lists).
   The `/api/search` handler lives in `src/server/search/search-route.ts` (input checks, per-client limits at each shop (`ShopLimits`), NDJSON streaming: a `SearchUpdate` line per card each time a shop finishes), so it's tested without starting a server.

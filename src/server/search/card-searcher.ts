@@ -2,6 +2,13 @@ import type { CardResult } from '@/shared/search-result';
 import type { ShopId } from '@/shared/shops';
 import { logger } from '@/server/observability/logger';
 
+// A shop's offers. `partial`: a follow-up request failed (warnFallback), so some may be missing, and one that isn't
+// here isn't sold out.
+export type ShopResults = CardResult[] & { partial?: true };
+
+export const partialResults = (results: CardResult[]): ShopResults =>
+    Object.assign(results, { partial: true as const });
+
 // Searches one shop for a card. Implementations own a ShopClient, which rate-limits requests to their shop.
 // `signal` aborts when nobody wants the result any more; pass it to every client call so the requests leave the
 // shop's queue.
@@ -19,7 +26,7 @@ export interface CardSearcher {
         signal?: AbortSignal,
         fullName?: string,
         urgent?: boolean
-    ): Promise<CardResult[]>;
+    ): Promise<ShopResults>;
 }
 
 // For scrapers: an empty parse usually just means "not in stock", but it's also what a shop redesign looks like:
@@ -32,8 +39,8 @@ export function warnIfEmpty(shop: ShopId, url: string, results: CardResult[]) {
 }
 
 // For optional follow-up requests whose failure falls back to what the search already found: the card isn't
-// failed, but the reason is still logged (a 429 or timeout here is worth knowing about). An aborted search isn't
-// a failure, so it's rethrown rather than logged.
+// failed, but the reason is still logged (a 429 or timeout here is worth knowing about). The searcher then answers with
+// `partialResults`. An aborted search isn't a failure, so it's rethrown rather than logged.
 export function warnFallback(
     shop: ShopId,
     url: string,

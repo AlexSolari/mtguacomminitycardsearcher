@@ -1,23 +1,23 @@
 import { normalize } from '@/shared/matching';
-import type {
-    CardResult,
-    SearchError,
-    SearchResult
-} from '@/shared/search-result';
+import type { SearchError, SearchResult } from '@/shared/search-result';
 import type { ShopId } from '@/shared/shops';
-import type { CardSearcher } from '@/server/search/card-searcher';
+import type { CardSearcher, ShopResults } from '@/server/search/card-searcher';
 import { ShopUnavailableError } from '@/server/outbound/circuit-breaker';
 import { logger } from '@/server/observability/logger';
 import { HttpError } from '@/server/outbound/shop-client';
 
-type ShopOutcome = { links: CardResult[]; error: SearchError | null };
+type ShopOutcome = {
+    shop: ShopId;
+    links: ShopResults;
+    error: SearchError | null;
+};
 
 // Runs one shop search for a card when the caller allows it: the route uses it to cap how many cards each client has
 // at each shop at once.
 export type ShopLimit = (
     searcher: CardSearcher,
-    run: () => Promise<CardResult[]>
-) => Promise<CardResult[]>;
+    run: () => Promise<ShopResults>
+) => Promise<ShopResults>;
 
 // Searches every shop for a card. A failing shop doesn't fail the card — it's reported in `errors`.
 // `signal` is the client's request: when it disconnects, the search rejects and its queued shop requests are dropped.
@@ -67,6 +67,7 @@ export class CardSearchService {
     ): Promise<ShopOutcome> {
         try {
             return {
+                shop: searcher.shop,
                 links: await limit(searcher, () =>
                     searcher.search(card, signal, fullName, urgent)
                 ),
@@ -82,6 +83,7 @@ export class CardSearchService {
                     error: err
                 });
             return {
+                shop: searcher.shop,
                 links: [],
                 error: {
                     shop: searcher.shop,
@@ -100,6 +102,7 @@ export class CardSearchService {
         const pending: ShopId[] = this.searchers
             .filter((_, i) => !outcomes[i])
             .map((s) => s.shop);
+        const partial = done.filter((s) => s.links.partial).map((s) => s.shop);
         // Shop searches are fuzzy: keep only names containing the query (ADR 0010).
         const query = normalize(card);
         return {
@@ -108,6 +111,7 @@ export class CardSearchService {
                 .flatMap((s) => s.links)
                 .filter((l) => normalize(l.name).includes(query)),
             errors: done.flatMap((s) => (s.error ? [s.error] : [])),
+            ...(partial.length > 0 && { partial }),
             ...(pending.length > 0 && { pending })
         };
     }

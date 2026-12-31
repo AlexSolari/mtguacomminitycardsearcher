@@ -1,12 +1,11 @@
 import { normalize } from '@/shared/matching';
-import type { CardResult } from '@/shared/search-result';
 import type { ShopId } from '@/shared/shops';
-import type { CardSearcher } from '@/server/search/card-searcher';
+import type { CardSearcher, ShopResults } from '@/server/search/card-searcher';
 import { countOnActiveSpan } from '@/server/observability/tracing';
 
 type Entry = {
     expires: number;
-    results: Promise<CardResult[]>;
+    results: Promise<ShopResults>;
     pending: boolean;
     controller: AbortController;
     waiters: number; // callers still waiting on a pending search; Infinity once one can't give up (no signal)
@@ -14,7 +13,8 @@ type Entry = {
 
 // Remembers one shop's results per card for `ttlMs`. Popular cards get searched over and over, and every miss
 // waits in the shop's request queue (see ShopClient). The promise itself is cached, so identical searches that
-// are already in flight share one set of requests. Failures aren't cached — the next search retries.
+// are already in flight share one set of requests. Failures aren't cached, nor are partial answers — the next search
+// retries.
 // Each caller can give up through its own signal; the shared search is aborted only when the last caller
 // still waiting on it gives up, which takes its requests out of the shop's queue.
 export class CachedCardSearcher implements CardSearcher {
@@ -36,7 +36,7 @@ export class CachedCardSearcher implements CardSearcher {
         signal?: AbortSignal,
         fullName = card,
         urgent = false
-    ): Promise<CardResult[]> {
+    ): Promise<ShopResults> {
         if (signal?.aborted) return Promise.reject(signal.reason);
         // "Æther Vial" and "aether vial" are the same search. The full name is part of the key: a name searched
         // as typed (Scryfall was down) mustn't answer for the same name once Scryfall has given the full one.
@@ -74,7 +74,10 @@ export class CachedCardSearcher implements CardSearcher {
             waiters: 0
         };
         results.then(
-            () => (entry.pending = false),
+            (found) => {
+                entry.pending = false;
+                if (found.partial) this.drop(key, entry);
+            },
             () => {
                 entry.pending = false;
                 this.drop(key, entry);
@@ -90,7 +93,7 @@ export class CachedCardSearcher implements CardSearcher {
         key: string,
         entry: Entry,
         signal?: AbortSignal
-    ): Promise<CardResult[]> {
+    ): Promise<ShopResults> {
         if (!entry.pending) return entry.results;
         if (!signal) {
             entry.waiters = Infinity;

@@ -273,6 +273,33 @@ describe('WatchChecker', () => {
         expect(messages).toHaveLength(1);
     });
 
+    test('a shop whose answer is partial keeps the offers it left out, and its new ones are still news', async () => {
+        watch(alice, solRing);
+        const [first, second, fresh] = [1, 2, 3].map((n) =>
+            offer({ shop: 'carton', url: `https://carton.example/${n}` })
+        ) as [CardResult, CardResult, CardResult];
+        const check = async (result: Partial<SearchResult>) => {
+            stock['Sol Ring'] = result;
+            messages.length = 0;
+            await checker.run();
+            time += CHECK_EVERY_MS;
+            return messages.flatMap((m) => m.found.flatMap((f) => f.offers));
+        };
+        await check({ links: [first, second] });
+        expect(
+            await check({ links: [first, fresh], partial: ['carton'] })
+        ).toEqual([fresh]);
+        expect(
+            Object.keys(watches.ofUser(alice.id)[0]!.stock).toSorted()
+        ).toEqual([first, second, fresh].map(offerKey));
+        expect(await check({ links: [first, second, fresh] })).toEqual([]);
+        // a whole answer without it: sold
+        await check({ links: [first, fresh] });
+        expect(await check({ links: [first, second, fresh] })).toEqual([
+            second
+        ]);
+    });
+
     test('a message Telegram refuses leaves its offers unannounced, for the next check', async () => {
         watch(alice, solRing);
         stock['Sol Ring'] = { links: [offer({})] };
