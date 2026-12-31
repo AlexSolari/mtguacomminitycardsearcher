@@ -397,7 +397,7 @@ describe('SearchPage', () => {
                         view.container.querySelector('input[type=file]')!,
                         { target: { files } }
                     ),
-                fromLink: () => !!view.queryByText(/^Імпортовано 1 карт/),
+                fromLink: () => !!view.queryByText('Імпортовано 1 карту'),
                 fromFile: () =>
                     !!view.queryByText('У empty.txt не знайдено карт')
             };
@@ -423,6 +423,30 @@ describe('SearchPage', () => {
             expect(page.fromFile()).toBe(false);
             await waitFor(() => expect(page.fromLink()).toBe(true));
         });
+    });
+
+    test.each([
+        ['one card', ['Opt'], 'Імпортовано 1 карту з 0.txt'],
+        ['two cards', ['Opt', 'Shock'], 'Імпортовано 2 карти з 2 файлів'],
+        ['nothing', ['', ''], 'У 2 файлах не знайдено карт']
+    ])('deck files with %s say so', async (_, texts, expected) => {
+        const view = render(<SearchPage />);
+        const files = texts.map((text, i) => new File([text], `${i}.txt`));
+        fireEvent.drop(cardList(view), {
+            dataTransfer: { files, types: ['Files'] }
+        });
+        await waitFor(() => expect(!!view.queryByText(expected)).toBe(true));
+    });
+
+    test.each([
+        ['Opt', 'Шукаємо ще 1 карту…'],
+        ['Opt\nShock', 'Шукаємо ще 2 карти…']
+    ])('a search under way says how many cards are left: %p', (list, left) => {
+        searching();
+        const view = render(<SearchPage />);
+        fireEvent.change(cardList(view), { target: { value: list } });
+        fireEvent.click(searchButton(view));
+        expect(!!view.queryByText(left)).toBe(true);
     });
 
     test('a link typed in offers to import it; one that isn’t a list is skipped by the search', async () => {

@@ -9,6 +9,8 @@ export function plural(n: number, forms: PluralForms) {
 }
 
 export const CARDS: PluralForms = { one: 'карта', few: 'карти', many: 'карт' };
+// accusative, as in "шукаємо 1 карту": after a verb that acts on them
+export const CARDS_ACCUSATIVE: PluralForms = { ...CARDS, one: 'карту' };
 export const OFFERS: PluralForms = {
     one: 'пропозиція',
     few: 'пропозиції',
@@ -42,6 +44,12 @@ export const FILES: PluralForms = {
     one: 'файлу',
     few: 'файлів',
     many: 'файлів'
+};
+// locative, as in "у 2 файлах" / "у 21 файлі"
+export const FILES_LOCATIVE: PluralForms = {
+    one: 'файлі',
+    few: 'файлах',
+    many: 'файлах'
 };
 export const LISTS: PluralForms = {
     one: 'список',

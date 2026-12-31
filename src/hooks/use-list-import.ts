@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { ListImportError } from '@/shared/account';
-import { CARDS, plural } from '@/shared/i18n';
+import { CARDS_ACCUSATIVE, plural } from '@/shared/i18n';
 import { importList } from '@/lib/account-api';
 import { errorText } from '@/lib/api-error';
 import { replaceLink } from '@/lib/decklist';
@@ -45,7 +45,7 @@ export function useListImport(
                 }
                 updateText((text) => replaceLink(text, link, list.cards));
                 done.push(
-                    `Імпортовано ${plural(list.cards.length, CARDS)}` +
+                    `Імпортовано ${plural(list.cards.length, CARDS_ACCUSATIVE)}` +
                         (list.title ? ` зі списку «${list.title}»` : '')
                 );
             } catch (err) {

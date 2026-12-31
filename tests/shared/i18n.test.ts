@@ -1,7 +1,9 @@
 import { expect, test } from 'bun:test';
 import {
     CARDS,
+    CARDS_ACCUSATIVE,
     FILES,
+    FILES_LOCATIVE,
     plural,
     SHOPS,
     SHOPS_LOCATIVE,
@@ -34,6 +36,24 @@ test.each([
 test('FILES is genitive: "з 1 файлу", "з 2 файлів"', () => {
     expect(plural(1, FILES)).toBe('1 файлу');
     expect(plural(2, FILES)).toBe('2 файлів');
+});
+
+test('CARDS_ACCUSATIVE: "шукаємо 1 карту", "2 карти", "5 карт", "21 карту"', () => {
+    expect([1, 2, 5, 11, 21].map((n) => plural(n, CARDS_ACCUSATIVE))).toEqual([
+        '1 карту',
+        '2 карти',
+        '5 карт',
+        '11 карт',
+        '21 карту'
+    ]);
+});
+
+test('FILES_LOCATIVE: "у 2 файлах", "у 5 файлах", "у 21 файлі"', () => {
+    expect([2, 5, 21].map((n) => plural(n, FILES_LOCATIVE))).toEqual([
+        '2 файлах',
+        '5 файлах',
+        '21 файлі'
+    ]);
 });
 
 test('SHOPS: "1 магазин", "3 магазини", "5 магазинів"', () => {

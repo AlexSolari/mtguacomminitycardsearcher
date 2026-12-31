@@ -1,5 +1,5 @@
 import { Loader2 } from 'lucide-react';
-import { CARDS, plural } from '@/shared/i18n';
+import { CARDS_ACCUSATIVE, plural } from '@/shared/i18n';
 import { summarize } from '@/lib/results';
 import type { SearchEntry } from '@/hooks/use-card-search';
 import { formatPrice } from '@/lib/format';
@@ -62,7 +62,7 @@ export function SearchSummary({
                 <div className='flex flex-col gap-2'>
                     <div className='flex items-center gap-2 text-xs text-muted-foreground'>
                         <Loader2 className='size-3.5 animate-spin' />
-                        Шукаємо ще {plural(remaining, CARDS)}…
+                        Шукаємо ще {plural(remaining, CARDS_ACCUSATIVE)}…
                     </div>
                     <div className='h-1 overflow-hidden rounded-full bg-muted'>
                         <div

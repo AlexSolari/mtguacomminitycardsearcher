@@ -1,7 +1,7 @@
 import { Trash2 } from 'lucide-react';
 import { MAX_SEARCH_RESULTS } from '@/shared/account';
 import type { ModeratedWatcher, Watch } from '@/shared/watches';
-import { CARDS, HOURS, USERS, plural } from '@/shared/i18n';
+import { CARDS, CARDS_ACCUSATIVE, HOURS, USERS, plural } from '@/shared/i18n';
 import { CHECK_EVERY_HOURS } from '@/shared/watches';
 import { Thumbnail, WatchStatus } from '@/components/watches/watch-item';
 import { BanButton, type Act } from '@/components/lists/moderated-list-item';
@@ -43,9 +43,9 @@ export function ModeratedWatches({
     return (
         <>
             <p className='text-sm text-muted-foreground'>
-                Стежать {plural(data.users, USERS)}. Перевіряємо{' '}
-                {plural(data.cards, CARDS)} з {data.capacity}, які встигаємо
-                кожні {plural(CHECK_EVERY_HOURS, HOURS)}
+                Стежить {plural(data.users, USERS)}. Перевіряємо{' '}
+                {plural(data.cards, CARDS_ACCUSATIVE)} з {data.capacity}, які
+                встигаємо кожні {plural(CHECK_EVERY_HOURS, HOURS)}
                 {data.cards > data.capacity &&
                     ': більше, тож перевірки йдуть рідше'}
                 .

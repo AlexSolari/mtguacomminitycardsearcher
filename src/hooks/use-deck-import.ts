@@ -1,7 +1,13 @@
 import { useState } from 'react';
 import { DeckFileError, deckFileToCards } from '@/lib/deckfile';
 import { formatCardList, parseCardList, type CardEntry } from '@/lib/decklist';
-import { CARDS, FILES, plural } from '@/shared/i18n';
+import {
+    CARDS_ACCUSATIVE,
+    FILES,
+    FILES_LOCATIVE,
+    plural,
+    type PluralForms
+} from '@/shared/i18n';
 
 export type ImportNote = { ok: boolean; text: string };
 
@@ -29,13 +35,13 @@ export function useDeckImport(onCards: (cards: CardEntry[]) => void) {
         const unique = parseCardList(formatCardList(cards)).cards;
         if (unique.length > 0) onCards(unique);
 
-        const source =
-            files.length === 1 ? files[0]!.name : plural(files.length, FILES);
+        const source = (forms: PluralForms) =>
+            files.length === 1 ? files[0]!.name : plural(files.length, forms);
         if (unique.length > 0)
             setNote({
                 ok: true,
                 text:
-                    `Імпортовано ${plural(unique.length, CARDS)} з ${source}` +
+                    `Імпортовано ${plural(unique.length, CARDS_ACCUSATIVE)} з ${source(FILES)}` +
                     (problems.length ? ` · ${problems.join('; ')}` : '')
             });
         else
@@ -43,7 +49,7 @@ export function useDeckImport(onCards: (cards: CardEntry[]) => void) {
                 ok: false,
                 text: problems.length
                     ? problems.join('; ')
-                    : `У ${source} не знайдено карт`
+                    : `У ${source(FILES_LOCATIVE)} не знайдено карт`
             });
     }
 
