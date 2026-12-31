@@ -77,7 +77,8 @@ export function DailyCharts({ days }: { days: DayStat[] | undefined }) {
 }
 
 // One series over the days: a 2px line over a 10% wash, a hairline grid, and a crosshair that snaps to the nearest
-// day on hover, or moves with the arrow keys once the plot has focus.
+// day on hover, or moves with the arrow keys once the plot has focus. On a touch screen a sideways swipe moves it, and
+// the page keeps the vertical ones, to scroll (touch-pan-y).
 function DailyChart({
     title,
     days,
@@ -143,7 +144,7 @@ function DailyChart({
                     role='img'
                     aria-label={label}
                     tabIndex={0}
-                    className='relative h-36 touch-none rounded-sm text-chart-1 outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                    className='relative h-36 touch-pan-y touch-pinch-zoom rounded-sm text-chart-1 outline-none focus-visible:ring-2 focus-visible:ring-ring'
                     onPointerMove={point}
                     onPointerDown={point}
                     onPointerLeave={() => setActive(null)}

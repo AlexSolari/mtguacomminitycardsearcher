@@ -30,8 +30,8 @@ const LEGEND_CARDS = 20;
 // day (ADR 0021). Many lines are more than colours can tell apart, so they're all grey but one, the card picked in the
 // legend (the most active at first), in the chart's colour; pointing at a card in the legend shows its line for as
 // long. A crosshair snaps to the nearest day on hover, or moves with ←/→ once the plot has focus, and its tooltip lists
-// that day's top cards, and the picked one if it isn't among them; ↑/↓ pick the card. The section's Excel has every
-// figure.
+// that day's top cards, and the picked one if it isn't among them; ↑/↓ pick the card. Swipes work as on DailyChart.
+// The section's Excel has every figure.
 export function TrendChart({
     days,
     trend,
@@ -117,7 +117,7 @@ export function TrendChart({
                         role='img'
                         aria-label={label}
                         tabIndex={0}
-                        className='relative h-56 touch-none rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                        className='relative h-56 touch-pan-y touch-pinch-zoom rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring'
                         onPointerMove={point}
                         onPointerDown={point}
                         onPointerLeave={() => setActive(null)}
