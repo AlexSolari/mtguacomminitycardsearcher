@@ -57,7 +57,16 @@ export function CardListForm({
         onTextChange(formatCardList(cards))
     );
     const listImport = useListImport(onTextChange);
-    const drop = useFileDrop(deckImport.importFiles);
+    // starting one import clears the other's message, so the one shown is always the latest's
+    const importFiles = (files: FileList) => {
+        listImport.clearNote();
+        deckImport.importFiles(files);
+    };
+    const importLinks = (toImport: string[]) => {
+        deckImport.clearNote();
+        listImport.importLinks(toImport);
+    };
+    const drop = useFileDrop(importFiles);
     const note = listImport.note ?? deckImport.note;
     const tooMany = cardNames.length > MAX_CARDS_PER_REQUEST;
 
@@ -101,7 +110,7 @@ export function CardListForm({
                         hidden
                         onChange={(e) => {
                             if (e.target.files?.length)
-                                deckImport.importFiles(e.target.files);
+                                importFiles(e.target.files);
                             e.target.value = ''; // allow re-selecting the same file
                         }}
                     />
@@ -140,7 +149,7 @@ export function CardListForm({
                         const pasted = parseCardList(
                             e.clipboardData.getData('text')
                         ).links;
-                        if (pasted.length > 0) listImport.importLinks(pasted);
+                        if (pasted.length > 0) importLinks(pasted);
                     }}
                     onKeyDown={handleKeyDown}
                     placeholder={PLACEHOLDER}
@@ -156,7 +165,7 @@ export function CardListForm({
                 <ListLinksNotice
                     count={links.length}
                     importing={listImport.importing}
-                    onImport={() => listImport.importLinks(links)}
+                    onImport={() => importLinks(links)}
                 />
             )}
             {tooMany && <TooManyCardsNotice count={cardNames.length} />}

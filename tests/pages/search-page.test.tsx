@@ -372,6 +372,59 @@ describe('SearchPage', () => {
         );
     });
 
+    describe('an import’s message gives way to the next one’s', () => {
+        const link = 'https://www.mtggoldfish.com/deck/123';
+        const files = [new File([''], 'empty.txt')];
+        const open = () => {
+            fetches.respond(({ url }) =>
+                url === '/api/import-list'
+                    ? json({ title: null, cards: [{ name: 'Opt', count: 1 }] })
+                    : new Response(null, { status: 404 })
+            );
+            const view = render(<SearchPage />);
+            return {
+                view,
+                pasteLink: () =>
+                    fireEvent.paste(cardList(view), {
+                        clipboardData: { getData: () => link }
+                    }),
+                dropFile: () =>
+                    fireEvent.drop(cardList(view), {
+                        dataTransfer: { files, types: ['Files'] }
+                    }),
+                pickFile: () =>
+                    fireEvent.change(
+                        view.container.querySelector('input[type=file]')!,
+                        { target: { files } }
+                    ),
+                fromLink: () => !!view.queryByText(/^Імпортовано 1 карт/),
+                fromFile: () =>
+                    !!view.queryByText('У empty.txt не знайдено карт')
+            };
+        };
+
+        test.each(['dropFile', 'pickFile'] as const)(
+            'a link’s success doesn’t hide the failure of a file added after it (%s)',
+            async (addFile) => {
+                const page = open();
+                page.pasteLink();
+                await waitFor(() => expect(page.fromLink()).toBe(true));
+                page[addFile]();
+                await waitFor(() => expect(page.fromFile()).toBe(true));
+                expect(page.fromLink()).toBe(false);
+            }
+        );
+
+        test('a file’s message goes as soon as a link is being read', async () => {
+            const page = open();
+            page.dropFile();
+            await waitFor(() => expect(page.fromFile()).toBe(true));
+            page.pasteLink();
+            expect(page.fromFile()).toBe(false);
+            await waitFor(() => expect(page.fromLink()).toBe(true));
+        });
+    });
+
     test('a link typed in offers to import it; one that isn’t a list is skipped by the search', async () => {
         const link = 'https://www.mtggoldfish.com/deck/123';
         fetches.respond(({ url }) =>
