@@ -1,6 +1,6 @@
 # 0014. Card watches: telling users in Telegram when a card turns up
 
-Status: Accepted, 2026-12-03.
+Status: Accepted, 2026-12-03. Decisions 3, 4 and 8 amended 2026-12-31.
 
 ## Context
 
@@ -28,11 +28,11 @@ A user may watch `MAX_WATCHES_PER_USER` (30) cards. A watch runs `WATCH_DAYS` (6
 
 An offer counts when it's the card itself (`isExactMatch`), at a fixed price: no auctions, no Art Series, and at or under the watch's price limit if it has one. Traders' offers have no UAH price, so they count only for a watch without a limit.
 
-Each watch keeps the offers its last check found (`seen`): each one's key (`offerKey`: shop, link, list, name, finish, condition, language; not the price) and its price. Only offers whose key is missing from it are announced, so a shop changing a price isn't news, and an offer that sold out and came back is. A shop that failed during a check says nothing about its offers, so its keys are kept, and its offers aren't announced again when it recovers.
+Each watch keeps the offers its owner has been told of (`seen`), by key (`offerKey`: shop, link, list, name, finish, condition, language; not the price). An offer the last check no longer found is dropped from it. Only offers whose key is missing from it are announced, so a shop changing a price isn't news, and an offer that sold out and came back is. A shop that failed during a check says nothing about its offers, so its keys are kept, and its offers aren't announced again when it recovers.
 
 ### 4. One message per user per pass, retried if it doesn't arrive
 
-A pass gathers each user's new offers into one Telegram message (`foundMessage`: up to 5 offers per card, the rest counted, and a button to the search). If Telegram refuses it, the watches keep their old `seen`, and the next check tries again. Between 23:00 and 08:00 Kyiv time the message arrives silently (`isQuietHour`), rather than waiting for the morning.
+A pass gathers each user's new offers into one Telegram message (`foundMessage`: up to 5 offers per card, the rest counted, and a button to the search). If Telegram refuses it, the watches keep their old `seen`, and the next check tries again; what's in stock (§8) is recorded all the same. Between 23:00 and 08:00 Kyiv time the message arrives silently (`isQuietHour`), rather than waiting for the morning.
 
 A message is cut at `MAX_MESSAGE_LENGTH` (3500): Telegram refuses one over 4096 characters, and a refused message is tried again at every check, so it would never arrive. The cards that fit are listed and the rest counted ("і ще 3 карти"); the button searches them all. The length is counted on the HTML, longer than the text Telegram counts, with room for the count and, in dev, the link in the text.
 Where: `foundMessage` in `src/server/watches/watch-notifier.ts`.
@@ -47,7 +47,9 @@ The messages come from the sign-in bot (`TELEGRAM_BOT_TOKEN`); without a token, 
 
 ### 8. The page says what's in stock now
 
-`seen` keeps each offer's price, so `/watches` shows for each card how many offers its last check found and the cheapest (`found`, `fromPrice`), with no search of its own. They're counted against the watch's current limit, so lowering it takes effect at once; raising it shows more only after the next check.
+Each watch also keeps what its last check found (`stock`: the price of every offer, by key), so `/watches` shows for each card how many offers there are and the cheapest (`found`, `fromPrice`), with no search of its own. They're counted against the watch's current limit, so lowering it takes effect at once; raising it shows more only after the next check.
+
+`seen` served both purposes at first. When Telegram refused a message it kept its old value, so someone who hadn't pressed Start in the bot saw "not in stock" for a card that was, and they rely on the page most. It also held one price per key, though offers can share a key (Mana Vault's rows name no seller), so the page counted them as one and showed the last one's price.
 
 ### 7. Buyers use the traders' accounts
 

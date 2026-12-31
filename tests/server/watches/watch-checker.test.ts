@@ -263,8 +263,9 @@ describe('WatchChecker', () => {
             errors: [{ shop: 'paytowin', message: 'HTTP 503' }]
         };
         await checker.run();
-        expect(watches.ofUser(alice.id)[0]!.seen).toEqual({
-            [offerKey(ring)]: ring.price
+        expect(watches.ofUser(alice.id)[0]).toMatchObject({
+            seen: { [offerKey(ring)]: ring.price },
+            stock: { [offerKey(ring)]: [ring.price] }
         });
         time += CHECK_EVERY_MS;
         stock['Sol Ring'] = { links: [ring] };
@@ -280,7 +281,8 @@ describe('WatchChecker', () => {
         expect(watches.ofUser(alice.id)[0]).toMatchObject({
             checkedAt: NOW,
             notifiedAt: null,
-            seen: {}
+            seen: {},
+            stock: { [offerKey(offer({}))]: [45] }
         });
         expect(logs[0]).toMatchObject({
             message: 'watch notification failed',
@@ -290,6 +292,47 @@ describe('WatchChecker', () => {
         blocked.clear();
         time += CHECK_EVERY_MS;
         await checker.run();
+        expect(messages).toHaveLength(1);
+    });
+
+    test('what’s in stock is kept up to date while Telegram refuses the messages', async () => {
+        watch(alice, solRing);
+        const sold = offer({});
+        stock['Sol Ring'] = { links: [sold] };
+        await checker.run(); // announced
+        blocked.add(11);
+        const fresh = offer({ shop: 'gin', url: 'https://mtgin.example/1' });
+        stock['Sol Ring'] = { links: [fresh] };
+        time += CHECK_EVERY_MS;
+        await checker.run();
+        expect(watches.ofUser(alice.id)[0]).toMatchObject({
+            seen: { [offerKey(sold)]: 45 },
+            stock: { [offerKey(fresh)]: [45] }
+        });
+        expect(watches.ofUser(alice.id)[0]!.stock).not.toHaveProperty([
+            offerKey(sold)
+        ]);
+        stock['Sol Ring'] = { links: [] };
+        time += CHECK_EVERY_MS;
+        await checker.run();
+        expect(watches.ofUser(alice.id)[0]!.stock).toEqual({});
+    });
+
+    test('offers alike in all but price each count, and are one piece of news', async () => {
+        watch(alice, { ...solRing, maxPrice: 200 });
+        const copies = [76, 150, 300].map((price) => offer({ price }));
+        stock['Sol Ring'] = { links: copies };
+        await checker.run();
+        expect(watches.ofUser(alice.id)[0]!.stock).toEqual({
+            [offerKey(copies[0]!)]: [76, 150]
+        });
+        // one more copy of the same is no news, but it's in stock
+        stock['Sol Ring'] = { links: [offer({ price: 60 }), ...copies] };
+        time += CHECK_EVERY_MS;
+        await checker.run();
+        expect(watches.ofUser(alice.id)[0]!.stock).toEqual({
+            [offerKey(copies[0]!)]: [60, 76, 150]
+        });
         expect(messages).toHaveLength(1);
     });
 
@@ -555,7 +598,7 @@ describe('WatchChecker.checkShop', () => {
         stock['Sol Ring'] = [fromMw];
         // dated just before, to tell the full check's time from the shop check's
         const checked = watches.ofUser(alice.id)[0]!;
-        watches.checked(checked.id, checked.seen, NOW - 1, false);
+        watches.checked(checked.id, checked, NOW - 1, false);
         await checker.checkShop(mwsingles);
         expect(messages.at(-1)).toEqual({
             chatId: 11,
@@ -567,6 +610,10 @@ describe('WatchChecker.checkShop', () => {
             [offerKey(fromPtw)]: fromPtw.price,
             [offerKey(fromMw)]: fromMw.price
         });
+        expect(watch.stock).toEqual({
+            [offerKey(fromPtw)]: [fromPtw.price],
+            [offerKey(fromMw)]: [fromMw.price]
+        });
         // the full check's time stays
         expect(watch.checkedAt).toBe(NOW - 1);
         // the same snapshot again: nothing new
@@ -575,9 +622,11 @@ describe('WatchChecker.checkShop', () => {
         // gone from the shop: forgotten, so it's news when it returns
         stock['Sol Ring'] = [];
         await checker.checkShop(mwsingles);
-        expect(watches.ofUser(alice.id)[0]!.seen).toEqual({
-            [offerKey(fromPtw)]: fromPtw.price
+        expect(watches.ofUser(alice.id)[0]).toMatchObject({
+            seen: { [offerKey(fromPtw)]: fromPtw.price },
+            stock: { [offerKey(fromPtw)]: [fromPtw.price] }
         });
+        expect(Object.keys(watches.ofUser(alice.id)[0]!.stock)).toHaveLength(1);
     });
 
     test('passes run one after another; a failing one is logged and the next still runs', async () => {

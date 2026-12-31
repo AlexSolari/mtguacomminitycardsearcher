@@ -146,9 +146,9 @@ function maxPrice(value: unknown): number | null | undefined {
 // What its last check found is counted against today's price limit: a limit lowered since then leaves dearer offers out
 // at once (a raised one shows more only after the next check).
 export function myWatch(w: StoredWatch): Watch {
-    const within = Object.values(w.seen).filter(
-        (p) => w.maxPrice === null || (p !== null && p <= w.maxPrice)
-    );
+    const within = Object.values(w.stock)
+        .flat()
+        .filter((p) => w.maxPrice === null || (p !== null && p <= w.maxPrice));
     const prices = within.filter((p) => p !== null);
     return {
         id: w.id,

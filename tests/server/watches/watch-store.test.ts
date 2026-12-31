@@ -50,9 +50,15 @@ describe('WatchStore', () => {
             expiresAt: 100,
             checkedAt: null,
             notifiedAt: null,
-            seen: {}
+            seen: {},
+            stock: {}
         });
-        watches.checked(added.id, { a: 30 }, 20, true);
+        watches.checked(
+            added.id,
+            { seen: { a: 30 }, stock: { a: [30] } },
+            20,
+            true
+        );
         const renewed = watches.save(
             alice.id,
             { ...solRing, maxPrice: 50 },
@@ -65,7 +71,8 @@ describe('WatchStore', () => {
             expiresAt: 300,
             checkedAt: 20,
             notifiedAt: 20,
-            seen: { a: 30 }
+            seen: { a: 30 },
+            stock: { a: [30] }
         });
         expect(watches.count(alice.id)).toBe(1);
     });
@@ -88,6 +95,8 @@ describe('WatchStore', () => {
         expect(watches.ofUser(alice.id)).toEqual([]);
     });
 
+    const nothing = { seen: {}, stock: {} };
+
     test('a card watched by several users is due once, until all their watches on it are checked', () => {
         const a = watches.save(alice.id, solRing, 10, 1000);
         const b = watches.save(bob.id, solRing, 10, 1000);
@@ -100,13 +109,13 @@ describe('WatchStore', () => {
                 fullName: 'Bonecrusher Giant // Stomp'
             }
         ]);
-        watches.checked(a.id, {}, 60, false);
+        watches.checked(a.id, nothing, 60, false);
         // bob's watch on it is still unchecked
         expect(watches.due(100, 50, 10).map((c) => c.nameKey)).toEqual([
             'sol ring',
             'bonecrusher giant'
         ]);
-        watches.checked(b.id, {}, 60, false);
+        watches.checked(b.id, nothing, 60, false);
         expect(watches.due(100, 50, 10).map((c) => c.nameKey)).toEqual([
             'bonecrusher giant'
         ]);
@@ -128,17 +137,29 @@ describe('WatchStore', () => {
 
     test('a check records what it found, and the time of a message only when one was sent', () => {
         const watch = watches.save(alice.id, solRing, 10, 1000);
-        watches.checked(watch.id, { x: 10, y: null }, 20, false);
+        watches.checked(
+            watch.id,
+            { seen: { x: 10 }, stock: { x: [10, 12], y: [null] } },
+            20,
+            false
+        );
         expect(watches.ofUser(alice.id)[0]).toMatchObject({
             checkedAt: 20,
             notifiedAt: null,
-            seen: { x: 10, y: null }
+            seen: { x: 10 },
+            stock: { x: [10, 12], y: [null] }
         });
-        watches.checked(watch.id, { y: null }, 30, true);
+        watches.checked(
+            watch.id,
+            { seen: { y: null }, stock: { y: [null] } },
+            30,
+            true
+        );
         expect(watches.ofUser(alice.id)[0]).toMatchObject({
             checkedAt: 30,
             notifiedAt: 30,
-            seen: { y: null }
+            seen: { y: null },
+            stock: { y: [null] }
         });
     });
 
@@ -149,7 +170,13 @@ describe('WatchStore', () => {
         expect(watches.watched(100)).toEqual([
             { nameKey: 'sol ring', name: 'Sol Ring', fullName: 'Sol Ring' }
         ]);
-        watches.checked(a.id, { x: 10 }, 200, true, false);
+        watches.checked(
+            a.id,
+            { seen: { x: 10 }, stock: { x: [10] } },
+            200,
+            true,
+            false
+        );
         expect(watches.ofUser(alice.id)[0]).toMatchObject({
             seen: { x: 10 },
             checkedAt: null,

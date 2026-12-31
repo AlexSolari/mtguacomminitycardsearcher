@@ -350,6 +350,13 @@ export const MIGRATIONS = [
     DROP TABLE watches;
     ALTER TABLE watches_new RENAME TO watches;
     CREATE INDEX watches_key ON watches (name_key);
+    `,
+    // What a watch's last check found, apart from what its owner was told of (`seen`): the two differ while the bot
+    // can't write to them (ADR 0014). JSON: offer key → the UAH price of each such offer. Starts from `seen`.
+    `
+    ALTER TABLE watches ADD COLUMN stock TEXT NOT NULL DEFAULT '{}';
+    UPDATE watches SET stock =
+        (SELECT json_group_object(key, json_array(value)) FROM json_each(watches.seen));
     `
 ];
 

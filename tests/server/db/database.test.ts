@@ -302,7 +302,7 @@ describe('migrate', () => {
                 .all();
         const indexesBefore = indexes();
 
-        migrate(db);
+        migrate(db, MIGRATIONS.slice(0, 14));
         expect(all()).toEqual(before);
         expect(indexes()).toEqual(indexesBefore);
 
@@ -315,6 +315,39 @@ describe('migrate', () => {
         // everything of theirs still goes with them
         expect(all()).toEqual([[], [], [], [], [], []]);
         expect(addUser(2)).toBe(user + 1);
+    });
+
+    test('migration 15 starts each watch’s stock from what its last check found (ADR 0014)', () => {
+        const db = new Database(':memory:', { strict: true });
+        migrate(db, MIGRATIONS.slice(0, 14));
+        db.run(
+            `INSERT INTO users (telegram_id, username, display_name, created_at, last_login_at)
+             VALUES (1, 'watcher', 'Watcher', 0, 0)`
+        );
+        const seen = {
+            'gin|https://mtgin.example/a.b?c="d"||Lim-Dûl||NM|': 45,
+            'traders|https://t.me/x|1|Sol Ring|||': null
+        };
+        for (const [name, value] of [
+            ['sol ring', seen],
+            ['opt', {}]
+        ] as const)
+            db.run(
+                `INSERT INTO watches (user_id, name, name_key, full_name, created_at, expires_at, seen)
+                 VALUES (1, ?1, ?1, ?1, 0, 1, ?2)`,
+                [name, JSON.stringify(value)]
+            );
+        migrate(db);
+        const rows = db
+            .query<{ seen: string; stock: string }, []>(
+                'SELECT seen, stock FROM watches ORDER BY id'
+            )
+            .all();
+        expect(rows.map((r) => JSON.parse(r.seen))).toEqual([seen, {}]);
+        expect(rows.map((r) => JSON.parse(r.stock))).toEqual([
+            Object.fromEntries(Object.entries(seen).map(([k, p]) => [k, [p]])),
+            {}
+        ]);
     });
 
     test('a migration that leaves rows pointing at nothing is rolled back, foreign keys back as they were', () => {

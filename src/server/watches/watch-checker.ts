@@ -7,6 +7,7 @@ import { InFlightLimiter } from '@/server/http/in-flight-limiter';
 import type { CardSearcher } from '@/server/search/card-searcher';
 import type {
     Seen,
+    Stock,
     StoredWatch,
     WatchedCard,
     WatchStore
@@ -81,7 +82,7 @@ const withinPrice = (l: CardResult, maxPrice: number | null) =>
 type Found = {
     chatId: number;
     cards: FoundCard[];
-    watches: { watch: StoredWatch; seen: Seen }[];
+    watches: { watch: StoredWatch; seen: Seen; stock: Stock }[];
 };
 
 // Searches watched cards when they're due and tells their watchers, in one message each, of offers that weren't
@@ -235,7 +236,7 @@ export class WatchChecker {
     }
 
     // A card's offers against each watch on it: what's new goes in `found` for its owner, to be sent; a watch with
-    // nothing new is recorded at once. `keep`: the seen offers this search says nothing about; `full`, see send.
+    // nothing new is recorded at once. `keep`: the earlier offers this search says nothing about; `full`, see send.
     private compare(
         card: WatchedCard,
         offers: CardResult[],
@@ -249,15 +250,27 @@ export class WatchChecker {
                 withinPrice(l, watch.maxPrice)
             );
             // kept offers keep the price they were found at; a found one's is its price now
-            const seen: Seen = Object.fromEntries(
-                Object.entries(watch.seen).filter(([key]) => keep(key))
-            );
-            for (const l of matching) seen[offerKey(l)] = l.price;
+            const kept = <T>(offers: Record<string, T>): Record<string, T> =>
+                Object.fromEntries(
+                    Object.entries(offers).filter(([key]) => keep(key))
+                );
+            const seen: Seen = kept(watch.seen);
+            const stock: Stock = kept(watch.stock);
+            for (const [key, alike] of Map.groupBy(matching, offerKey)) {
+                stock[key] = alike.map((l) => l.price);
+                seen[key] = alike[0]!.price;
+            }
             const fresh = matching.filter(
                 (l) => !Object.hasOwn(watch.seen, offerKey(l))
             );
             if (fresh.length === 0) {
-                this.watches.checked(watch.id, seen, at, false, full);
+                this.watches.checked(
+                    watch.id,
+                    { seen, stock },
+                    at,
+                    false,
+                    full
+                );
                 continue;
             }
             const mine = found.get(watch.userId) ?? {
@@ -266,7 +279,7 @@ export class WatchChecker {
                 watches: []
             };
             mine.cards.push({ card: watch.card, offers: fresh });
-            mine.watches.push({ watch, seen });
+            mine.watches.push({ watch, seen, stock });
             found.set(watch.userId, mine);
         }
     }
@@ -292,10 +305,11 @@ export class WatchChecker {
                 refused++;
                 logger.warn('watch notification failed', { user, error });
             }
-            for (const { watch, seen } of watches)
+            // what's in stock is recorded either way: /watches shows it, most of all to those the bot can't reach
+            for (const { watch, seen, stock } of watches)
                 this.watches.checked(
                     watch.id,
-                    sent ? seen : watch.seen,
+                    { seen: sent ? seen : watch.seen, stock },
                     at,
                     sent,
                     full

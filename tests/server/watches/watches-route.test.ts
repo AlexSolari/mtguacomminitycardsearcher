@@ -161,9 +161,15 @@ describe('watches routes', () => {
         const watch = (await (
             await save(alice, { card: 'Sol Ring' })
         ).json()) as Watch;
-        watches.checked(watch.id, { a: 300, b: 120, trader: null }, 2000, true);
+        // two sellers' copies of `b` differ only in price; nothing was announced, as when the bot can't write
+        watches.checked(
+            watch.id,
+            { seen: {}, stock: { a: [300], b: [250, 120], trader: [null] } },
+            2000,
+            false
+        );
         expect((await mine(alice)).watches[0]).toMatchObject({
-            found: 3,
+            found: 4,
             fromPrice: 120
         });
         // a lower limit leaves out dearer offers, and traders', at once
@@ -175,7 +181,7 @@ describe('watches routes', () => {
         // only traders' offers: found, with no price
         const [stored] = watches.ofUser(alice.id);
         expect(
-            myWatch({ ...stored!, maxPrice: null, seen: { trader: null } })
+            myWatch({ ...stored!, maxPrice: null, stock: { trader: [null] } })
         ).toMatchObject({ found: 1, fromPrice: null });
     });
 

@@ -2,16 +2,21 @@ import type { Database } from 'bun:sqlite';
 import type { Watch } from '@/shared/watches';
 import type { User } from '@/server/auth/user-store';
 
-// The offers a watch's last check found, within its price limit: each one's key (WatchChecker's offerKey) and its
-// UAH price, null for traders' offers.
+// The offers a watch's owner has been told of, so each is announced once: each one's key (WatchChecker's offerKey) and
+// its UAH price, null for traders' offers.
 export type Seen = Record<string, number | null>;
 
-// A watch with what the checker needs: whose it is, and the offers its last check found.
+// The offers a watch's last check found, within its price limit, whether or not its owner could be told: the prices
+// under each key, since offers may differ in nothing else (two sellers' copies).
+export type Stock = Record<string, (number | null)[]>;
+
+// A watch with what the checker needs: whose it is, the offers already announced and those in stock.
 export type StoredWatch = Omit<Watch, 'found' | 'fromPrice'> & {
     userId: number;
     nameKey: string;
     fullName: string;
     seen: Seen;
+    stock: Stock;
 };
 
 // A watch with its owner, as moderators see it.
@@ -27,17 +32,21 @@ export type NewWatch = {
     maxPrice: number | null;
 };
 
-type WatchRow = Omit<StoredWatch, 'seen'> & { seen: string };
+type WatchRow = Omit<StoredWatch, 'seen' | 'stock'> & {
+    seen: string;
+    stock: string;
+};
 
 const WATCH_COLUMNS = `
     watches.id, watches.user_id AS userId, watches.name AS card, watches.name_key AS nameKey,
     watches.full_name AS fullName, watches.max_price AS maxPrice, watches.created_at AS createdAt,
     watches.expires_at AS expiresAt, watches.checked_at AS checkedAt, watches.notified_at AS notifiedAt,
-    watches.seen`;
+    watches.seen, watches.stock`;
 
 const toWatch = (row: WatchRow): StoredWatch => ({
     ...row,
-    seen: JSON.parse(row.seen)
+    seen: JSON.parse(row.seen),
+    stock: JSON.parse(row.stock)
 });
 
 // Users' card watches. Banned users' watches stay but aren't checked; deleting a user deletes theirs.
@@ -191,21 +200,30 @@ export class WatchStore {
             .map((row) => ({ ...toWatch(row), telegramId: row.telegramId }));
     }
 
-    // A check's outcome for one watch: the offers it found, and whether its owner was told of any. `full`: every
-    // shop was searched, so it counts as the watch's check; one shop's (Magic World's snapshot) leaves checkedAt.
+    // A check's outcome for one watch: the offers announced so far and those in stock, and whether its owner was told of
+    // any now. `full`: every shop was searched, so it counts as the watch's check; one shop's (Magic World's snapshot)
+    // leaves checkedAt.
     checked(
         id: number,
-        seen: Seen,
+        { seen, stock }: { seen: Seen; stock: Stock },
         now: number,
         notified: boolean,
         full = true
     ) {
         this.db.run(
-            `UPDATE watches SET seen = ?,
+            `UPDATE watches SET seen = ?, stock = ?,
                  checked_at = CASE WHEN ? THEN ? ELSE checked_at END,
                  notified_at = CASE WHEN ? THEN ? ELSE notified_at END
              WHERE id = ?`,
-            [JSON.stringify(seen), full ? 1 : 0, now, notified ? 1 : 0, now, id]
+            [
+                JSON.stringify(seen),
+                JSON.stringify(stock),
+                full ? 1 : 0,
+                now,
+                notified ? 1 : 0,
+                now,
+                id
+            ]
         );
     }
 
