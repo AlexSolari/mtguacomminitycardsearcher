@@ -1,10 +1,11 @@
-import { describe, expect, test } from 'bun:test';
+import { afterAll, describe, expect, test } from 'bun:test';
 import {
+    CRAWLORA_IMPORT_QUOTA,
     CRAWLORA_QUOTA,
     CrawloraClient,
     CrawloraQuotaSpent
 } from '@/server/lists/crawlora-client';
-import { HttpError } from '@/server/outbound/shop-client';
+import { HttpError, ShopClient } from '@/server/outbound/shop-client';
 import { fakeApiClient } from '../fake-client';
 import { captureLogs } from '../capture-logs';
 import { openTestDatabase } from '../test-database';
@@ -80,6 +81,78 @@ describe('CrawloraClient', () => {
             { name: 'day', calls: 500, ms: DAY },
             { name: 'month', calls: 2_000, ms: 31 * DAY }
         ]);
+    });
+
+    test("imports have a share of their own, so they can't spend what the nightly refresh needs", async () => {
+        const { client, requests, advance } = crawlora();
+        const importDeck = () =>
+            client.mtggoldfishDeck('1', { forImport: true });
+        const [day, month] = CRAWLORA_IMPORT_QUOTA;
+        for (let i = 0; i < day!.calls; i++) await importDeck();
+        logs.length = 0;
+        expect(await importDeck().catch((e) => e)).toMatchObject({
+            window: 'day',
+            retryAfterMs: DAY
+        });
+        expect(logs).toMatchObject([
+            { message: 'crawlora quota spent', quota: 'imports' }
+        ]);
+        expect(requests).toHaveLength(day!.calls);
+        await client.mtggoldfishDeck('1');
+        expect(requests).toHaveLength(day!.calls + 1);
+
+        // the refresh's calls don't use up the imports' share
+        for (let sent = day!.calls; sent < month!.calls; sent++) {
+            if (sent % day!.calls === 0) advance(DAY);
+            await importDeck();
+        }
+        advance(DAY);
+        expect(await importDeck().catch((e) => e)).toMatchObject({
+            window: 'month'
+        });
+        await client.mtggoldfishDeck('1');
+    });
+
+    test('an import is refused once the whole plan is spent', async () => {
+        const { client, requests } = crawlora();
+        for (let i = 0; i < 500; i++) await client.mtggoldfishDeck('1');
+        expect(
+            await client
+                .mtggoldfishDeck('1', { forImport: true })
+                .catch((e) => e)
+        ).toBeInstanceOf(CrawloraQuotaSpent);
+        expect(requests).toHaveLength(500);
+    });
+
+    describe('over a real queue', () => {
+        let hits = 0;
+        const server = Bun.serve({
+            port: 0,
+            fetch: () => (hits++, new Response('{}'))
+        });
+        afterAll(() => server.stop(true));
+
+        test('only calls that are sent are counted, not those the queue turns away', async () => {
+            const db = openTestDatabase();
+            const client = new CrawloraClient('secret', db, {
+                client: new ShopClient(`http://localhost:${server.port}`, {
+                    intervalMs: 50,
+                    maxWaitMs: 100
+                })
+            });
+            const results = await Promise.allSettled(
+                Array.from({ length: 50 }, () => client.mtggoldfishDeck('1'))
+            );
+            expect(results.some((r) => r.status === 'rejected')).toBe(true);
+            expect(hits).toBeGreaterThan(0);
+            expect(
+                db
+                    .query<{ n: number }, []>(
+                        'SELECT count(*) AS n FROM api_calls'
+                    )
+                    .get()!.n
+            ).toBe(hits);
+        });
     });
 
     test("a refused key is an error to fix; other failures aren't logged here", async () => {

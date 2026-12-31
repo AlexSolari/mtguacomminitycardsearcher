@@ -71,7 +71,9 @@ let list: ParsedList;
 let listFailure: Error | null;
 let read: ListLink[];
 const reader = {
-    read: async (link: ListLink) => {
+    read: async (link: ListLink, _signal?: AbortSignal, options?: unknown) => {
+        // from the imports' share of the quota
+        expect(options).toEqual({ forImport: true });
         read.push(link);
         if (listFailure) throw listFailure;
         return list;

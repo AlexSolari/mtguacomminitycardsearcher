@@ -20,9 +20,11 @@ const row = (name: string, quantity = 1, extra: Partial<ListCard> = {}) =>
 let list: ParsedList;
 let failure: Error | null;
 let read: ListLink[];
+let options: unknown[]; // what each read was asked with
 const reader = {
-    read: async (link: ListLink) => {
+    read: async (link: ListLink, _signal?: AbortSignal, opts?: unknown) => {
         read.push(link);
+        options.push(opts);
         if (failure) throw failure;
         return list;
     }
@@ -34,6 +36,7 @@ beforeEach(() => {
     list = { cards: [] };
     failure = null;
     read = [];
+    options = [];
     time = 0;
     handler = listImportHandler(
         reader,
@@ -87,6 +90,11 @@ describe('listImportHandler', () => {
         );
         // the client's address isn't logged
         expect(JSON.stringify(logs)).not.toContain('1.2.3.4');
+    });
+
+    test('is read as an import, from the imports’ share of the quota', async () => {
+        await importList('https://www.mtggoldfish.com/deck/1');
+        expect(options).toEqual([{ forImport: true }]);
     });
 
     test('a list without a title answers null', async () => {

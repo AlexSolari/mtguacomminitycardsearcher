@@ -32,6 +32,19 @@ describe('ApiQuota', () => {
         });
     });
 
+    test('peek says what take would, and counts nothing', () => {
+        const { q } = quota();
+        expect(q.peek()).toEqual({ ok: true, used: { day: 1, month: 1 } });
+        expect(q.take()).toEqual({ ok: true, used: { day: 1, month: 1 } });
+        q.take();
+        q.take();
+        expect(q.peek()).toEqual({
+            ok: false,
+            window: 'day',
+            retryAfterMs: 24 * HOUR
+        });
+    });
+
     test('a window is rolling: room comes back as its oldest calls leave it', () => {
         const { q, advance } = quota();
         q.take();

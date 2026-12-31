@@ -88,6 +88,11 @@ export type ShopClientOptions = {
     secret?: string;
 };
 
+// `onStart` is called once the request has its slot, just before it's sent: for counting requests that cost something,
+// which one refused by the queue or the circuit breaker doesn't. If it throws, nothing is sent and the request fails
+// with that error, which says nothing about the shop.
+export type ShopRequestInit = RequestInit & { onStart?: () => void };
+
 // Statuses that mean the shop (or the proxy in front of it) is down, not that this request failed. A 500 can be one
 // card's query tripping the shop's search, so it doesn't count.
 const DOWN_STATUSES = new Set([502, 503, 504]);
@@ -169,7 +174,10 @@ export class ShopClient {
     // `init.signal` (the caller giving up) is honoured alongside it, both in the queue and during the request.
     // Takes a path or an absolute URL on the shop's own host. Another host would dodge that host's rate limit.
     // Each request, body included, tells the circuit breaker whether the shop answered.
-    private async fetch(url: string, init: RequestInit = {}): Promise<Fetched> {
+    private async fetch(
+        url: string,
+        init: ShopRequestInit = {}
+    ): Promise<Fetched> {
         const target = new URL(url, this.baseUrl);
         if (target.host !== this.host)
             throw new Error(`${target.host} is not ${this.host}`);
@@ -187,11 +195,11 @@ export class ShopClient {
 
     private send(
         target: URL,
-        init: RequestInit,
+        init: ShopRequestInit,
         opened: AbortSignal,
         judge: (verdict: Verdict) => void
     ): Promise<Fetched> {
-        const { signal, ...rest } = init;
+        const { signal, onStart, ...rest } = init;
         // A client span by hand (Bun's fetch isn't auto-instrumented), started before the wait for a slot. The query
         // goes in `url.query`, never in `url.full` (ADR 0003).
         return withSpan(
@@ -214,6 +222,7 @@ export class ShopClient {
                     'shop.queue_wait_ms',
                     Math.round(performance.now() - queued)
                 );
+                onStart?.();
                 const timeout = AbortSignal.timeout(this.timeoutMs);
                 // past the queue, a failure is the shop's (it's down, or dropped the connection), unless the caller
                 // gave up
@@ -249,7 +258,7 @@ export class ShopClient {
         );
     }
 
-    async fetchHtml(url: string, init?: RequestInit): Promise<string> {
+    async fetchHtml(url: string, init?: ShopRequestInit): Promise<string> {
         const { res, text } = await this.fetch(url, init);
         if (!res.ok)
             throw new HttpError(res.status, {
@@ -261,14 +270,17 @@ export class ShopClient {
     }
 
     // Parsed from the text, not with res.json(), so a body that isn't JSON can be shown in the error (ADR 0003).
-    async fetchJson<T = unknown>(url: string, init?: RequestInit): Promise<T> {
+    async fetchJson<T = unknown>(
+        url: string,
+        init?: ShopRequestInit
+    ): Promise<T> {
         return (await this.fetchJsonWithHeaders<T>(url, init)).json;
     }
 
     // fetchJson, with the response's headers (an ETag, a time to come back), for an API that answers in them.
     async fetchJsonWithHeaders<T = unknown>(
         url: string,
-        init?: RequestInit
+        init?: ShopRequestInit
     ): Promise<{ json: T; headers: Headers }> {
         const { res, text } = await this.fetch(url, init);
         const details = () => ({

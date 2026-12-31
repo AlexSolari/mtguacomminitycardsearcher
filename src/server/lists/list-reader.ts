@@ -69,7 +69,13 @@ export class ListReader {
         };
     }
 
-    async read(link: ListLink, signal?: AbortSignal): Promise<ParsedList> {
+    // `forImport`: a user pasted the link, rather than the refresher reading a trader's list. Imports only get a part of
+    // Crawlora's quota (CRAWLORA_IMPORT_QUOTA).
+    async read(
+        link: ListLink,
+        signal?: AbortSignal,
+        { forImport = false }: { forImport?: boolean } = {}
+    ): Promise<ParsedList> {
         const crawlora =
             link.source === 'mtggoldfish' ? this.crawlora : undefined;
         const client = this.clients[link.source];
@@ -82,7 +88,10 @@ export class ListReader {
         let body: string;
         try {
             body = crawlora
-                ? await crawlora.mtggoldfishDeck(link.ref, signal)
+                ? await crawlora.mtggoldfishDeck(link.ref, {
+                      signal,
+                      forImport
+                  })
                 : await client.fetchHtml(url, {
                       signal,
                       headers: route.headers

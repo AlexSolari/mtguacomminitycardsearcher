@@ -22,6 +22,11 @@ export class ApiQuota {
         this.keepMs = Math.max(...windows.map((w) => w.ms));
     }
 
+    // What `take` would answer now, without counting a call.
+    peek(): QuotaTake {
+        return this.check(this.now());
+    }
+
     // Counts a call if every window has room, before it's sent: a call the API counts but that fails still counts.
     take(): QuotaTake {
         return this.db.transaction((): QuotaTake => {
@@ -30,34 +35,40 @@ export class ApiQuota {
                 this.service,
                 now - this.keepMs
             ]);
-            const used: Record<string, number> = {};
-            for (const w of this.windows) {
-                const since = now - w.ms;
-                const { n } = this.db
-                    .query<{ n: number }, [string, number]>(
-                        'SELECT COUNT(*) AS n FROM api_calls WHERE service = ? AND at > ?'
-                    )
-                    .get(this.service, since)!;
-                if (n >= w.calls) {
-                    // room comes back when the call that put the window over its allowance leaves it
-                    const { at } = this.db
-                        .query<{ at: number }, [string, number, number]>(
-                            'SELECT at FROM api_calls WHERE service = ? AND at > ? ORDER BY at LIMIT 1 OFFSET ?'
-                        )
-                        .get(this.service, since, n - w.calls)!;
-                    return {
-                        ok: false,
-                        window: w.name,
-                        retryAfterMs: at + w.ms - now
-                    };
-                }
-                used[w.name] = n + 1;
-            }
-            this.db.run('INSERT INTO api_calls (service, at) VALUES (?, ?)', [
-                this.service,
-                now
-            ]);
-            return { ok: true, used };
+            const room = this.check(now);
+            if (room.ok)
+                this.db.run(
+                    'INSERT INTO api_calls (service, at) VALUES (?, ?)',
+                    [this.service, now]
+                );
+            return room;
         })();
+    }
+
+    private check(now: number): QuotaTake {
+        const used: Record<string, number> = {};
+        for (const w of this.windows) {
+            const since = now - w.ms;
+            const { n } = this.db
+                .query<{ n: number }, [string, number]>(
+                    'SELECT COUNT(*) AS n FROM api_calls WHERE service = ? AND at > ?'
+                )
+                .get(this.service, since)!;
+            if (n >= w.calls) {
+                // room comes back when the call that put the window over its allowance leaves it
+                const { at } = this.db
+                    .query<{ at: number }, [string, number, number]>(
+                        'SELECT at FROM api_calls WHERE service = ? AND at > ? ORDER BY at LIMIT 1 OFFSET ?'
+                    )
+                    .get(this.service, since, n - w.calls)!;
+                return {
+                    ok: false,
+                    window: w.name,
+                    retryAfterMs: at + w.ms - now
+                };
+            }
+            used[w.name] = n + 1;
+        }
+        return { ok: true, used };
     }
 }

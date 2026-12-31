@@ -206,6 +206,49 @@ describe('ShopClient', () => {
         expect(paths()).toEqual(['/1', '/2', '/3']);
     });
 
+    test('onStart runs just before a request is sent, never for one that leaves the queue unsent', async () => {
+        const client = new ShopClient(base, {
+            intervalMs: 100,
+            maxWaitMs: 250
+        });
+        const started: string[] = [];
+        const controller = new AbortController();
+        const get = (path: string, signal?: AbortSignal) =>
+            client.fetchHtml(path, {
+                signal,
+                onStart: () => {
+                    expect(paths()).not.toContain(path);
+                    started.push(path);
+                }
+            });
+        const all = Promise.allSettled([
+            get('/1'),
+            get('/given-up', controller.signal),
+            get('/3'),
+            get('/busy-queue')
+        ]);
+        controller.abort();
+        await all;
+        expect(started).toEqual(['/1', '/3']);
+        expect(paths()).toEqual(['/1', '/3']);
+    });
+
+    test('onStart can call the request off, which says nothing about the shop', async () => {
+        const client = new ShopClient(base, {
+            intervalMs: 20,
+            failuresToOpen: 1
+        });
+        await expect(
+            client.fetchHtml('/off', {
+                onStart: () => {
+                    throw new Error('no quota left');
+                }
+            })
+        ).rejects.toThrow('no quota left');
+        expect(paths()).toEqual([]);
+        expect(await client.fetchHtml('/on')).toBe('page /on');
+    });
+
     test('times out, also when the caller passes its own signal', async () => {
         const client = new ShopClient(base, { timeoutMs: 100 });
         await expect(

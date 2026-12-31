@@ -278,7 +278,9 @@ export function watchesHandlers(
             if (!link || !reader) return importError('invalid-link');
             if (!mayImport(user.id, now())) return importError('too-soon');
             try {
-                const list = await reader.read(link, req.signal);
+                const list = await reader.read(link, req.signal, {
+                    forImport: true
+                });
                 const answer: ImportedCards = {
                     title: list.title ?? null,
                     cards: listCards(list.cards.map((c) => c.name))

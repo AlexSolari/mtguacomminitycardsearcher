@@ -72,7 +72,9 @@ export function listImportHandler(
                 error: 'too-many' satisfies ListImportError
             });
         try {
-            const list = await reader.read(link, req.signal);
+            const list = await reader.read(link, req.signal, {
+                forImport: true
+            });
             const answer: ImportedList = {
                 title: list.title ?? null,
                 cards: listEntries(list.cards)

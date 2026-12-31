@@ -1,10 +1,14 @@
 // Fake ShopClients for the tests that feed a searcher, reader or resolver without touching the network.
-import { ShopClient } from '@/server/outbound/shop-client';
+import {
+    ShopClient,
+    type ShopRequestInit
+} from '@/server/outbound/shop-client';
 
-type Handler = (url: string, init: RequestInit) => unknown;
+type Handler = (url: string, init: ShopRequestInit) => unknown;
 
 // A ShopClient whose `url()` is the real one and whose fetch methods are the given handlers; calling a
-// method that wasn't given throws, so a test notices a request it didn't expect.
+// method that wasn't given throws, so a test notices a request it didn't expect. Each request starts at once, so its
+// `onStart` runs first.
 export function fakeApiClient(
     baseUrl: string,
     handlers: {
@@ -17,13 +21,20 @@ export function fakeApiClient(
     const missing = (method: string) => () => {
         throw new Error(`unexpected ${method} on ${baseUrl}`);
     };
+    const started =
+        (handler: Handler): Handler =>
+        (url, init) => {
+            init?.onStart?.();
+            return handler(url, init);
+        };
     return {
         baseUrl,
         url: real.url.bind(real),
-        fetchJson: handlers.fetchJson ?? missing('fetchJson'),
-        fetchHtml: handlers.fetchHtml ?? missing('fetchHtml'),
-        fetchJsonWithHeaders:
+        fetchJson: started(handlers.fetchJson ?? missing('fetchJson')),
+        fetchHtml: started(handlers.fetchHtml ?? missing('fetchHtml')),
+        fetchJsonWithHeaders: started(
             handlers.fetchJsonWithHeaders ?? missing('fetchJsonWithHeaders')
+        )
     } as unknown as ShopClient;
 }
 
