@@ -20,6 +20,8 @@ The answers: 202 (taken), 200 `{ignored: 'stale'}`, 400 (`invalid` or `future-da
 
 A snapshot's lists are imported before the route answers. Its channels' card names may need Scryfall, within its rate limit, so the route answers 202 and a single-flight queue places them. A snapshot that arrives meanwhile replaces any still waiting; only the newest is worth applying. A snapshot whose names Scryfall couldn't be asked about replaces nothing, as before; the bot's next push (at most an hour away) tries again.
 
+Names only Scryfall's fuzzy search might know are looked up one by one (`oneByOne`, ADR 0001 §4), half a second or more each, so a snapshot with many of them takes a while to show but isn't refused by the lookup queue. Until 2026-12-31 they went all at once: past about 11, the rest came back unavailable and the whole snapshot was dropped.
+
 ### 3. Only a newer snapshot counts
 
 A snapshot whose `generatedAt` isn't newer than the last one taken is ignored (`stale`, answered 200, so the bot stops retrying): a retry that arrives after its successor mustn't bring back posts the owner has since deleted. The watermark is in memory; after a restart the next push sets it. It moves only once the lists are imported, so when an import fails, the bot's retry of the same snapshot is taken.

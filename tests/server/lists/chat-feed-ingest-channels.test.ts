@@ -4,13 +4,19 @@ import {
     ChatFeedIngest,
     MAX_CHANNEL_OFFERS,
     channelOfferEntry,
-    channelUnclearEntry
+    channelUnclearEntry,
+    type ChannelFeed
 } from '@/server/lists/chat-feed-ingest';
 import { ChannelStore } from '@/server/lists/channel-store';
 import { ListStore } from '@/server/lists/list-store';
 import { WIPE_GUARD_MIN } from '@/server/lists/wipe-guard';
-import type { ResolvedName } from '@/server/scryfall/name-resolver';
+import {
+    ScryfallNameResolver,
+    type ResolvedName
+} from '@/server/scryfall/name-resolver';
+import { HttpError } from '@/server/outbound/shop-client';
 import { captureLogs } from '../capture-logs';
+import { fakeApiClient } from '../fake-client';
 
 const logs = captureLogs();
 
@@ -143,7 +149,10 @@ describe('ChatFeedIngest with channels', () => {
             return list.map(async (name) => resolved(name));
         }
     });
-    const ingestWith = (extra: object = {}, namesOf = names()) =>
+    const ingestWith = (
+        extra: object = {},
+        namesOf: ChannelFeed['names'] = names()
+    ) =>
         new ChatFeedIngest(new ListStore(db), () => {}, {
             store: channels,
             names: namesOf,
@@ -362,6 +371,32 @@ describe('ChatFeedIngest with channels', () => {
         resolved = (name) => ({ name, fullName: name, foundBy: 'index' });
         await push();
         expect(channels.offers('Stormwing Entity')).toHaveLength(1);
+    });
+
+    test('many names nothing places don’t hold up the rest, however short Scryfall’s queue', async () => {
+        const queue = 11; // what fits in 5 s at 500 ms apart (scryfallClient)
+        let waiting = 0;
+        const client = fakeApiClient('https://api.scryfall.com', {
+            fetchJson: async (_url, init) => {
+                if (init.method === 'POST')
+                    return { data: [{ name: 'Stormwing Entity' }] };
+                if (waiting >= queue) throw new Error('server busy');
+                waiting++;
+                await Bun.sleep(0);
+                waiting--;
+                throw new HttpError(404);
+            }
+        });
+        const unknown = offers(40).map((o, i) => ({
+            ...o,
+            name: `Невідома ${i}`
+        }));
+        await push(
+            { lists: [], offers: [OFFER, ...unknown], unclear: [] },
+            ingestWith({}, new ScryfallNameResolver(client, undefined, client))
+        );
+        expect(offerCount()).toBe(1);
+        expect(channels.channels()[0]).toMatchObject({ unclearCount: 40 });
     });
 
     test('only the first MAX_CHANNEL_OFFERS offers are read', async () => {

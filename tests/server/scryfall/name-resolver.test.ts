@@ -496,6 +496,48 @@ describe('ScryfallNameResolver.resolveAll', () => {
         expect(logs).toEqual([]);
     });
 
+    // the single lookups in flight at once, at most, for a list of names nothing finds
+    async function mostAtOnce(options?: { oneByOne: boolean }) {
+        let now = 0;
+        let most = 0;
+        const client = fakeApiClient(base, {
+            fetchJson: async (_url: string, init?: RequestInit) => {
+                if (init?.method === 'POST') return { data: [] };
+                most = Math.max(most, ++now);
+                await Bun.sleep(1);
+                now--;
+                throw new HttpError(404);
+            }
+        });
+        const resolver = new ScryfallNameResolver(client, undefined, client);
+        const names = await Promise.all(
+            resolver.resolveAll(['a', 'b', 'c', 'd'], undefined, options)
+        );
+        expect(names.map((n) => n.name)).toEqual(['a', 'b', 'c', 'd']);
+        return most;
+    }
+
+    test('the names the bulk lookup misses are asked together, or one by one for a caller in no hurry', async () => {
+        expect(await mostAtOnce()).toBe(4);
+        expect(await mostAtOnce({ oneByOne: true })).toBe(1);
+    });
+
+    test('one by one, a failed name doesn’t stop the ones after it', async () => {
+        const { client, calls } = fakeCollection((q) =>
+            q === 'b' ? new Error('boom') : new HttpError(404)
+        );
+        const resolver = new ScryfallNameResolver(client, undefined, client);
+        const names = await Promise.all(
+            resolver.resolveAll(['a', 'b', 'c'], undefined, { oneByOne: true })
+        );
+        expect(calls.fuzzy).toEqual(['a', 'b', 'c']);
+        expect(names.map((n) => n.unavailable)).toEqual([
+            undefined,
+            true,
+            undefined
+        ]);
+    });
+
     test('a list already known sends nothing', async () => {
         const { client, calls } = fakeCollection();
         const resolver = new ScryfallNameResolver(client, undefined, client);

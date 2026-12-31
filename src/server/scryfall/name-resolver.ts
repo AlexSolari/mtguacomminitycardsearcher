@@ -24,10 +24,19 @@ export type ResolvedName = {
     unavailable?: true;
 };
 
+// `oneByOne`: a name that needs a single lookup waits for the one before it. For background work, which can take its
+// time: a long list of unknown names asked at once overfills the client's queue, so most come back `unavailable`, and
+// so do the names users search meanwhile.
+export type ResolveOptions = { oneByOne?: boolean };
+
 // `resolveAll` resolves a whole list, a promise per name in list order; without it, each name is resolved alone.
 export type NameResolver = {
     resolve(card: string, signal?: AbortSignal): Promise<ResolvedName>;
-    resolveAll?(cards: string[], signal?: AbortSignal): Promise<ResolvedName>[];
+    resolveAll?(
+        cards: string[],
+        signal?: AbortSignal,
+        options?: ResolveOptions
+    ): Promise<ResolvedName>[];
 };
 
 // A list this short is looked up name by name (GET /cards/named) rather than in one POST /cards/collection: the two
@@ -147,7 +156,11 @@ export class ScryfallNameResolver implements NameResolver {
 
     // A list's names. What the index can't place is looked up exactly, 75 names a request (POST /cards/collection);
     // what that misses goes through `lookup` (ADR 0001).
-    resolveAll(cards: string[], signal?: AbortSignal): Promise<ResolvedName>[] {
+    resolveAll(
+        cards: string[],
+        signal?: AbortSignal,
+        { oneByOne = false }: ResolveOptions = {}
+    ): Promise<ResolvedName>[] {
         const keys = cards.map(normalize);
         const local = cards.map((card) => this.index?.find(card));
         // one lookup per name, as first typed
@@ -160,6 +173,12 @@ export class ScryfallNameResolver implements NameResolver {
             missing.size > FUZZY_ONLY_MAX
                 ? this.lookupExact([...missing.values()], signal)
                 : null;
+        let last: Promise<unknown> = Promise.resolve();
+        const lookupInTurn = (card: string) => {
+            const next = last.then(() => this.lookup(card, signal));
+            last = next.catch(() => {});
+            return next;
+        };
         return cards.map(async (card, i) => {
             const found = local[i];
             if (found) return resolveAs(card, found, 'index');
@@ -168,7 +187,10 @@ export class ScryfallNameResolver implements NameResolver {
             if (cached !== undefined)
                 return resolveAs(card, cached, 'scryfall');
             const exactly = (await exact)?.get(key);
-            if (!exactly) return this.lookup(card, signal);
+            if (!exactly)
+                return oneByOne
+                    ? lookupInTurn(card)
+                    : this.lookup(card, signal);
             this.remember(key, exactly);
             return resolveAs(card, exactly, 'scryfall');
         });

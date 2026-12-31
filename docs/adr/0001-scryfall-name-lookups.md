@@ -26,6 +26,7 @@ Where: `name-resolver.ts` (`remember`).
 ### 4. A list's misses go to `POST /cards/collection`, 75 names a request, before any single lookup
 
 An exact lookup takes many names at once, so a list costs a request per 75 names (`MAX_COLLECTION`, Scryfall's maximum) rather than one per name. What the index can't place goes there when more than `FUZZY_ONLY_MAX` (2) names are missing; what it doesn't find then goes through `lookup` (`GET /cards/named?fuzzy=`) one by one. A request that times out or gets a 5xx is retried once (`isTransient`): Scryfall was slow or briefly failing, not refusing the names. A request rejected for its input is split in half (see [ADR 0002](0002-batched-shop-apis.md)). Any other failure leaves its names to the single lookups.
+A search asks for all its misses at once. Background work passes `oneByOne`, and each waits for the one before it: the queue holds about 11 single lookups (5 s at 500 ms apart) and refuses the rest, so a long list of misses would fail most of its own names and those users search meanwhile.
 Where: `name-resolver.ts` (`resolveAll`, `lookupExact`, `lookupChunk`, `isTransient`).
 
 ### 5. A bulk lookup's misses are logged

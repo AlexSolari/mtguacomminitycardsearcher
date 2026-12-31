@@ -359,7 +359,11 @@ export class ChatFeedIngest {
         if (!this.channels) return;
         try {
             const resolved = await Promise.all(
-                this.channels.names.resolveAll(valid.map((o) => o.name))
+                this.channels.names.resolveAll(
+                    valid.map((o) => o.name),
+                    undefined,
+                    { oneByOne: true }
+                )
             );
             if (resolved.some((r) => r.unavailable)) {
                 logger.warn(
