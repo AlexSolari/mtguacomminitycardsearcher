@@ -9,13 +9,11 @@ const home = path.resolve('/home/me');
 const check = (dir: string) => unsafeOutdir(path.resolve(dir), root, home);
 
 describe('unsafeOutdir', () => {
-    test('a build folder in the project or anywhere outside it is fine', () => {
+    test('dist/ in the project, or anywhere outside it, is fine', () => {
         expect(check('/work/cardsearcher/dist')).toBeNull();
-        expect(check('/work/cardsearcher/out/web')).toBeNull();
+        expect(check('/work/cardsearcher/dist/web')).toBeNull();
         expect(check('/work/site')).toBeNull();
         expect(check('/home/me/builds/cardsearcher')).toBeNull();
-        // a name that only starts like a project folder
-        expect(check('/work/cardsearcher/src-build')).toBeNull();
     });
 
     test('the project, or a folder above it, is refused', () => {
@@ -27,14 +25,18 @@ describe('unsafeOutdir', () => {
         expect(check('/home/me')).toContain('home folder');
     });
 
-    test("the project's own folders, and anything in them, are refused", () => {
-        expect(check('/work/cardsearcher/src')).toContain('src/');
-        expect(check('/work/cardsearcher/src/components')).toContain('src/');
-        expect(check('/work/cardsearcher/tests')).toContain('tests/');
-        expect(check('/work/cardsearcher/node_modules/x')).toContain(
-            'node_modules/'
-        );
-        expect(check('/work/cardsearcher/data')).toContain('data/');
+    test('anything else in the project is refused, whatever it is', () => {
+        for (const dir of [
+            'src',
+            'src/components',
+            'docs',
+            'investigations',
+            'data',
+            '.git',
+            'dist-old', // only starts like dist/
+            'some-new-folder'
+        ])
+            expect(check(`/work/cardsearcher/${dir}`)).toContain('dist/');
     });
 
     test('a folder holding another project is refused', () => {
