@@ -50,7 +50,8 @@ export function OfferFilters({
     ].map(([code, count]) => ({ id: code, label: code, count }));
 
     return (
-        <div className='flex flex-wrap items-center gap-2'>
+        // relative: on phones the menus open against the whole bar (see CheckMenu)
+        <div className='relative flex flex-wrap items-center gap-2'>
             {/* phones get a menu: the three segments and the other menus don't fit one row */}
             <SelectMenu
                 label='Фольга'
@@ -183,8 +184,10 @@ function CheckMenu<T extends string>({
         );
     const shown = items.length - hiddenHere.length;
 
+    // On phones the menu opens at the bar's left edge, not its button's: from a button further right it would run off
+    // the screen, and the page would scroll sideways.
     return (
-        <div ref={root} onBlur={onBlur} className='relative'>
+        <div ref={root} onBlur={onBlur} className='sm:relative'>
             <button
                 ref={button}
                 type='button'
