@@ -8,6 +8,7 @@ import {
     mergeSameCard,
     offerGroup,
     offerKey,
+    searchFailures,
     sellerUah,
     splitMatches,
     summarize
@@ -496,18 +497,23 @@ describe('summarize', () => {
             ...result(card, []),
             errors: shops.map((shop) => ({ shop, message: 'down' }))
         });
-        const s = summarize([
+        const entries = [
             entry('Opt', 1, failed('Opt', ['gin', 'carton'])),
             entry('Daze', 1, failed('Daze', ['gin'])),
             entry('Ponder', 1, {
                 ...result('Ponder', []),
                 errors: [{ message: 'whole request failed' }]
             })
-        ]);
+        ];
+        const s = summarize(entries);
         expect(s.missing).toEqual([]);
         expect([...s.failedShops]).toEqual([
             ['gin', 2],
             ['carton', 1]
+        ]);
+        // the order plan also says which searches failed as a whole, and why
+        expect([...searchFailures(entries).reasons]).toEqual([
+            ['whole request failed', 1]
         ]);
     });
 

@@ -1,6 +1,6 @@
 # 0011. Order planner
 
-Status: Accepted. Recorded 2026-12-01 from code comments; the decisions predate this record.
+Status: Accepted. Recorded 2026-12-01 from code comments; the decisions predate this record. Decision 4 added 2026-12-31.
 
 ## Context
 
@@ -24,6 +24,11 @@ Where: `planOptions`, `score`, `better` in `src/lib/order-plan.ts`.
 Two lines of a list can name one card ("Bonecrusher Giant" and "Bonecrusher Giant // Stomp" both resolve to it). Buying for each on its own would count the same copies twice, so `mergeSameCard` merges them first, adding up their counts. An entry is keyed by the card its search found (`result.card`), or its name as typed until then. The merged entry keeps the first entry's fields and result, unless that result is still pending and a later one isn't (both are the same card's offers). Entries keep their order, at their first line.
 The summary (`summarize`), the planner (`planCards`) and the traders' matches (`traderMatches`, so a card's trader offers aren't listed twice) all go through it.
 Where: `mergeSameCard` in `src/lib/results.ts`; its callers in `src/lib/results.ts` and `src/lib/order-plan.ts`.
+
+### 4. The plan says what couldn't be checked
+
+A plan built while a shop was failing looks complete: a card only that shop has reads as in none of them, and one it has cheaper is bought elsewhere. So the plan shows, before its rows, the shops whose search failed with how many cards each (as the summary does), and the searches that failed as a whole, with why. A shop hidden in the filters is left out: the plan wouldn't buy there anyway.
+Where: `searchFailures` in `src/lib/results.ts`, `src/components/search/failed-searches.tsx`.
 
 ## Consequences
 

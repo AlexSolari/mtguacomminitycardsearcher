@@ -15,7 +15,7 @@ import {
     withoutShop,
     type PlanCard
 } from '@/lib/order-plan';
-import { isComplete } from '@/lib/results';
+import { isComplete, searchFailures } from '@/lib/results';
 import { SHOP_IDS, type ShopId } from '@/shared/shops';
 import type { SearchEntry } from '@/hooks/use-card-search';
 import {
@@ -24,6 +24,7 @@ import {
     STATS_PANEL,
     WarningChip
 } from '@/components/search/stat';
+import { FailedCards, FailedShops } from '@/components/search/failed-searches';
 import { OfferFilters } from '@/components/search/offer-filters';
 import { formatPrice } from '@/lib/format';
 import { optionKey, PlanOptions } from '@/components/search/plan-options';
@@ -74,6 +75,12 @@ export function OrderPlanner({
         [cards, chosen]
     );
     const traders = useMemo(() => traderMatches(filtered), [filtered]);
+    // a shop the user hid isn't the plan's to buy from, so its failure changes nothing
+    const failures = useMemo(() => {
+        const { shops, reasons } = searchFailures(filtered);
+        for (const shop of filters.hiddenShops) shops.delete(shop);
+        return { shops, reasons };
+    }, [filtered, filters.hiddenShops]);
     const shortCards = new Set(plan.short.map((s) => s.card));
     const searching = entries.some((e) => !isComplete(e));
     const fromPrice = plan.shops.some((s) => s.fromPrice);
@@ -119,6 +126,10 @@ export function OrderPlanner({
                 </div>
             )}
 
+            {/* before the plan: a shop that wasn't checked may have what the plan lacks, or have it cheaper */}
+            <FailedShops shops={failures.shops} className={WARNING} />
+            <FailedCards reasons={failures.reasons} className={WARNING} />
+
             {options.length > 1 && (
                 <PlanOptions
                     options={options}
@@ -141,7 +152,12 @@ export function OrderPlanner({
             ))}
 
             {plan.short.length > 0 && (
-                <div className='flex flex-wrap items-center gap-2 rounded-xl border border-dashed px-4 py-3 text-sm'>
+                <div
+                    className={cn(
+                        WARNING,
+                        'flex flex-wrap items-center gap-2 text-sm'
+                    )}
+                >
                     <span className='text-muted-foreground'>
                         {plan.shops.length
                             ? 'Бракує в цих магазинах:'
@@ -162,6 +178,9 @@ export function OrderPlanner({
         </div>
     );
 }
+
+// The frame of what the plan lacks: cards short, shops not checked.
+const WARNING = 'rounded-xl border border-dashed px-4 py-3';
 
 const cardsAt = (cards: PlanCard[], shop: ShopId) =>
     cards.filter((c) => c.offers.some((o) => o.shop === shop)).length;

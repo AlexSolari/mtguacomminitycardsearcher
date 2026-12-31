@@ -1,10 +1,10 @@
-import { AlertTriangle, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { CARDS, plural } from '@/shared/i18n';
 import { summarize } from '@/lib/results';
-import { SHOP_INFO } from '@/shared/shops';
 import type { SearchEntry } from '@/hooks/use-card-search';
 import { formatPrice } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { FailedShops } from '@/components/search/failed-searches';
 import {
     PANEL,
     Stat,
@@ -74,19 +74,7 @@ export function SearchSummary({
                     </div>
                 </div>
             )}
-            {failedShops.size > 0 && (
-                <div className='flex flex-wrap items-center gap-2 border-t pt-4 text-sm'>
-                    <AlertTriangle className='size-4 shrink-0 text-destructive' />
-                    <span className='text-muted-foreground'>
-                        Пошук не вдався в магазинах:
-                    </span>
-                    {[...failedShops].map(([shop, count]) => (
-                        <WarningChip key={shop}>
-                            {SHOP_INFO[shop].label} · {plural(count, CARDS)}
-                        </WarningChip>
-                    ))}
-                </div>
-            )}
+            <FailedShops shops={failedShops} className='border-t pt-4' />
             {short.length > 0 && (
                 <div className='flex flex-wrap items-center gap-2 border-t pt-4 text-sm'>
                     <span className='text-muted-foreground'>

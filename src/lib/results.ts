@@ -146,6 +146,22 @@ export function mergeSameCard<
 export const isComplete = (entry: { result: SearchResult | null }) =>
     entry.result !== null && !entry.result.pending?.length;
 
+// What a list's search couldn't check, so "not found" there isn't "not in stock": per shop, the cards whose search
+// failed there; and per reason, those whose search failed as a whole (an error with no shop).
+export function searchFailures(
+    entries: { card: string; count: number; result: SearchResult | null }[]
+) {
+    const shops = new Map<ShopId, number>();
+    const reasons = new Map<string, number>();
+    const add = <K>(counts: Map<K, number>, key: K) =>
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+    for (const { result } of mergeSameCard(entries))
+        for (const e of result?.errors ?? [])
+            if (e.shop) add(shops, e.shop);
+            else add(reasons, e.message);
+    return { shops, reasons };
+}
+
 // The summary over a list's search, for the cards searched so far, counting what's in for cards still waiting on a
 // shop (they don't count as finished, missing or short until they're complete). A card on two lines of the list is
 // one card, wanted as many times as both say (mergeSameCard).
@@ -173,7 +189,7 @@ export function summarize(
         total: 0,
         missing: [],
         short: [],
-        failedShops: new Map()
+        failedShops: searchFailures(cards).shops
     };
     for (const entry of cards) {
         const { card, count, result } = entry;
@@ -181,12 +197,6 @@ export function summarize(
         const complete = isComplete(entry);
         if (complete) summary.finished++;
         summary.offers += result.links.length;
-        for (const e of result.errors)
-            if (e.shop)
-                summary.failedShops.set(
-                    e.shop,
-                    (summary.failedShops.get(e.shop) ?? 0) + 1
-                );
 
         const { exact } = splitMatches(result);
         if (exact.length === 0) {
