@@ -43,3 +43,8 @@ const facesOf = (name: string) => name.split(' // ').map(normalize);
 export const ART_SERIES = /\bart series\b/i;
 export const isArtSeries = (l: CardResult) =>
     l.artSeries === true || ART_SERIES.test(l.name);
+
+// Scryfall's search for the card with exactly this name. A name's own quotes (Henzie "Toolbox" Torre) are left out:
+// they'd end the query's, escaped or not, and Scryfall finds the card without them.
+export const exactNameQuery = (name: string) =>
+    `!"${name.replaceAll('"', '')}"`;

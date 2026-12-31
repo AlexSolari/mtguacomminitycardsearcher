@@ -23,6 +23,12 @@ describe('scryfall links', () => {
         const url = new URL(scryfallPage('Thor, God of Thunder'));
         expect(url.origin + url.pathname).toBe('https://scryfall.com/search');
         expect(url.searchParams.get('q')).toBe('!"Thor, God of Thunder"');
+        // quotes in the name would end the query's own
+        expect(
+            new URL(scryfallPage('Henzie "Toolbox" Torre')).searchParams.get(
+                'q'
+            )
+        ).toBe('!"Henzie Toolbox Torre"');
     });
 });
 

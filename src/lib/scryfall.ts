@@ -1,3 +1,5 @@
+import { exactNameQuery } from '@/shared/matching';
+
 // Links to a card on Scryfall, made in the browser: its image and its page come straight from Scryfall, never through
 // our server, so they don't count against our share of Scryfall's rate limit.
 
@@ -9,7 +11,7 @@ export const scryfallImage = (card: string, version: ScryfallImageSize) =>
 
 // A search for exactly that name, which Scryfall opens as the card's page when one card has it
 export const scryfallPage = (card: string) =>
-    `https://scryfall.com/search?${new URLSearchParams({ q: `!"${card}"` })}`;
+    `https://scryfall.com/search?${new URLSearchParams({ q: exactNameQuery(card) })}`;
 
 // Card names starting like `text`, for a moderator picking a card: Scryfall's autocomplete, asked from the browser
 // (like the links above, so it doesn't count against our share of Scryfall's rate limit). Nothing for text too short

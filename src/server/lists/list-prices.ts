@@ -1,4 +1,4 @@
-import { normalize } from '@/shared/matching';
+import { exactNameQuery, normalize } from '@/shared/matching';
 import type { StoredCard } from '@/server/lists/list-store';
 import type { CardPrice, PriceCache } from '@/server/lists/price-cache';
 import { SCRYFALL_HEADERS } from '@/server/scryfall/scryfall-client';
@@ -213,7 +213,8 @@ export class ListPrices {
     }
 
     // Every paper printing of the card, from which pickPromo takes the one the row names. A card Scryfall doesn't
-    // know is a 404, which is an answer: no printing.
+    // know is a 404, which is an answer: no printing. So is a 400, a query it can't read: failing over one name would
+    // fail the whole list, every night.
     private async searchPromo(
         ask: Ask,
         promo: Promo,
@@ -223,14 +224,17 @@ export class ListPrices {
         try {
             const answer = await this.client.fetchJson<{ data?: unknown }>(
                 this.client.url('/cards/search', {
-                    q: `!"${promo.name}" game:paper`,
+                    q: `${exactNameQuery(promo.name)} game:paper`,
                     unique: 'prints'
                 }),
                 { signal, headers: SCRYFALL_HEADERS }
             );
             data = Array.isArray(answer?.data) ? answer.data : [];
         } catch (err) {
-            if (!(err instanceof HttpError && err.status === 404))
+            if (!(
+                err instanceof HttpError &&
+                (err.status === 404 || err.status === 400)
+            ))
                 throw new ListRefreshFailure('unavailable', { cause: err });
             data = [];
         }

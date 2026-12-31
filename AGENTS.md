@@ -75,7 +75,7 @@ It pins Bun to the version in `bun.lock`; change both together.
     - `search-result.ts`: the API types (`CardResult`, `SearchResult`, `SearchError`), types only
     - `search-request.ts`: the search request's body (`SearchRequest`), `FIRST_REQUEST_CARDS` and `MAX_CARDS_PER_REQUEST`
     - `account.ts`: the account and lists API types (`AuthState`, `MyList`, `ModeratedList`, `ModeratedChannel`, error codes) and the limits both sides check (`MIN_USD_RATE`, `MAX_USD_RATE`, `MAX_SEARCH_RESULTS`)
-    - `matching.ts`: name matching (`normalize`, `isExactMatch`, `isArtSeries`)
+    - `matching.ts`: name matching (`normalize`, `isExactMatch`, `isArtSeries`) and Scryfall's exact-name query (`exactNameQuery`)
     - `watches.ts`: the card watches API types (`Watch`, `MyWatches`, error codes) and their limits (`MAX_WATCHES_PER_USER`, `WATCH_DAYS`, `CHECK_EVERY_HOURS`, `MAX_WATCH_PRICE`)
     - `stats.ts`: the search statistics API types (`SearchStats`, `CardStat`, `DayStat`) and their periods (`STATS_PERIODS`)
     - `nbu-rate.ts`: `GET /api/usd-rate`'s answer (`NbuUsdRate`), the NBU's dollar rate for the mixed order

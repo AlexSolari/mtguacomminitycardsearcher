@@ -453,6 +453,28 @@ describe('ListPrices', () => {
         expect([requests.length, searches.length]).toEqual([1, 2]);
     });
 
+    test('a promo’s quoted name is searched without its quotes, and a refused search is no printing', async () => {
+        const asked: string[] = [];
+        const client = fakeApiClient('https://api.scryfall.com', {
+            fetchJson: async (url, init) => {
+                if (init.method === 'POST') return { data: [] };
+                asked.push(new URL(url).searchParams.get('q')!);
+                throw new HttpError(400);
+            }
+        });
+        const prices = new ListPrices(
+            client,
+            new PriceCache(openTestDatabase()),
+            0
+        );
+        const [card] = await prices.price(
+            [row({ name: 'Henzie "Toolbox" Torre', promo: 'MSC' })],
+            0
+        );
+        expect(asked).toEqual(['!"Henzie Toolbox Torre" game:paper']);
+        expect(card).toMatchObject({ approxPrice: true });
+    });
+
     test("a promo search Scryfall doesn't answer fails the refresh", async () => {
         const { client } = scryfall(FAMILIARS, () => {
             throw new HttpError(503);
