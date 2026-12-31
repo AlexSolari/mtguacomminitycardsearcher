@@ -125,7 +125,7 @@ function askFor(card: ListCard): Ask {
 }
 
 // Prices the rows of a list that came without one (MTGGoldfish's, or a ManaBox row the app has no price for), from
-// Scryfall in USD for the row's finish. Prices are cached for a day, so lists that share cards share requests.
+// Scryfall in USD for the row's finish. Prices are cached (PriceCache), so lists that share cards share requests.
 export class ListPrices {
     constructor(
         private readonly client: ShopClient, // the name resolver's /cards/collection client

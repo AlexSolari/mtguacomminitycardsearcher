@@ -201,7 +201,7 @@ export function channelUnclearEntry(
 export type ChannelFeed = {
     store: Pick<ChannelStore, 'replaceAll' | 'offerCount'>;
     names: Required<NameResolver>;
-    // gives the cards their Scryfall images (the lists' prices, which cache a day); without it, offers have none
+    // gives the cards their Scryfall images (the lists' prices, which are cached); without it, offers have none
     images?: Pick<ListPrices, 'price'>;
     // told the usernames of channels seen for the first time, which wait for a moderator
     onNewChannels?: (channels: string[]) => void;

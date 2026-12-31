@@ -58,6 +58,15 @@ describe('PriceCache', () => {
         ).toBe(2);
     });
 
+    // each list is read at the same minute every night, give or take
+    test('last night’s prices are stale by tonight, even a little earlier; a retry the same night reuses them', () => {
+        const HOUR = 60 * 60_000;
+        prices = new PriceCache(openTestDatabase());
+        prices.set(new Map([['name:sol ring', solRing]]), 0);
+        expect(prices.get(['name:sol ring'], 4 * HOUR).size).toBe(1);
+        expect(prices.get(['name:sol ring'], 23 * HOUR).size).toBe(0);
+    });
+
     test('purge drops the stale prices only', () => {
         prices.set(new Map([['name:old', solRing]]), 0);
         prices.set(new Map([['name:new', solRing]]), 900);

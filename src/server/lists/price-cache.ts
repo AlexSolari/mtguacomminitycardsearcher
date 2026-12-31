@@ -10,11 +10,12 @@ export type CardPrice = {
 };
 
 // Scryfall's prices for the cards in traders' lists, so the daily refresh asks Scryfall only for those it hasn't
-// seen within `maxAgeMs` (Scryfall updates prices once a day).
+// seen within `maxAgeMs`. Scryfall updates prices once a day, and each list is read at about the same minute every
+// night: the default is under a day, so a read a little earlier than last night's doesn't reuse its prices.
 export class PriceCache {
     constructor(
         private readonly db: Database,
-        private readonly maxAgeMs = 24 * 60 * 60_000
+        private readonly maxAgeMs = 20 * 60 * 60_000
     ) {}
 
     // The fresh prices among `keys`; a key that's missing or stale isn't in the map. One query for them all: a big

@@ -7,7 +7,7 @@ import { HttpError, ShopClient } from '@/server/outbound/shop-client';
 import { fakeApiClient } from '../fake-client';
 import { openTestDatabase } from '../test-database';
 
-const DAY = 24 * 60 * 60_000;
+const KEPT = 20 * 60 * 60_000; // how long PriceCache keeps a price
 
 type Identifier = { id?: string; name?: string; set?: string };
 type Printing = Record<string, unknown>;
@@ -290,7 +290,7 @@ describe('ListPrices', () => {
         expect(requests).toEqual([[{ id: 'sol-c21' }]]);
     });
 
-    test('prices are cached for a day, found or not', async () => {
+    test('prices are cached for 20 hours, found or not', async () => {
         const { client, requests } = scryfall();
         const cards = [
             row({ name: 'Sol Ring', set: 'c21' }),
@@ -298,12 +298,12 @@ describe('ListPrices', () => {
         ];
         const first = await prices(client).price(cards, 0);
         expect(requests).toHaveLength(2); // the set lookups, then Nothing by name
-        expect(await prices(client).price(cards, DAY - 1)).toEqual(first);
+        expect(await prices(client).price(cards, KEPT - 1)).toEqual(first);
         expect(requests).toHaveLength(2);
 
-        await prices(client).price(cards, DAY);
+        await prices(client).price(cards, KEPT);
         expect(requests).toHaveLength(4);
-        prices(client).purge(3 * DAY);
+        prices(client).purge(3 * KEPT);
         expect(cache.get(['set:c21/sol ring'], 0).size).toBe(0);
     });
 
@@ -436,7 +436,7 @@ describe('ListPrices', () => {
         expect(card?.scryfallId).toBe('fam-sch');
     });
 
-    test('promo searches pause like batches, and are cached for a day', async () => {
+    test('promo searches pause like batches, and are cached for 20 hours', async () => {
         const { client, requests, searches } = scryfall([...ALL, ...FAMILIARS]);
         const familiar = row({
             name: 'Cauldron Familiar',
@@ -449,7 +449,7 @@ describe('ListPrices', () => {
         expect(requests).toHaveLength(1);
         expect(searches).toHaveLength(2);
         expect(slept).toEqual([1000, 1000]);
-        await prices(client).price([familiar, pre, solRing], DAY - 1);
+        await prices(client).price([familiar, pre, solRing], KEPT - 1);
         expect([requests.length, searches.length]).toEqual([1, 2]);
     });
 

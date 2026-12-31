@@ -32,7 +32,7 @@ Each offer is the channel owner's own post, so reviewing them one by one adds no
 
 The bot sends the name as the post wrote it. The loader resolves the names through the shared `ScryfallNameResolver` (`resolveAll`: the local index first, then Scryfall, within the shared limits), and stores both Scryfall's front-face name and its full name, so search matches a double-faced card either way. A name nothing could place ("Мистик", a Ukrainian card name) becomes an unclear post with the reason `name-not-found` and the name as its caption.
 
-A post has no scan of the card to show, so each distinct card is also given Scryfall's default image through `ListPrices` (the traders' lists' prices, cached a day, within the shared collection client's limit). If Scryfall doesn't answer, the offers load without images and the next load tries again. A post's note ("Fresh unban") is kept in the table but isn't shown: the offer shows its price, the channel and the post's date.
+A post has no scan of the card to show, so each distinct card is also given Scryfall's default image through `ListPrices` (the traders' lists' prices, cached 20 hours, within the shared collection client's limit). If Scryfall doesn't answer, the offers load without images and the next load tries again. A post's note ("Fresh unban") is kept in the table but isn't shown: the offer shows its price, the channel and the post's date.
 
 ### 4. Where a channel offer sits in the results
 
